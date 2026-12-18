@@ -1,0 +1,28 @@
+name: Virtual piano checks
+
+on:
+  pull_request:
+    paths:
+      - "prototype/virtual-piano/**"
+      - "scripts/check-virtual-piano.mjs"
+      - ".github/workflows/virtual-piano-check.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "prototype/virtual-piano/**"
+      - "scripts/check-virtual-piano.mjs"
+      - ".github/workflows/virtual-piano-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Validate virtual piano
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Run dependency-free checks
+        run: node scripts/check-virtual-piano.mjs
