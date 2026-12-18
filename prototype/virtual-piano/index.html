@@ -56,7 +56,7 @@
         <button class="key black" data-after="4" data-note="G♯4" data-midi="68" aria-label="Соль диез"></button>
         <button class="key black" data-after="5" data-note="A♯4" data-midi="70" aria-label="Ля диез"></button>
       </div>
-      <div class="foot">Диапазон: До первой октавы — До второй октавы. Для воспроизведения звука достаточно нажать любую клавишу.</div>
+      <div class="foot">Диапазон: До первой октавы — До второй октавы. Можно играть мышью, касанием или клавиатурой компьютера: A W S E D F T G Y H U J K.</div>
     </section>
   </main>
   <script>
@@ -66,6 +66,12 @@
       const audioState = document.getElementById('audio-state');
       let audioContext;
       const active = new Map();
+      const keyboardNotes = new Map([
+        ['a', 60], ['w', 61], ['s', 62], ['e', 63], ['d', 64],
+        ['f', 65], ['t', 66], ['g', 67], ['y', 68], ['h', 69],
+        ['u', 70], ['j', 71], ['k', 72]
+      ]);
+      const heldKeyboardKeys = new Set();
 
       function frequency(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
 
@@ -126,7 +132,25 @@
       });
       window.addEventListener('blur', () => {
         for (const key of [...active.keys()]) stop(key);
-      });\n      piano.addEventListener('keydown', event => {
+      });\n      window.addEventListener('keydown', event => {
+        const midi = keyboardNotes.get(event.key.toLowerCase());
+        if (midi === undefined || event.repeat || heldKeyboardKeys.has(event.key.toLowerCase())) return;
+        event.preventDefault();
+        heldKeyboardKeys.add(event.key.toLowerCase());
+        const key = piano.querySelector(`[data-midi="${midi}"]`);
+        if (key) play(key);
+      });
+      window.addEventListener('keyup', event => {
+        const name = event.key.toLowerCase();
+        const midi = keyboardNotes.get(name);
+        if (midi === undefined) return;
+        heldKeyboardKeys.delete(name);
+        const key = piano.querySelector(`[data-midi="${midi}"]`);
+        if (key) stop(key);
+      });
+      window.addEventListener('blur', () => heldKeyboardKeys.clear());
+
+      piano.addEventListener('keydown', event => {
         const key = event.target.closest('button[data-midi]');
         if (key && (event.key === ' ' || event.key === 'Enter')) {
           event.preventDefault();
