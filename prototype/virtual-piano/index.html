@@ -22,11 +22,11 @@
     .white:active,.white.active { background:linear-gradient(#dce5ff,#b9c9f3); transform:translateY(2px); }
     .black { position:absolute; z-index:2; top:0; height:62%; width:7.1%; color:#f5f6fa; background:linear-gradient(110deg,#303746,#090c12); border:1px solid #05070b; border-radius:0 0 6px 6px; box-shadow:0 5px 7px #0008; padding-bottom:10px; }
     .black:active,.black.active { background:linear-gradient(#65749b,#303d5d); transform:translateY(2px); }
-    .black[data-after="0"] { left:6.15%; }
-    .black[data-after="1"] { left:20.45%; }
-    .black[data-after="3"] { left:49.05%; }
-    .black[data-after="4"] { left:63.35%; }
-    .black[data-after="5"] { left:77.65%; }
+    .black[data-after="0"] { left:8.95%; }
+    .black[data-after="1"] { left:21.45%; }
+    .black[data-after="3"] { left:46.45%; }
+    .black[data-after="4"] { left:58.95%; }
+    .black[data-after="5"] { left:71.45%; }
     .foot { color:#8f9ab0; font-size:.82rem; margin-top:18px; line-height:1.5; }
     button:focus-visible { outline:3px solid #91aaff; outline-offset:3px; }
   </style>
@@ -124,7 +124,9 @@
         const key = event.target.closest('button[data-midi]');
         if (key) stop(key);
       });
-      window.addEventListener('blur', () => {\n        for (const key of active.keys()) stop(key);\n      });\n      piano.addEventListener('keydown', event => {
+      window.addEventListener('blur', () => {
+        for (const key of [...active.keys()]) stop(key);
+      });\n      piano.addEventListener('keydown', event => {
         const key = event.target.closest('button[data-midi]');
         if (key && (event.key === ' ' || event.key === 'Enter')) {
           event.preventDefault();
