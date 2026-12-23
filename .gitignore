@@ -1,0 +1,4 @@
+.platform/
+node_modules/
+.env
+.env.*
