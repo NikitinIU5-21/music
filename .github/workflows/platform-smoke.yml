@@ -3,12 +3,16 @@ on:
   pull_request:
     paths:
       - 'scripts/check-platform.mjs'
+      - 'src/auth/**'
+      - 'scripts/check-registration.mjs'
       - 'scripts/check-auth-postgres.mjs'
       - '.github/workflows/platform-smoke.yml'
   push:
     branches: [main]
     paths:
       - 'scripts/check-platform.mjs'
+      - 'src/auth/**'
+      - 'scripts/check-registration.mjs'
       - 'scripts/check-auth-postgres.mjs'
       - '.github/workflows/platform-smoke.yml'
 permissions:
@@ -50,3 +54,5 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund --no-save pg@8.16.3
         working-directory: .platform
       - run: node scripts/check-auth-postgres.mjs
+
+      - run: node scripts/check-registration.mjs
