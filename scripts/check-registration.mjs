@@ -19,3 +19,12 @@ assert.deepEqual(normalizeRegistrationContact('phone','+7 (900) 000-00-00'),{cha
 assert.throws(()=>normalizeRegistrationContact('phone','900'),TypeError);
 assert.throws(()=>normalizeRegistrationContact('email','invalid'),TypeError);
 assert.throws(()=>normalizeRegistrationContact('telegram','test'),TypeError);
+
+const {createClaimCode}=await import('../src/auth/claim-code.mjs');
+const key=Buffer.alloc(32,42),claimId='00000000-0000-4000-8000-000000000001';
+const proof=createClaimCode({key,applicationId:'mvd-ci'}),issued=proof.issue(claimId);
+assert.match(issued.code,/^\\d{6}$/);
+assert.equal(proof.matches(claimId,issued.code,issued.codeDigest),true);
+assert.equal(proof.matches(claimId,issued.code==='000000'?'000001':'000000',issued.codeDigest),false);
+assert.equal(createClaimCode({key,applicationId:'other'}).matches(claimId,issued.code,issued.codeDigest),false);
+assert.equal(proof.matches('00000000-0000-4000-8000-000000000002',issued.code,issued.codeDigest),false);
