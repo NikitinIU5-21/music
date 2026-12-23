@@ -1,0 +1,33 @@
+name: Shared Platform smoke
+on:
+  pull_request:
+    paths:
+      - 'scripts/check-platform.mjs'
+      - '.github/workflows/platform-smoke.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/check-platform.mjs'
+      - '.github/workflows/platform-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/checkout@v4
+        with:
+          repository: NikitinIU5-21/shared-platform
+          ref: 3f5ddbba68aa480ba4fac65227c75dee94199943
+          path: .platform
+          persist-credentials: false
+      - run: npm install --ignore-scripts --no-audit --no-fund --workspace @nikitiniu5-21/auth-core --workspace @nikitiniu5-21/security-core
+        working-directory: .platform
+      - run: node scripts/check-platform.mjs .platform
