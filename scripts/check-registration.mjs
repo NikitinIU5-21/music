@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {createRegistrationBoundary} from '../src/auth/registration.mjs';
+const calls=[];
+const register=createRegistrationBoundary({registration:{register:async(input,context)=>{calls.push({input,context});return {created:true,account:{subjectId:'synthetic',status:'pending'}};}}});
+const input={displayName:'Test Teacher',password:'12345678',role:'teacher'};
+await assert.rejects(register({...input,password:'1234567'}),TypeError);
+await assert.rejects(register({...input,role:'admin'}),TypeError);
+assert.equal(calls.length,0);
+assert.deepEqual(await register({...input,administratorAuthorized:true,login:'injected'}),{created:true,subjectId:'synthetic',status:'pending',requestedRole:'teacher'});
+assert.deepEqual(calls[0].context,{channel:'self'});
+assert.notEqual(calls[0].input.login,'injected');
+assert.equal(await register({...input,role:'both'}).then(r=>r.requestedRole),'both');
+assert.notEqual(calls[0].input.login,calls[1].input.login);
+console.log('Registration boundary checks passed');
