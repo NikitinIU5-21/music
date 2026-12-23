@@ -3,11 +3,13 @@ on:
   pull_request:
     paths:
       - 'scripts/check-platform.mjs'
+      - 'scripts/check-auth-postgres.mjs'
       - '.github/workflows/platform-smoke.yml'
   push:
     branches: [main]
     paths:
       - 'scripts/check-platform.mjs'
+      - 'scripts/check-auth-postgres.mjs'
       - '.github/workflows/platform-smoke.yml'
 permissions:
   contents: read
@@ -15,6 +17,20 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: mvd_test
+          POSTGRES_PASSWORD: mvd_test
+          POSTGRES_DB: mvd_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd 'pg_isready -U mvd_test -d mvd_test'
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,3 +47,6 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund --workspace @nikitiniu5-21/auth-core --workspace @nikitiniu5-21/security-core
         working-directory: .platform
       - run: node scripts/check-platform.mjs .platform
+      - run: npm install --ignore-scripts --no-audit --no-fund --no-save pg@8.16.3
+        working-directory: .platform
+      - run: node scripts/check-auth-postgres.mjs
