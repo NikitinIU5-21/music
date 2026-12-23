@@ -31,5 +31,20 @@ try {
  await insert('00000000-0000-4000-8000-000000000002');
  assert.equal((await pool.query("SELECT count(*)::int AS n FROM mvd_registration_claims WHERE application_id='mvd-ci'")).rows[0].n,2);
  await assert.rejects(pool.query("UPDATE mvd_registration_claims SET attempts_remaining=-1"),e=>e.code==='23514');
+ const {createClaimStore}=await import('../src/auth/claim-store.mjs');
+ const {createClaimCode}=await import('../src/auth/claim-code.mjs');
+ const {createHash}=await import('node:crypto');
+ const proof=createClaimCode({key:Buffer.alloc(32,42),applicationId});
+ const claimId='00000000-0000-4000-8000-000000000001';
+ const issued=proof.issue(claimId);
+ await pool.query('UPDATE mvd_registration_claims SET credential_digest=$1,code_digest=$2 WHERE claim_id=$3',[createHash('sha256').update(issued.credential).digest('hex'),issued.codeDigest,claimId]);
+ // Synthetic finalizer only: no real account ownership is assigned here.
+ const claims=createClaimStore({pool,applicationId,proof,finalize:async()=>true});
+ const input={claimId,credential:issued.credential,code:issued.code};
+ assert.deepEqual(await claims.confirm({...input,code:issued.code==='000000'?'000001':'000000'}),{verified:false});
+ assert.equal((await pool.query('SELECT attempts_remaining FROM mvd_registration_claims WHERE claim_id=$1',[claimId])).rows[0].attempts_remaining,4);
+ const results=await Promise.all([claims.confirm(input),claims.confirm(input)]);
+ assert.equal(results.filter(x=>x.verified).length,1);
+ assert.deepEqual(await claims.confirm(input),{verified:false});
  console.log('Disposable PostgreSQL registration checks passed');
 } finally {await pool.end();}
