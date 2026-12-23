@@ -25,3 +25,9 @@ for(const [name,fn] of [['accounts','createAccountRegistration'],['password-logi
  assert.equal(typeof mod[fn],'function');
 }
 console.log('Platform import and primitive smoke checks passed');
+
+const {createAccountRegistration}=await load('@nikitiniu5-21/auth-core/accounts');
+const registration=createAccountRegistration({applicationId:'myvocaldiary-test',policy:{mode:'open',allowAdminCreation:false},minPasswordLength:8,store:{create:async()=>true}});
+const register=password=>registration.register({login:'synthetic',password},{channel:'self'});
+await assert.rejects(register('1234567'),TypeError);
+assert.equal((await register('12345678')).created,true);
