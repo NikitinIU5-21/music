@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: NikitinIU5-21/shared-platform
-          ref: 3f5ddbba68aa480ba4fac65227c75dee94199943
+          ref: 68df6af7adbbc52ea07c2f34fdebc64a6ec5dff0
           path: .platform
           persist-credentials: false
       - run: npm install --ignore-scripts --no-audit --no-fund --workspace @nikitiniu5-21/auth-core --workspace @nikitiniu5-21/security-core
