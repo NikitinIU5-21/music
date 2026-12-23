@@ -12,3 +12,10 @@ assert.notEqual(calls[0].input.login,'injected');
 assert.equal(await register({...input,role:'both'}).then(r=>r.requestedRole),'both');
 assert.notEqual(calls[0].input.login,calls[1].input.login);
 console.log('Registration boundary checks passed');
+
+const {normalizeRegistrationContact}=await import('../src/auth/contact-input.mjs');
+assert.deepEqual(normalizeRegistrationContact('email',' TEST@example.test '),{channel:'email',value:'test@example.test'});
+assert.deepEqual(normalizeRegistrationContact('phone','+7 (900) 000-00-00'),{channel:'phone',value:'+79000000000'});
+assert.throws(()=>normalizeRegistrationContact('phone','900'),TypeError);
+assert.throws(()=>normalizeRegistrationContact('email','invalid'),TypeError);
+assert.throws(()=>normalizeRegistrationContact('telegram','test'),TypeError);
