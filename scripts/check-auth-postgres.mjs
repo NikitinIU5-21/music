@@ -25,5 +25,11 @@ try {
  assert.equal(await store.findByLogin('other-app','synthetic'),null);
  const login=createPasswordLogin({store,applicationId,ttlSeconds:3600});
  assert.equal((await login.login({login:'synthetic',password:'12345678'})).authenticated,false);
+ await pool.query(await readFile(resolve('database/postgresql/001_registration_claims.sql'),'utf8'));
+ const insert=async id=>pool.query("INSERT INTO mvd_registration_claims(application_id,claim_id,credential_digest,channel,destination_digest,destination_envelope,code_digest,expires_at,attempts_remaining) VALUES ($1,$2,$3,'email',$4,$5,$6,now()+interval '10 minutes',5)",['mvd-ci',id,'a'.repeat(64),'b'.repeat(64),JSON.stringify({synthetic:true}),'c'.repeat(64)]);
+ await insert('00000000-0000-4000-8000-000000000001');
+ await insert('00000000-0000-4000-8000-000000000002');
+ assert.equal((await pool.query("SELECT count(*)::int AS n FROM mvd_registration_claims WHERE application_id='mvd-ci'")).rows[0].n,2);
+ await assert.rejects(pool.query("UPDATE mvd_registration_claims SET attempts_remaining=-1"),e=>e.code==='23514');
  console.log('Disposable PostgreSQL registration checks passed');
 } finally {await pool.end();}
