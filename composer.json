@@ -1,0 +1,25 @@
+{
+  "name": "nikitiniu5-21/myvocaldiary",
+  "type": "project",
+  "repositories": [
+    {
+      "type": "vcs",
+      "url": "https://github.com/NikitinIU5-21/shared-platform.git"
+    }
+  ],
+  "require": {
+    "php": ">=8.2",
+    "ext-pdo_mysql": "*",
+    "ext-openssl": "*",
+    "nikitiniu5-21/shared-platform": "dev-main#4124d5d37b3b39847687e2621317ac374f4aa5db"
+  },
+  "autoload": {
+    "psr-4": {
+      "MyVocalDiary\\": "src/php/"
+    }
+  },
+  "config": {
+    "allow-plugins": false,
+    "sort-packages": true
+  }
+}
