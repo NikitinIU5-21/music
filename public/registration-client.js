@@ -26,11 +26,12 @@ export class RegistrationClient {
             terms:{accepted:true,version:this.#versions.terms},
             personal_data_consent:{accepted:true,version:this.#versions.personal_data_consent}
         }});
-        await this.initialize();
+        this.#csrf = null;
         return result;
     }
-    issue(contact) { return this.#send({action:'issue_contact',contact}); }
+    async issue(contact) { if (!this.#csrf) await this.initialize(); return this.#send({action:'issue_contact',contact}); }
     async confirm(code) {
+        if (!this.#csrf) await this.initialize();
         const result = await this.#send({action:'confirm_contact',code});
         await this.initialize();
         return result;
