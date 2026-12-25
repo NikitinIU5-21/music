@@ -29,3 +29,26 @@ foreach([[],array_replace($choices,['terms'=>['accepted'=>false,'version'=>'test
     catch(\InvalidArgumentException $expected){}
 }
 echo "Product legal consent validation passed\n";
+
+$product=new \MyVocalDiary\RegistrationService($service,$documents);
+$input=['displayName'=>'Synthetic teacher','password'=>'test-passphrase','passwordRepeat'=>'test-passphrase','role'=>'teacher','consents'=>$choices];
+$registered=$product->begin($input,'synthetic-source');
+if(!$registered['created'])throw new RuntimeException('Product registration failed');
+$check=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
+$check->execute(['myvocaldiary',$registered['subjectId']]);
+if($check->fetchColumn()!=='teacher')throw new RuntimeException('Role mismatch');
+$check=$pdo->prepare('SELECT document_type,document_version,document_digest FROM mvd_registration_consents WHERE application_id=? AND subject_id=?');
+$check->execute(['myvocaldiary',$registered['subjectId']]);
+$rows=$check->fetchAll(PDO::FETCH_ASSOC);
+if(count($rows)!==2)throw new RuntimeException('Missing consent records');
+foreach($rows as $row){
+    $doc=$documents[$row['document_type']];
+    if($row['document_version']!==$doc['version']||$row['document_digest']!==$doc['digest'])throw new RuntimeException('Stored consent mismatch');
+}
+$before=(int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn();
+foreach([['role'=>'invalid'],['passwordRepeat'=>'different'],['consents'=>[]]] as $override){
+    try{$product->begin(array_replace($input,$override),'synthetic-source');throw new RuntimeException('Invalid registration accepted');}
+    catch(\InvalidArgumentException $expected){}
+}
+if((int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn()!==$before)throw new RuntimeException('Invalid registration created account');
+echo "Integrated product registration passed\n";
