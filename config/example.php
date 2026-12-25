@@ -8,6 +8,8 @@ return [
     'telegramProofKey'=>'',
     'telegramBotId'=>'',
     'telegramBotUsername'=>'',
+    'telegramBotToken'=>'',
+    'telegramWebhookSecret'=>'',
     'accountDeletionRequestsEnabled'=>false,
     'origin'=>'https://REPLACE_WITH_TEST_HOST',
     'rateLimitKey'=>'', // 32 random bytes encoded as hex; private configuration only
