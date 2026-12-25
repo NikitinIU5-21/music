@@ -10,6 +10,9 @@ return [
     'contactLookupKey'=>'',
     'contactEncryptionKey'=>'',
     'contactKeyId'=>'',
+    'dummyPasswordHash'=>'', // Argon2id, memory 65536, time 3, threads 1
+    'deliverPasswordReset'=>null, // trusted password reset delivery callback
+    'passwordResetUrl'=>'https://REPLACE_WITH_TEST_HOST/',
     'deliverContactCode'=>null, // trusted callable returning true on successful delivery
     'legalDocumentDirectory'=>'', // private directory of immutable UTF-8 documents
     'legalDocumentsPublished'=>false, // enable only after approved documents are published
