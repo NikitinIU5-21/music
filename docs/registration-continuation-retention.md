@@ -1,6 +1,6 @@
 # Pending registration continuation and retention
 
-Status: approved product behavior; implementation is gated on Shared Platform PR #164 review/merge and product Preview. No production activation implied.
+Status: implementation prepared against merged Shared Platform commit `7ad69a47f80a7757040b93b2673864a6773f3d9a`. CI (PHP checks, MySQL fixture, HTTPS smoke) is green on commit `abcd6d25140ade8deba5724052df8678a71cea85`. Remaining gates: read-only REG.RU Preview, manual acceptance, review/merge of MyVocalDiary PR #12, then separately approved production Apply. No production activation implied.
 
 ## User behavior
 - A pending account is created through the existing `DeferredRegistration` flow. No second registration service, website or pending-contact uniqueness index is introduced.
