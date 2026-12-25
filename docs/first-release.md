@@ -39,3 +39,7 @@ Reuse Notification Core for SMTP and Telegram Bot API across authentication and 
 
 ### Telegram registration implementation (2026-12-25)
 Telegram is enabled by default; public registration remains gated by approved legal documents and private configuration. Platform pin: `9ab00424b1ef673dda463e00a9051fa6bfdcdf17`. The application now has issue_telegram/confirm_telegram endpoints, a session-bound challenge, authenticated webhook, and explicit return-to-browser confirmation. Email OTP is email-only. Required private settings: telegramProofKey, telegramBotId, telegramBotUsername, telegramBotToken, telegramWebhookSecret. Migration 037 is required. No paid SMS. Live bot, end-to-end tests, Telegram recovery, notification recipient binding and manual acceptance remain outstanding. No infrastructure changes or deployment performed.
+
+### Telegram recovery — 2026-12-25
+
+Product recovery service, session-bound HTTP endpoints and UI are implemented. Synthetic PHP/MySQL tests cover proof, wrong browser binding, replay, reset and old/new password login. CI 51813414188 passed at 24a9e477865889a2358279aa17917191d3be0681. Live bot, browser acceptance and notification recipient linking remain open. No infrastructure changes or production enablement.
