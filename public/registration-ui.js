@@ -152,9 +152,33 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     $('open-confirmation').onclick=()=>{show('confirm-contact');$('confirmation-contact').value=pendingContact;};
     $('back-onboarding').onclick=()=>{pendingContact=$('confirmation-contact').value;show('onboarding');run(()=>loadProfile('onboarding'));};
     $('onboarding-logout').onclick=()=>run(async()=>{await client.logout();histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
+    const telegramLink=document.createElement('a');
+    telegramLink.target='_blank';telegramLink.rel='noopener noreferrer';
+    telegramLink.textContent='Открыть Telegram';telegramLink.hidden=true;
+    const telegramConfirm=document.createElement('button');
+    telegramConfirm.type='button';telegramConfirm.textContent='Я подтвердил номер в Telegram';
+    $('confirmation-form').append(telegramLink,telegramConfirm);
+    telegramConfirm.onclick=()=>run(async()=>{
+        await client.confirmTelegram();
+        telegramLink.hidden=true;telegramLink.removeAttribute('href');
+        show('profile');await loadProfile('profile');
+        status('Номер подтверждён. Регистрация завершена.');
+    });
     const issue=()=>run(async()=>{
         if(!$('confirmation-contact').reportValidity())return;
-        await client.issue($('confirmation-contact').value);
+        const contact=$('confirmation-contact').value.trim();
+        telegramLink.hidden=true;telegramLink.removeAttribute('href');
+        if(!contact.includes('@')){
+            const phone=contact.replace(/[\s()-]/g,'');
+            if(!/^\+[1-9][0-9]{6,14}$/.test(phone))throw new Error('Введите номер в международном формате, начиная с +.');
+            const result=await client.issueTelegram(phone);
+            const url=new URL(result.url);
+            if(url.origin!=='https://t.me')throw new Error('Некорректная ссылка Telegram');
+            telegramLink.href=url.href;telegramLink.hidden=false;
+            status('Откройте Telegram, нажмите Start, поделитесь своим номером и вернитесь для подтверждения.');
+            return;
+        }
+        await client.issue(contact);
         status('Код отправлен. Введите его в течение 10 минут.');
     });
     $('send-code').addEventListener('click',issue);
