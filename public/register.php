@@ -30,7 +30,10 @@ try{
         $_SESSION['csrf']??=bin2hex(random_bytes(32));
         $versions=[];
         foreach((new \SharedPlatform\Consent\DocumentRegistry($pdo,$config['applicationId']))->current() as $doc){
-            if((int)$doc['required_for_registration']===1)$versions[$doc['document_type']]=$doc['document_version'];
+            if((int)$doc['required_for_registration']===1){
+                (new \MyVocalDiary\LegalDocumentStore($config['legalDocumentDirectory']))->read($doc['document_type'],$doc['document_version'],$doc['document_digest']);
+                $versions[$doc['document_type']]=$doc['document_version'];
+            }
         }
         foreach(['terms','personal_data_consent'] as $type)if(!isset($versions[$type]))respond(503,['error'=>'registration_unavailable']);
         respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope]);
@@ -90,6 +93,10 @@ try{
     }
     if($action!=='register')respond(400,['error'=>'invalid_action']);
     if(isset($_SESSION['onboardingToken'])||isset($_SESSION['authToken']))respond(409,['error'=>'session_exists']);
+    foreach((new \SharedPlatform\Consent\DocumentRegistry($pdo,$config['applicationId']))->current() as $doc){
+        if((int)$doc['required_for_registration']===1)
+            (new \MyVocalDiary\LegalDocumentStore($config['legalDocumentDirectory']))->read($doc['document_type'],$doc['document_version'],$doc['document_digest']);
+    }
     $result=\MyVocalDiary\RegistrationBootstrap::service($config)->begin($request['input'],$request['source']);
     if(!$result['created'])respond(429,['error'=>'registration_not_completed']);
     if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
