@@ -21,4 +21,30 @@ final class RegistrationBootstrap
         $auth=new DeferredRegistration(new PdoAccountStore($pdo),$app,['mode'=>'open','allowAdminCreation'=>false],8,3600,$guard);
         return new RegistrationService($auth,$config['legalDocuments']??[]);
     }
+    public static function contacts(array $config):ContactConfirmation
+    {
+        if(($config['registrationEnabled']??false)!==true||($config['applicationId']??null)!=='myvocaldiary')
+            throw new \RuntimeException('Registration disabled');
+        $keys=[];
+        foreach(['rateLimitKey','contactCodeKey','contactLookupKey','contactEncryptionKey'] as $name){
+            $value=$config[$name]??null;
+            if(!is_string($value)||!preg_match('/\A[a-f0-9]{64}\z/D',$value))
+                throw new \RuntimeException('Invalid private key configuration');
+            $keys[$name]=hex2bin($value);
+        }
+        if(count(array_unique($keys))!==4)throw new \RuntimeException('Keys must be distinct');
+        $deliver=$config['deliverContactCode']??null;
+        $keyId=$config['contactKeyId']??null;
+        if(!$deliver instanceof \Closure||!is_string($keyId)||$keyId==='')throw new \RuntimeException('Delivery not configured');
+        $app=$config['applicationId'];
+        $pdo=Database::connect($config['database']);
+        $guard=new RegistrationRateGuard(new RateLimiter(new PdoRateLimitStore($pdo,$app),$app,$keys['rateLimitKey']));
+        $issuer=new \SharedPlatform\Auth\RegistrationClaimIssuer(new \SharedPlatform\Auth\PdoRegistrationClaimStore($pdo),$app,$keys['contactCodeKey'],$keys['contactLookupKey'],$keys['contactEncryptionKey'],$keyId,$deliver,$guard);
+        $resolver=static function(string $id)use($keyId,$keys):string{
+            if(!hash_equals($keyId,$id))throw new \RuntimeException('Unknown key');
+            return $keys['contactEncryptionKey'];
+        };
+        $activation=new \SharedPlatform\Auth\VerifiedRegistration($pdo,$app,$keys['contactCodeKey'],$keys['contactLookupKey'],$keyId,$resolver,['mode'=>'open'],8,$guard);
+        return new ContactConfirmation($issuer,new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo),$activation);
+    }
 }
