@@ -23,7 +23,7 @@ Erasure regression 51800436287 found residual onboarding sessions; d97d43e remov
 ## Release 0.1 acceptance checklist
 - [x] Synthetic HTTPS registration, login, recovery, profile and privacy endpoints (51800349873).
 - [x] Synthetic full erasure regression (51800642122).
-- [ ] Latest CI including four-document gate (599d5b1) and guest CSRF renewal after deletion (1f1abd4).
+- [x] Latest CI 51801827354 passed with four-document gate (599d5b1) and guest CSRF renewal code (1f1abd4); browser behavior still requires manual acceptance.
 - [ ] Desktop and mobile browser: landing, registration validation, legal links, onboarding, confirmation, login, profile, history, export, logout, recovery.
 - [ ] Verify approved legal document publication and exact digests; only terms and personal-data consent require checkboxes.
 - [ ] Configure and verify real contact delivery; no real data before privacy/security approval.
