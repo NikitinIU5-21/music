@@ -13,10 +13,10 @@ $config=require __DIR__.'/http-test-config.php';
 $pdo=\MyVocalDiary\Database::connect($config['database']);
 if($pdo->query('SELECT DATABASE()')->fetchColumn()!=='myvocaldiary_test')throw new RuntimeException('Wrong database');
 $registry=new \SharedPlatform\Consent\DocumentRegistry($pdo,'myvocaldiary');
-foreach(['terms'=>'synthetic terms v2','personal_data_consent'=>'synthetic consent'] as $type=>$bytes){
+foreach(['terms'=>'synthetic terms v2','personal_data_consent'=>'synthetic consent','privacy'=>'synthetic privacy','cookies'=>'synthetic cookies'] as $type=>$bytes){
     $version=$type==='terms'?'test-v2':'test-v1';
     $path=$dir.'/legal/'.$type;
     if(!is_dir($path))mkdir($path,0700,true);
     file_put_contents($path.'/'.$version.'.txt',$bytes);
-    $registry->publish($type,$version,hash('sha256',$bytes),true);
+    $registry->publish($type,$version,hash('sha256',$bytes),in_array($type,['terms','personal_data_consent'],true));
 }
