@@ -11,6 +11,7 @@ function releasePlan(string $root, string $baseline, string $target): array {
         if (!is_dir($base) || is_link($base)) throw new RuntimeException('Missing release root');
         $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST);
         foreach ($it as $file) {
+            if (in_array('.git',explode('/',substr($file->getPathname(),strlen($root)+1)),true)) continue;
             if ($file->isLink()) throw new RuntimeException('Symlink in release');
             if ($file->isDir()) continue;
             if (!$file->isFile()) throw new RuntimeException('Unsupported file');
@@ -20,8 +21,8 @@ function releasePlan(string $root, string $baseline, string $target): array {
             $files[$name] = $hash;
         }
     }
-    foreach (['composer.json','composer.lock'] as $name) {
-        if (!is_file($root.'/'.$name) || is_link($root.'/'.$name)) throw new RuntimeException('Dependency lock required');
+    foreach (['composer.json','composer.lock','scripts/reg-migrations.json'] as $name) {
+        if (!is_file($root.'/'.$name) || is_link($root.'/'.$name)) throw new RuntimeException('Required release file missing');
         $files[$name] = hash_file('sha256',$root.'/'.$name);
     }
     ksort($files,SORT_STRING);
