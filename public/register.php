@@ -1,0 +1,232 @@
+<?php
+declare(strict_types=1);
+header('Cache-Control: no-store');
+header('Content-Type: application/json; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+function respond(int $status,array $body):never{
+    http_response_code($status);echo json_encode($body,JSON_THROW_ON_ERROR);exit;
+}
+try{
+    $path=getenv('MVD_PRIVATE_CONFIG');
+    if(!$path||!is_file($path)||empty($_SERVER['HTTPS'])||$_SERVER['HTTPS']==='off')
+        respond(503,['error'=>'registration_unavailable']);
+    $config=require $path;
+    if(($config['registrationEnabled']??false)!==true||($config['legalDocumentsPublished']??false)!==true)respond(503,['error'=>'registration_unavailable']);
+    require __DIR__.'/../vendor/autoload.php';
+    ini_set('session.use_strict_mode','1');
+    ini_set('session.use_only_cookies','1');
+    session_name('__Host-mvd');
+    session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+    if(!session_start())throw new RuntimeException('Session unavailable');
+    $pdo=\MyVocalDiary\Database::connect($config['database']);
+    $sessions=new \MyVocalDiary\AccountSession($pdo,$config['applicationId']);
+    $scope=$sessions->scope($_SESSION);
+    if($scope==='guest'&&(isset($_SESSION['authToken'])||isset($_SESSION['onboardingToken']))){
+        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+        $_SESSION=['csrf'=>bin2hex(random_bytes(32))];
+    }
+    if(($_SERVER['REQUEST_METHOD']??'')==='GET'){
+        $_SESSION['csrf']??=bin2hex(random_bytes(32));
+        $versions=[];
+        foreach((new \SharedPlatform\Consent\DocumentRegistry($pdo,$config['applicationId']))->current() as $doc){
+            if((int)$doc['required_for_registration']===1||in_array($doc['document_type'],['privacy','cookies'],true)){
+                (new \MyVocalDiary\LegalDocumentStore($config['legalDocumentDirectory']))->read($doc['document_type'],$doc['document_version'],$doc['document_digest']);
+                $versions[$doc['document_type']]=$doc['document_version'];
+            }
+        }
+        foreach(['terms','personal_data_consent','privacy','cookies'] as $type)if(!isset($versions[$type]))respond(503,['error'=>'registration_unavailable']);
+        respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope,'accountDeletionRequestsEnabled'=>($config['accountDeletionRequestsEnabled']??false)===true]);
+    }
+    if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){
+        header('Allow: GET, POST');respond(405,['error'=>'method_not_allowed']);
+    }
+    $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
+    $input=$request['input'];
+    $action=$input['action']??'register';
+    if($action==='notification_link_status'){
+        $subject=$sessions->subject($_SESSION);
+        if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
+        respond(200,['linked'=>\MyVocalDiary\TelegramNotificationLink::fromConfig($config)->linked($subject)]);
+    }
+    if(in_array($action,['begin_notification_link','confirm_notification_link','unlink_notification'],true)){
+        $subject=$sessions->subject($_SESSION);
+        if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
+        // Reauthenticate using the existing rate-limited contact/password service.
+        $login=\MyVocalDiary\RegistrationBootstrap::login($config)->login($input,$request['source']);
+        if(!($login['authenticated']??false))respond(401,['error'=>'invalid_credentials']);
+        $temporary=['authToken'=>$login['token']];
+        try{$verifiedSubject=$sessions->subject($temporary);}
+        finally{$sessions->revoke($temporary);}
+        if($verifiedSubject!==$subject)respond(401,['error'=>'invalid_credentials']);
+        $context=['subjectId'=>$subject,'sessionVerified'=>true,'reauthenticated'=>true,'sessionBinding'=>hash('sha256',$_SESSION['authToken'])];
+        $link=\MyVocalDiary\TelegramNotificationLink::fromConfig($config);
+        if($action==='unlink_notification'){
+            if(($input['confirmed']??null)!==true)respond(400,['error'=>'confirmation_required']);
+            $link->unlink($context+['confirmed'=>true]);
+            unset($_SESSION['notificationAttempt']);
+            respond(200,['linked'=>$link->linked($subject)]);
+        }
+        if($action==='begin_notification_link'){
+            $result=$link->begin($context);
+            if(!($result['issued']??false))respond(429,['error'=>'link_unavailable']);
+            $_SESSION['notificationAttempt']=$result['attemptId'];
+            respond(200,['issued'=>true,'url'=>$result['url'],'expiresAt'=>$result['expiresAt']]);
+        }
+        $attempt=$_SESSION['notificationAttempt']??null;
+        if(!is_string($attempt)||($input['confirmed']??null)!==true)respond(400,['error'=>'confirmation_required']);
+        $result=$link->confirm(['attemptId'=>$attempt,'code'=>$input['code']??null],$context+['confirmed'=>true]);
+        if(!($result['linked']??false))respond(400,['error'=>'invalid_confirmation']);
+        unset($_SESSION['notificationAttempt']);
+        respond(200,['linked'=>true]);
+    }
+    if($action==='request_account_deletion'){
+        $subject=$sessions->subject($_SESSION);
+        if($subject===null)respond(401,['error'=>'session_required']);
+        if(($input['confirmed']??null)!==true)respond(400,['error'=>'confirmation_required']);
+        if(($config['accountDeletionRequestsEnabled']??false)!==true)respond(503,['error'=>'deletion_unavailable']);
+        $store=new \SharedPlatform\Auth\PdoAccountLifecycleStore($pdo);
+        $deletion=$store->freeze(['applicationId'=>$config['applicationId'],'subjectId'=>$subject,'requestId'=>bin2hex(random_bytes(32))]);
+        if($deletion===null)respond(404,['error'=>'account_unavailable']);
+        $_SESSION=[];
+        if(!session_destroy())throw new RuntimeException('Session destruction failed');
+        setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+        respond(200,['requested'=>true,'requestId'=>$deletion['requestId'],'scope'=>'guest']);
+    }
+    if($action==='export_personal_data'){
+        $subject=$sessions->subject($_SESSION);
+        if($subject===null||$scope!=='authenticated')respond(401,['error'=>'session_required']);
+        respond(200,\MyVocalDiary\PersonalExport::build($pdo,$config,$subject));
+    }
+    if($action==='consent_history'){
+        $subject=$sessions->subject($_SESSION);
+        if($subject===null)respond(401,['error'=>'session_required']);
+        $after=$input['after']??0;
+        if(!is_int($after)||$after<0)respond(400,['error'=>'invalid_cursor']);
+        $history=new \SharedPlatform\Consent\ConsentLifecycle($pdo,$config['applicationId']);
+        respond(200,['events'=>$history->exportPage($subject,$after,100)]);
+    }
+    if($action==='get_profile'||$action==='update_profile'){
+        $subject=$sessions->subject($_SESSION);
+        if($subject===null)respond(401,['error'=>'session_required']);
+        $names=new \SharedPlatform\Auth\DisplayNameService($pdo,$config['applicationId']);
+        if($action==='update_profile'){
+            if(!is_string($input['displayName']??null))respond(400,['error'=>'invalid_name']);
+            if(!$names->update($subject,$input['displayName']))respond(403,['error'=>'profile_unavailable']);
+        }
+        $profile=$names->get($subject);
+        $role=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
+        $role->execute([$config['applicationId'],$subject]);
+        $value=$role->fetchColumn();
+        if($profile===null||$value===false)respond(404,['error'=>'profile_unavailable']);
+        respond(200,['profile'=>$profile+['role'=>$value]]);
+    }
+    if($action==='logout'){
+        $sessions->revoke($_SESSION);
+        $_SESSION=[];
+        if(!session_destroy())throw new RuntimeException('Session destruction failed');
+        setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+        respond(200,['scope'=>'guest']);
+    }
+    if($action==='issue_telegram_recovery'||$action==='confirm_telegram_recovery'){
+        if($scope!=='guest')respond(409,['error'=>'session_exists']);
+        $recovery=\MyVocalDiary\RegistrationBootstrap::telegramRecovery($config);
+        if($action==='issue_telegram_recovery'){
+            $phone=$input['phone']??null;
+            if(!is_string($phone)||!preg_match('/\A\+[1-9][0-9]{6,14}\z/D',$phone))respond(400,['error'=>'invalid_contact']);
+            $binding=bin2hex(random_bytes(32));
+            $issued=$recovery->issue($binding,$phone,$request['source']);
+            if($issued===null)respond(429,['error'=>'recovery_unavailable']);
+            $_SESSION['telegramRecovery']=['binding'=>$binding,'challenge'=>$issued['challenge'],'phone'=>$phone];
+            respond(200,['issued'=>true,'url'=>$issued['url'],'ttlSeconds'=>$issued['ttlSeconds']]);
+        }
+        $claim=$_SESSION['telegramRecovery']??null;
+        if(!is_array($claim))respond(400,['error'=>'invalid_confirmation']);
+        $reset=$recovery->finish($claim['binding'],$claim['challenge'],$claim['phone'],$request['source']);
+        if($reset===null)respond(400,['error'=>'contact_not_confirmed']);
+        unset($_SESSION['telegramRecovery']);
+        respond(200,['token'=>$reset['token'],'expiresAt'=>$reset['expiresAt']]);
+    }
+    if($action==='request_recovery'||$action==='reset_password'){
+        if($scope!=='guest')respond(409,['error'=>'session_exists']);
+        $recovery=\MyVocalDiary\RegistrationBootstrap::recovery($config);
+        if($action==='request_recovery'){
+            if(!is_string($input['contact']??null)||!filter_var(trim($input['contact']),FILTER_VALIDATE_EMAIL))respond(400,['error'=>'invalid_contact']);
+            $recovery->request($input,$request['source']);
+            respond(200,['requested'=>true]);
+        }
+        $reset=$recovery->redeem($input,$request['source']);
+        if(!$reset['reset'])respond(400,['error'=>'invalid_or_expired_reset']);
+        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+        $_SESSION=['csrf'=>bin2hex(random_bytes(32))];
+        respond(200,['reset'=>true]);
+    }
+    if($action==='login'){
+        if(isset($_SESSION['onboardingToken'])||isset($_SESSION['authToken']))respond(409,['error'=>'session_exists']);
+        $login=\MyVocalDiary\RegistrationBootstrap::login($config)->login($input,$request['source']);
+        if(!$login['authenticated'])respond(401,['error'=>'invalid_credentials']);
+        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+        $_SESSION=['authToken'=>$login['token'],'csrf'=>bin2hex(random_bytes(32))];
+        respond(200,['authenticated'=>true,'scope'=>'authenticated']);
+    }
+    if($action==='issue_telegram'||$action==='confirm_telegram'){
+        $token=$_SESSION['onboardingToken']??null;
+        if($scope!=='onboarding'||!is_string($token))respond(401,['error'=>'onboarding_required']);
+        $telegram=\MyVocalDiary\RegistrationBootstrap::telegram($config);
+        if($action==='issue_telegram'){
+            $phone=$input['phone']??null;
+            if(!is_string($phone)||!preg_match('/\A\+[1-9][0-9]{6,14}\z/D',$phone))respond(400,['error'=>'invalid_contact']);
+            $issued=$telegram->issue($token,$phone,$request['source']);
+            if($issued===null)respond(429,['error'=>'contact_not_confirmed']);
+            $_SESSION['telegramClaim']=['challenge'=>$issued['challenge'],'phone'=>$phone];
+            respond(200,['issued'=>true,'url'=>$issued['url'],'ttlSeconds'=>$issued['ttlSeconds']]);
+        }
+        $claim=$_SESSION['telegramClaim']??null;
+        if(!is_array($claim))respond(400,['error'=>'invalid_confirmation']);
+        $verified=$telegram->finish($token,$claim['challenge'],$claim['phone'],$request['source']);
+        if(!$verified['activated'])respond(400,['error'=>'contact_not_confirmed']);
+        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+        $_SESSION=['authToken'=>$verified['token'],'csrf'=>bin2hex(random_bytes(32))];
+        respond(200,['activated'=>true,'scope'=>'authenticated']);
+    }
+    if($action==='issue_contact'||$action==='confirm_contact'){
+        $token=$_SESSION['onboardingToken']??null;
+        if(!is_string($token))respond(401,['error'=>'onboarding_required']);
+        $contacts=\MyVocalDiary\RegistrationBootstrap::contacts($config);
+        if($action==='issue_contact'){
+            if(!is_string($input['contact']??null)||!filter_var(trim($input['contact']),FILTER_VALIDATE_EMAIL))respond(400,['error'=>'invalid_contact']);
+            $claim=$contacts->issue($token,$input['contact'],$request['source']);
+            if(!$claim['issued'])respond(400,['error'=>'contact_not_confirmed']);
+            $_SESSION['contactClaim']=['id'=>$claim['claimId'],'credential'=>$claim['credential']];
+            respond(200,['issued'=>true,'ttlSeconds'=>$claim['ttlSeconds']]);
+        }
+        $claim=$_SESSION['contactClaim']??null;
+        if(!is_array($claim)||!is_string($input['code']??null))respond(400,['error'=>'invalid_confirmation']);
+        $verified=$contacts->confirm($token,$claim['id'],$claim['credential'],$input['code'],$request['source']);
+        if(!$verified['activated'])respond(400,['error'=>'contact_not_confirmed']);
+        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+        $_SESSION=['authToken'=>$verified['token'],'csrf'=>bin2hex(random_bytes(32))];
+        respond(200,['activated'=>true,'scope'=>'authenticated']);
+    }
+    if($action!=='register')respond(400,['error'=>'invalid_action']);
+    if(isset($_SESSION['onboardingToken'])||isset($_SESSION['authToken']))respond(409,['error'=>'session_exists']);
+    $published=[];
+    foreach((new \SharedPlatform\Consent\DocumentRegistry($pdo,$config['applicationId']))->current() as $doc){
+        if((int)$doc['required_for_registration']===1||in_array($doc['document_type'],['privacy','cookies'],true)){
+            (new \MyVocalDiary\LegalDocumentStore($config['legalDocumentDirectory']))->read($doc['document_type'],$doc['document_version'],$doc['document_digest']);
+            $published[$doc['document_type']]=true;
+        }
+    }
+    foreach(['terms','personal_data_consent','privacy','cookies'] as $type)
+        if(!isset($published[$type]))respond(503,['error'=>'registration_unavailable']);
+    $result=\MyVocalDiary\RegistrationBootstrap::service($config)->begin($request['input'],$request['source']);
+    if(!$result['created'])respond(429,['error'=>'registration_not_completed']);
+    if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+    $_SESSION=['onboardingToken'=>$result['token'],'csrf'=>bin2hex(random_bytes(32))];
+    respond(201,['created'=>true,'scope'=>'onboarding']);
+}catch(InvalidArgumentException|JsonException $e){
+    respond(400,['error'=>'invalid_registration']);
+}catch(Throwable $e){
+    error_log('MyVocalDiary registration unavailable');
+    respond(503,['error'=>'registration_unavailable']);
+}

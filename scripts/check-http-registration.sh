@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${MVD_TEST_ORIGIN:?Dedicated synthetic HTTPS test origin required}"
+[[ "$MVD_TEST_ORIGIN" == https://* ]] || exit 1
+[[ "${MVD_SYNTHETIC_TEST_ONLY:-}" == yes ]] || exit 1
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+url="${MVD_TEST_ORIGIN%/}/register.php"
+get() {
+  curl --silent --show-error --fail --cookie "$tmp/cookies" --cookie-jar "$tmp/cookies" "$url" > "$tmp/state"
+  csrf=$(jq -er '.csrf' "$tmp/state")
+}
+post() {
+  local expected=$1 payload=$2 token=${3:-$csrf}
+  local actual
+  actual=$(curl --silent --show-error --cookie "$tmp/cookies" --cookie-jar "$tmp/cookies" -H "Origin: $MVD_TEST_ORIGIN" -H 'Content-Type: application/json' -H "X-CSRF-Token: $token" --data "$payload" -o "$tmp/response" -w '%{http_code}' "$url")
+  [[ "$actual" == "$expected" ]] || { echo "Action $(jq -r '.action // "register"' <<<"$payload"): expected HTTP $expected, got $actual"; jq -c '{error:.error}' "$tmp/response"; exit 1; }
+}
+webhook="${MVD_TEST_ORIGIN%/}/telegram-webhook.php"
+[[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' "$webhook") == 405 ]]
+[[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' "$webhook") == 403 ]]
+if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
+  secret=$(jq -er '.telegramWebhookSecret' "$MVD_TEST_DELIVERY_DIR/keys.json")
+  [[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' -H "X-Telegram-Bot-Api-Secret-Token: $secret" --data '{' "$webhook") == 400 ]]
+  [[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' -H "X-Telegram-Bot-Api-Secret-Token: $secret" --data '{}' "$webhook") == 503 ]]
+fi
+get
+jq -e '.scope=="guest"' "$tmp/state" >/dev/null
+if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
+  jq -e '.documentVersions.privacy=="test-v1" and .documentVersions.cookies=="test-v1"' "$tmp/state" >/dev/null
+  for type in privacy cookies; do
+    bytes=$(curl --silent --show-error --fail "${MVD_TEST_ORIGIN%/}/legal.php?type=$type&version=test-v1")
+    [[ "$bytes" == "synthetic $type" ]]
+  done
+  [[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' "${MVD_TEST_ORIGIN%/}/legal.php?type=privacy&version=missing") == 404 ]]
+fi
+payload=$(jq -c '{action:"register",displayName:"Synthetic HTTP test",password:"synthetic-pass-123",passwordRepeat:"synthetic-pass-123",role:"student",consents:{terms:{accepted:true,version:.documentVersions.terms},personal_data_consent:{accepted:true,version:.documentVersions.personal_data_consent}}}' "$tmp/state")
+post 401 '{"action":"notification_link_status"}'
+post 401 '{"action":"begin_notification_link"}'
+post 401 '{"action":"confirm_notification_link"}'
+post 401 '{"action":"unlink_notification"}'
+post 401 '{"action":"consent_history"}'
+post 401 '{"action":"export_personal_data"}'
+post 401 '{"action":"request_account_deletion","confirmed":true}'
+post 401 '{"action":"get_profile"}'
+post 401 '{"action":"update_profile","displayName":"Forbidden"}'
+post 400 "$payload" invalid
+post 201 "$payload"
+get
+jq -e '.scope=="onboarding"' "$tmp/state" >/dev/null
+post 401 '{"action":"notification_link_status"}'
+post 401 '{"action":"begin_notification_link"}'
+post 401 '{"action":"confirm_notification_link"}'
+post 401 '{"action":"unlink_notification"}'
+post 200 '{"action":"get_profile"}'
+jq -e '.profile.displayName=="Synthetic HTTP test" and .profile.role=="student"' "$tmp/response" >/dev/null
+post 400 '{"action":"update_profile","displayName":""}'
+post 200 '{"action":"update_profile","displayName":"Новое имя","role":"teacher","subjectId":"other"}'
+jq -e '.profile.displayName=="Новое имя" and .profile.role=="student"' "$tmp/response" >/dev/null
+post 200 '{"action":"consent_history","subjectId":"other"}'
+jq -e '.events|length==2' "$tmp/response" >/dev/null
+post 400 '{"action":"consent_history","after":-1}'
+post 401 '{"action":"export_personal_data"}'
+post 400 '{"action":"request_account_deletion","confirmed":false}'
+post 503 '{"action":"request_account_deletion","confirmed":true}'
+post 409 "$payload"
+post 200 '{"action":"logout"}'
+get
+jq -e '.scope=="guest"' "$tmp/state" >/dev/null
+echo 'HTTP registration, CSRF, onboarding and logout passed'
+
+# Optional synthetic delivery adapter; never use real email/SMS.
+if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
+  : "${MVD_TEST_CONTACT:?Synthetic contact required}"
+  [[ "$MVD_TEST_CONTACT" == *@example.test ]] || exit 1
+  post 201 "$payload"
+  get
+  post 200 '{"action":"get_profile"}'
+  jq -e '.profile.displayName=="Synthetic HTTP test"' "$tmp/response" >/dev/null
+  post 200 '{"action":"update_profile","displayName":"Before activation"}'
+  post 200 "$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{action:"issue_contact",contact:$contact}')"
+  code=$(jq -er '.code | tostring | select(test("^[0-9]{6}$"))' "$MVD_TEST_DELIVERY_DIR/contact.json")
+  post 200 "$(jq -nc --arg code "$code" '{action:"confirm_contact",code:$code}')"
+  get
+  jq -e '.scope=="authenticated"' "$tmp/state" >/dev/null
+  post 200 '{"action":"get_profile"}'
+  jq -e '.profile.displayName=="Before activation"' "$tmp/response" >/dev/null
+  post 200 '{"action":"export_personal_data","subjectId":"other"}'
+  jq -e --arg contact "$MVD_TEST_CONTACT" '.role=="student" and .auth.account.displayName=="Before activation" and (.auth.contacts|any(.value==$contact)) and (.consentHistory|length==2)' "$tmp/response" >/dev/null
+  jq -e '[..|objects|keys[]]|all(.!="passwordHash" and .!="envelope" and .!="token")' "$tmp/response" >/dev/null
+  post 401 '{"action":"begin_notification_link","contact":"unknown@example.test","password":"wrong-password"}'
+  post 401 '{"action":"unlink_notification","contact":"unknown@example.test","password":"wrong-password","confirmed":true}'
+  post 200 '{"action":"update_profile","displayName":"After activation"}'
+  post 200 '{"action":"logout"}'
+  get
+  login=$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{action:"login",contact:$contact,password:"synthetic-pass-123"}')
+  post 200 "$login"
+  get
+  jq -e '.scope=="authenticated"' "$tmp/state" >/dev/null
+  post 200 '{"action":"get_profile"}'
+  jq -e '.profile.displayName=="After activation" and .profile.role=="student"' "$tmp/response" >/dev/null
+  post 200 '{"action":"logout"}'
+  get
+  post 200 "$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{action:"request_recovery",contact:$contact}')"
+  token=$(jq -er '.token | select(test("^[a-f0-9]{64}$"))' "$MVD_TEST_DELIVERY_DIR/reset.json")
+  post 200 "$(jq -nc --arg token "$token" '{action:"reset_password",token:$token,newPassword:"synthetic-new-pass-456",passwordRepeat:"synthetic-new-pass-456"}')"
+  get
+  post 401 "$login"
+  post 200 "$(jq -c '.password="synthetic-new-pass-456"' <<<"$login")"
+  get
+  post 200 '{"action":"notification_link_status"}'
+  jq -e '.linked==false' "$tmp/response" >/dev/null
+  credentials=$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{contact:$contact,password:"synthetic-new-pass-456"}')
+  post 200 "$(jq -c '.action="begin_notification_link"' <<<"$credentials")"
+  link=$(jq -er '.url' "$tmp/response")
+  code=$(php "$(dirname "$0")/claim-http-notification.php" "$link")
+  post 200 "$(jq -c --arg code "$code" '.+{action:"confirm_notification_link",confirmed:true,code:$code}' <<<"$credentials")"
+  post 200 '{"action":"notification_link_status"}'
+  jq -e '.linked==true' "$tmp/response" >/dev/null
+  post 200 "$(jq -c '.+{action:"unlink_notification",confirmed:true}' <<<"$credentials")"
+  jq -e '.linked==false' "$tmp/response" >/dev/null
+  post 200 '{"action":"logout"}'
+  echo 'HTTP notification binding lifecycle passed'
+  echo 'HTTP confirmation, login and password recovery passed'
+fi

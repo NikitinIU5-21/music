@@ -1,0 +1,114 @@
+export class RegistrationClient {
+    #csrf = null;
+    #versions = null;
+    scope = 'guest';
+    deletionEnabled = false;
+    async initialize() {
+        const response = await fetch('./register.php', {credentials:'same-origin',cache:'no-store'});
+        if (!response.ok) throw new Error('Регистрация пока недоступна');
+        const data = await response.json();
+        if (!data.csrf || !data.documentVersions) throw new Error('Регистрация пока недоступна');
+        this.#csrf = data.csrf;
+        this.scope = data.scope || 'guest';
+        this.deletionEnabled = data.accountDeletionRequestsEnabled === true;
+        this.#versions = data.documentVersions;
+        return {...this.#versions};
+    }
+    async #send(payload) {
+        if (!this.#csrf) throw new Error('Сначала откройте форму регистрации');
+        const response = await fetch('./register.php', {
+            method:'POST',credentials:'same-origin',cache:'no-store',
+            headers:{'Content-Type':'application/json','X-CSRF-Token':this.#csrf},
+            body:JSON.stringify(payload)
+        });
+        if (!response.ok) throw new Error('Не удалось выполнить операцию. Проверьте данные и повторите попытку.');
+        return response.json();
+    }
+    async register({displayName,password,passwordRepeat,role,terms,personalData}) {
+        if (terms !== true || personalData !== true || !this.#versions) throw new Error('Необходимо принять обязательные документы');
+        const result = await this.#send({action:'register',displayName,password,passwordRepeat,role,consents:{
+            terms:{accepted:true,version:this.#versions.terms},
+            personal_data_consent:{accepted:true,version:this.#versions.personal_data_consent}
+        }});
+        this.#csrf = null;
+        this.scope = 'onboarding';
+        return result;
+    }
+    async issue(contact) { if (!this.#csrf) await this.initialize(); return this.#send({action:'issue_contact',contact}); }
+    async issueTelegram(phone) {
+        if (!this.#csrf) await this.initialize();
+        return this.#send({action:'issue_telegram',phone});
+    }
+    async confirmTelegram() {
+        if (!this.#csrf) await this.initialize();
+        const result=await this.#send({action:'confirm_telegram'});
+        this.#csrf=null;this.scope='authenticated';
+        return result;
+    }
+    async confirm(code) {
+        if (!this.#csrf) await this.initialize();
+        const result = await this.#send({action:'confirm_contact',code});
+        this.#csrf = null;
+        this.scope = 'authenticated';
+        return result;
+    }
+    async login(contact,password) {
+        if (!this.#csrf) await this.initialize();
+        const result=await this.#send({action:'login',contact,password});
+        this.#csrf=null;
+        this.scope='authenticated';
+        return result;
+    }
+    async requestAccountDeletion() {
+        if (!this.#csrf) await this.initialize();
+        const result=await this.#send({action:'request_account_deletion',confirmed:true});
+        this.#csrf=null;this.scope='guest';
+        return result;
+    }
+    async exportPersonalData() {
+        if (!this.#csrf) await this.initialize();
+        return this.#send({action:'export_personal_data'});
+    }
+    async consentHistory(after=0) {
+        if (!this.#csrf) await this.initialize();
+        return (await this.#send({action:'consent_history',after})).events;
+    }
+    async notificationLink(action,fields={}) {
+        if (!this.#csrf) await this.initialize();
+        if (!['notification_link_status','begin_notification_link','confirm_notification_link','unlink_notification'].includes(action)) throw new Error('Недопустимая операция');
+        return this.#send({...fields,action});
+    }
+    async getProfile() {
+        if (!this.#csrf) await this.initialize();
+        return (await this.#send({action:'get_profile'})).profile;
+    }
+    async updateProfile(displayName) {
+        if (!this.#csrf) await this.initialize();
+        return (await this.#send({action:'update_profile',displayName})).profile;
+    }
+    async logout() {
+        if (!this.#csrf) await this.initialize();
+        const result=await this.#send({action:'logout'});
+        this.#csrf=null;
+        this.scope='guest';
+        return result;
+    }
+    async issueTelegramRecovery(phone) {
+        if (!this.#csrf) await this.initialize();
+        return this.#send({action:'issue_telegram_recovery',phone});
+    }
+    async confirmTelegramRecovery() {
+        if (!this.#csrf) await this.initialize();
+        return this.#send({action:'confirm_telegram_recovery'});
+    }
+    async requestRecovery(contact) {
+        if (!this.#csrf) await this.initialize();
+        return this.#send({action:'request_recovery',contact});
+    }
+    async resetPassword(token,newPassword,passwordRepeat) {
+        if (!this.#csrf) await this.initialize();
+        const result=await this.#send({action:'reset_password',token,newPassword,passwordRepeat});
+        this.#csrf=null;
+        return result;
+    }
+}

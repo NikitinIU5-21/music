@@ -1,0 +1,299 @@
+import {RegistrationClient} from './registration-client.js';
+const $=id=>document.getElementById(id);
+const client=new RegistrationClient();
+if(document.documentElement.dataset.liveRegistration==='true'){
+    let busy=false;
+    let pendingContact='';
+    let initialized=false;
+    const status=message=>{$('status').textContent=message;};
+    const run=async task=>{
+        if(busy)return;
+        busy=true;
+        const buttons=[...document.querySelectorAll('button')].filter(b=>!b.disabled);
+        buttons.forEach(b=>b.disabled=true);
+        try{await task();}catch(e){status(e.message||'Операция недоступна');}
+        finally{busy=false;buttons.forEach(b=>b.disabled=false);}
+    };
+    const profileForms=new Map();
+    for(const id of ['profile','onboarding']){
+        const form=document.createElement('form');
+        const label=document.createElement('label');
+        label.textContent='Имя';
+        const name=document.createElement('input');
+        name.required=true;name.maxLength=160;name.autocomplete='name';
+        label.append(name);
+        const role=document.createElement('p');
+        const save=document.createElement('button');
+        save.type='submit';save.textContent='Сохранить имя';
+        form.append(label,role,save);
+        form.hidden=true;
+        $(id).append(form);
+        profileForms.set(id,{form,name,role});
+        form.addEventListener('submit',e=>{
+            e.preventDefault();
+            run(async()=>{
+                const data=await client.updateProfile(name.value);
+                name.value=data.displayName;
+                status('Имя сохранено.');
+            });
+        });
+    }
+    const histories=[];
+    for(const id of ['profile','onboarding']){
+        const section=document.createElement('section');
+        const heading=document.createElement('h3');heading.textContent='История согласий';
+        const list=document.createElement('ul');
+        const open=document.createElement('button');open.type='button';open.textContent='Показать историю';
+        const more=document.createElement('button');more.type='button';more.textContent='Загрузить ещё';more.hidden=true;
+        let cursor=0;
+        const clear=()=>{cursor=0;list.replaceChildren();more.hidden=true;};
+        const load=async()=>{
+            const events=await client.consentHistory(cursor);
+            for(const event of events){
+                const item=document.createElement('li');
+                const link=document.createElement('a');
+                link.href='./legal.php?'+new URLSearchParams({type:event.document_type,version:event.document_version});
+                link.target='_blank';link.rel='noopener noreferrer';
+                link.textContent=({terms:'Пользовательское соглашение',personal_data_consent:'Согласие на обработку ПД'}[event.document_type]||event.document_type)+' — '+event.document_version;
+                item.append(link,' · '+(event.event_type==='accepted'?'Принято':'Отозвано')+' · '+new Date(Number(event.occurred_at)*1000).toLocaleString('ru-RU'));
+                list.append(item);cursor=Number(event.event_id);
+            }
+            if(!list.childNodes.length){const item=document.createElement('li');item.textContent='Нет записей';list.append(item);}
+            more.hidden=events.length<100;
+        };
+        open.onclick=()=>run(async()=>{clear();await load();});
+        more.onclick=()=>run(load);
+        section.append(heading,open,list,more);$(id).append(section);
+        histories.push(clear);
+    }
+    const exportButton=document.createElement('button');
+    exportButton.type='button';exportButton.textContent='Скачать мои персональные данные';
+    exportButton.onclick=()=>run(async()=>{
+        const data=await client.exportPersonalData();
+        const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+        const link=document.createElement('a');
+        link.href=url;link.download='myvocaldiary-personal-data.json';
+        document.body.append(link);link.click();link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+        status('Файл персональных данных подготовлен.');
+    });
+    $('profile').append(exportButton);
+    const deletionButtons=[];
+    for(const id of ['profile','onboarding']){
+        const button=document.createElement('button');
+        button.type='button';button.textContent='Удалить аккаунт';button.hidden=true;
+        button.onclick=()=>{
+            if(!window.confirm('Подать заявку на удаление аккаунта? Доступ будет заблокирован сразу. Данные будут удалены после необходимых проверок.'))return;
+            run(async()=>{
+                const result=await client.requestAccountDeletion();
+                histories.forEach(clear=>clear());pendingContact='';
+                for(const fields of profileForms.values()){fields.name.value='';fields.role.textContent='';fields.form.hidden=true;}
+                show('home');
+                initialized=false;
+                try{await refreshRegistration();}catch(e){status('Заявка принята. Номер: '+result.requestId+'. Для нового входа обновите страницу.');return;}
+                status('Заявка на удаление принята. Номер: '+result.requestId);
+            });
+        };
+        $(id).append(button);deletionButtons.push(button);
+    }
+    const notificationForm=document.createElement('form');
+    const heading=document.createElement('h3');heading.textContent='Telegram-уведомления';
+    const notificationState=document.createElement('p');notificationState.textContent='Проверить подключение';
+    const contact=document.createElement('input');contact.placeholder='Подтверждённая почта или телефон';contact.autocomplete='username';
+    const password=document.createElement('input');password.type='password';password.placeholder='Текущий пароль';password.autocomplete='current-password';
+    const code=document.createElement('input');code.placeholder='Код из Telegram';code.inputMode='numeric';code.maxLength=6;code.hidden=true;
+    const link=document.createElement('a');link.textContent='Открыть Telegram';link.target='_blank';link.rel='noopener noreferrer';link.hidden=true;
+    const makeButton=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>run(fn);return b;};
+    const clearLink=()=>{link.hidden=true;link.removeAttribute('href');code.hidden=true;code.value='';};
+    const credentials=()=>{const fields={contact:contact.value.trim(),password:password.value};password.value='';return fields;};
+    const refreshLink=async()=>{const result=await client.notificationLink('notification_link_status');notificationState.textContent=result.linked?'Telegram подключён':'Telegram не подключён';};
+    const check=makeButton('Проверить статус',refreshLink);
+    const begin=makeButton('Подключить Telegram',async()=>{
+        clearLink();
+        const result=await client.notificationLink('begin_notification_link',credentials());
+        const url=new URL(result.url);if(url.origin!=='https://t.me')throw new Error('Некорректная ссылка Telegram');
+        link.href=url.href;link.hidden=false;code.hidden=false;
+        status('Откройте Telegram, получите код и повторно введите пароль для подтверждения.');
+    });
+    const confirm=makeButton('Подтвердить подключение',async()=>{
+        if(!/^[0-9]{6}$/.test(code.value))throw new Error('Введите шестизначный код.');
+        await client.notificationLink('confirm_notification_link',{...credentials(),code:code.value,confirmed:true});
+        clearLink();await refreshLink();
+    });
+    const unlink=makeButton('Отключить Telegram',async()=>{
+        if(!window.confirm('Отключить Telegram-уведомления?'))return;
+        await client.notificationLink('unlink_notification',{...credentials(),confirmed:true});
+        clearLink();await refreshLink();
+    });
+    notificationForm.addEventListener('submit',e=>e.preventDefault());
+    notificationForm.append(heading,notificationState,check,contact,password,begin,link,code,confirm,unlink);
+    $('profile').append(notificationForm);
+    const loadProfile=async id=>{
+        histories.forEach(clear=>clear());
+        notificationForm.reset();clearLink();notificationState.textContent='Проверить подключение';
+        const fields=profileForms.get(id);
+        fields.form.hidden=true;
+        const data=await client.getProfile();
+        deletionButtons.forEach(button=>button.hidden=!client.deletionEnabled);
+        fields.name.value=data.displayName||'';
+        fields.role.textContent='Роль: '+({teacher:'Педагог',student:'Ученик',both:'Педагог и ученик'}[data.role]||'');
+        fields.form.hidden=false;
+    };
+    const refreshRegistration=async()=>{
+        initialized=false;
+        $('accept-terms').checked=false;
+        $('accept-personal-data').checked=false;
+        const versions=await client.initialize();
+        for(const [type,id] of [['terms','terms-link'],['personal_data_consent','personal-data-link']]){
+            const link=$(id);
+            link.href='./legal.php?'+new URLSearchParams({type,version:versions[type]});
+            link.hidden=false;
+        }
+        let info=$('legal-information');
+        if(!info){
+            info=document.createElement('p');info.id='legal-information';
+            $('registration-form').append(info);
+        }
+        info.replaceChildren();
+        for(const [type,label] of [['privacy','Политика персональных данных'],['cookies','Политика cookie']]){
+            if(!versions[type])continue;
+            const link=document.createElement('a');
+            link.textContent=label;link.target='_blank';link.rel='noopener noreferrer';
+            link.href='./legal.php?'+new URLSearchParams({type,version:versions[type]});
+            if(info.childNodes.length)info.append(' · ');
+            info.append(link);
+        }
+        initialized=true;
+    };
+    $('registration-form').addEventListener('submit',e=>{
+        e.preventDefault();
+        const form=e.currentTarget;
+        if(!form.reportValidity()||!checkMatch(true))return;
+        run(async()=>{
+            const contact=$('registration-contact').value;
+            if(!initialized)throw new Error('Обновите страницу перед регистрацией.');
+            await client.register({displayName:$('registration-name').value,
+                password:form.querySelector('input[type=password]').value,
+                passwordRepeat:$('repeat-password').value,role:$('registration-role').value,
+                terms:$('accept-terms').checked,personalData:$('accept-personal-data').checked});
+            pendingContact=contact;
+            show('onboarding');
+            await loadProfile('onboarding');
+            status('Предварительный аккаунт создан. Запросите код подтверждения.');
+        });
+    });
+    $('open-confirmation').onclick=()=>{show('confirm-contact');$('confirmation-contact').value=pendingContact;};
+    $('back-onboarding').onclick=()=>{pendingContact=$('confirmation-contact').value;show('onboarding');run(()=>loadProfile('onboarding'));};
+    $('onboarding-logout').onclick=()=>run(async()=>{await client.logout();histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
+    const telegramLink=document.createElement('a');
+    telegramLink.target='_blank';telegramLink.rel='noopener noreferrer';
+    telegramLink.textContent='Открыть Telegram';telegramLink.hidden=true;
+    const telegramConfirm=document.createElement('button');
+    telegramConfirm.type='button';telegramConfirm.textContent='Я подтвердил номер в Telegram';
+    $('confirmation-form').append(telegramLink,telegramConfirm);
+    telegramConfirm.onclick=()=>run(async()=>{
+        await client.confirmTelegram();
+        telegramLink.hidden=true;telegramLink.removeAttribute('href');
+        show('profile');await loadProfile('profile');
+        status('Номер подтверждён. Регистрация завершена.');
+    });
+    const issue=()=>run(async()=>{
+        if(!$('confirmation-contact').reportValidity())return;
+        const contact=$('confirmation-contact').value.trim();
+        telegramLink.hidden=true;telegramLink.removeAttribute('href');
+        if(!contact.includes('@')){
+            const phone=contact.replace(/[\s()-]/g,'');
+            if(!/^\+[1-9][0-9]{6,14}$/.test(phone))throw new Error('Введите номер в международном формате, начиная с +.');
+            const result=await client.issueTelegram(phone);
+            const url=new URL(result.url);
+            if(url.origin!=='https://t.me')throw new Error('Некорректная ссылка Telegram');
+            telegramLink.href=url.href;telegramLink.hidden=false;
+            status('Откройте Telegram, нажмите Start, поделитесь своим номером и вернитесь для подтверждения.');
+            return;
+        }
+        await client.issue(contact);
+        status('Код отправлен. Введите его в течение 10 минут.');
+    });
+    $('send-code').addEventListener('click',issue);
+    $('resend-code').addEventListener('click',issue);
+    $('confirmation-form').addEventListener('submit',e=>{
+        e.preventDefault();
+        if(!e.currentTarget.reportValidity())return;
+        run(async()=>{
+            await client.confirm($('confirmation-code').value);
+            show('profile');
+            await loadProfile('profile');
+            document.querySelector('#profile p').textContent='Контакт подтверждён. Аккаунт активирован.';
+            status('Регистрация завершена.');
+        });
+    });
+    const profile=async()=>{
+        show('profile');
+        await loadProfile('profile');
+        document.querySelector('#profile p').textContent='Вы вошли в личный кабинет.';
+    };
+    document.querySelector('#login form').addEventListener('submit',e=>{
+        e.preventDefault();
+        const form=e.currentTarget;
+        if(!form.reportValidity())return;
+        run(async()=>{
+            await client.login(form.querySelector('input[autocomplete=username]').value,form.querySelector('input[type=password]').value);
+            await profile();
+        });
+    });
+    const logout=document.querySelector('#profile button');
+    logout.removeAttribute('data-view');
+    logout.onclick=()=>run(async()=>{await client.logout();histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
+    const url=new URL(location.href);
+    let resetToken=url.searchParams.get('token');
+    if(resetToken!==null){url.searchParams.delete('token');history.replaceState(null,'',url.pathname+url.search+url.hash);}
+    const recoveryLink=document.createElement('a');
+    recoveryLink.target='_blank';recoveryLink.rel='noopener noreferrer';
+    recoveryLink.textContent='Открыть Telegram';recoveryLink.hidden=true;
+    const recoveryConfirm=document.createElement('button');
+    recoveryConfirm.type='button';recoveryConfirm.textContent='Я подтвердил номер';recoveryConfirm.hidden=true;
+    $('recovery-form').append(recoveryLink,recoveryConfirm);
+    recoveryConfirm.onclick=()=>run(async()=>{
+        const result=await client.confirmTelegramRecovery();
+        resetToken=result.token;
+        recoveryLink.hidden=true;recoveryLink.removeAttribute('href');recoveryConfirm.hidden=true;
+        show('reset-password');status('Введите новый пароль.');
+    });
+    $('recovery-form').addEventListener('submit',e=>{
+        e.preventDefault();
+        if(!e.currentTarget.reportValidity())return;
+        run(async()=>{
+            const contact=$('recovery-contact').value.trim();
+            recoveryLink.hidden=true;recoveryLink.removeAttribute('href');recoveryConfirm.hidden=true;
+            if(!contact.includes('@')){
+                const phone=contact.replace(/[\s()-]/g,'');
+                if(!/^\+[1-9][0-9]{6,14}$/.test(phone))throw new Error('Введите номер в международном формате, начиная с +.');
+                const result=await client.issueTelegramRecovery(phone);
+                const link=new URL(result.url);
+                if(link.origin!=='https://t.me')throw new Error('Некорректная ссылка Telegram');
+                recoveryLink.href=link.href;recoveryLink.hidden=false;recoveryConfirm.hidden=false;
+                status('Подтвердите свой номер в Telegram и вернитесь сюда.');
+                return;
+            }
+            await client.requestRecovery(contact);
+            status('Если контакт подтверждён, мы отправим ссылку для восстановления.');
+        });
+    });
+    $('reset-form').addEventListener('submit',e=>{
+        e.preventDefault();
+        if(!e.currentTarget.reportValidity())return;
+        const password=$('new-password').value,repeat=$('new-password-repeat').value;
+        if(password!==repeat){status('Пароли не совпадают.');return;}
+        run(async()=>{
+            await client.resetPassword(resetToken,password,repeat);
+            show('login');
+            status('Пароль изменён. Войдите с новым паролем.');
+        });
+    });
+    run(async()=>{
+        await refreshRegistration();
+        if(client.scope==='authenticated')await profile();
+        else if(client.scope==='onboarding'){show('onboarding');await loadProfile('onboarding');}
+        else if(resetToken&&/^[a-f0-9]{64}$/.test(resetToken))show('reset-password');
+    });
+}

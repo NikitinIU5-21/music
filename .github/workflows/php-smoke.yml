@@ -1,0 +1,52 @@
+name: PHP MySQL smoke
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_only
+          MYSQL_DATABASE: myvocaldiary_test
+          MYSQL_USER: ci_user
+          MYSQL_PASSWORD: ci_only_password
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping --silent" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: php -v && php -m && composer --version
+      - run: composer install --no-interaction --no-plugins --no-scripts --prefer-dist
+      - run: find src/php public config -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php scripts/check-php-platform.php
+        env:
+          TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=myvocaldiary_test;charset=utf8mb4
+          TEST_MYSQL_USER: ci_user
+          TEST_MYSQL_PASSWORD: ci_only_password
+      - name: HTTPS registration lifecycle
+        env:
+          TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=myvocaldiary_test;charset=utf8mb4
+          TEST_MYSQL_USER: ci_user
+          TEST_MYSQL_PASSWORD: ci_only_password
+          MVD_TEST_ORIGIN: https://localhost:8443
+          MVD_SYNTHETIC_TEST_ONLY: "yes"
+          MVD_TEST_CONTACT: http-smoke@example.test
+        run: |
+          set -euo pipefail
+          export MVD_TEST_DELIVERY_DIR=$(mktemp -d)
+          export MVD_PRIVATE_CONFIG="$PWD/scripts/http-test-config.php"
+          trap 'kill ${server:-} ${proxy:-} 2>/dev/null || true; rm -rf "$MVD_TEST_DELIVERY_DIR"' EXIT
+          php scripts/prepare-http-test.php
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout "$MVD_TEST_DELIVERY_DIR/key.pem" -out "$MVD_TEST_DELIVERY_DIR/cert.pem" 2>/dev/null
+          export CURL_CA_BUNDLE="$MVD_TEST_DELIVERY_DIR/cert.pem"
+          php -S 127.0.0.1:8089 -t public scripts/http-test-router.php > "$MVD_TEST_DELIVERY_DIR/php.log" 2>&1 &
+          server=$!
+          python3 scripts/http-test-tls-proxy.py &
+          proxy=$!
+          for i in {1..20}; do curl -fsS "$MVD_TEST_ORIGIN/register.php" >/dev/null && break; sleep 1; done
+          bash scripts/check-http-registration.sh || { cat "$MVD_TEST_DELIVERY_DIR/php.log"; exit 1; }

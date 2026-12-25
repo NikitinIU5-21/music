@@ -1,0 +1,283 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../vendor/autoload.php';
+$pdo=\MyVocalDiary\Database::connect([
+    'dsn'=>getenv('TEST_MYSQL_DSN'),'user'=>getenv('TEST_MYSQL_USER'),'password'=>getenv('TEST_MYSQL_PASSWORD')
+]);
+if($pdo->query('SELECT DATABASE()')->fetchColumn()!=='myvocaldiary_test')throw new RuntimeException('Expected isolated test database');
+$root=__DIR__.'/../vendor/nikitiniu5-21/shared-platform/database/mysql/';
+foreach(['001_sessions.sql','002_accounts_profiles.sql','007_request_security.sql','010_account_lifecycle.sql','015_auth_holds.sql','016_deletion_orchestrator.sql','018_contact_lookup_staging.sql','019_contact_lookup_active.sql','020_contact_lookup_consolidation.sql','021_contact_lookup_repeat.sql','034_registration_claims.sql','035_registration_onboarding_sessions.sql','036_consent.sql','037_telegram_phone_proof.sql','004_telegram_links.sql','022_bot_lookup_rotation.sql'] as $file){
+    $sql=file_get_contents($root.$file);
+    if($sql===false)throw new RuntimeException('Missing migration '.$file);
+    $pdo->exec($sql);
+}
+$store=new \SharedPlatform\Auth\PdoAccountStore($pdo);
+$service=new \SharedPlatform\Auth\DeferredRegistration($store,'myvocaldiary',['mode'=>'open','allowAdminCreation'=>false],8);
+$result=$service->begin(['displayName'=>'Synthetic student','password'=>'test-passphrase']);
+if(!$result['created']||$result['scope']!=='onboarding')throw new RuntimeException('Registration failed');
+$session=(new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo))->resolve('myvocaldiary',$result['token']);
+if($session['subjectId']!==$result['subjectId'])throw new RuntimeException('Session mismatch');
+echo "PHP/MySQL platform smoke passed\n";
+
+$pdo->exec(file_get_contents(__DIR__.'/../database/mysql/001_registration_profile.sql'));
+$documents=['terms'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic terms')],
+    'personal_data_consent'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic consent')]];
+$choices=['terms'=>['accepted'=>true,'version'=>'test-v1'],'personal_data_consent'=>['accepted'=>true,'version'=>'test-v1']];
+
+
+$registry=new \SharedPlatform\Consent\DocumentRegistry($pdo,'myvocaldiary');
+foreach($documents as $type=>$doc)$registry->publish($type,$doc['version'],$doc['digest'],true);
+$product=new \MyVocalDiary\RegistrationService($service);
+$input=['displayName'=>'Synthetic teacher','password'=>'test-passphrase','passwordRepeat'=>'test-passphrase','role'=>'teacher','consents'=>$choices];
+$registered=$product->begin($input,'synthetic-source');
+if(!$registered['created'])throw new RuntimeException('Product registration failed');
+$check=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
+$check->execute(['myvocaldiary',$registered['subjectId']]);
+if($check->fetchColumn()!=='teacher')throw new RuntimeException('Role mismatch');
+$platformConsents=(new \SharedPlatform\Consent\ConsentService($pdo,'myvocaldiary'))->status($registered['subjectId']);
+if(count($platformConsents)!==2)throw new RuntimeException('Missing platform consents');
+foreach($platformConsents as $consent)if(!$consent['current_accepted'])throw new RuntimeException('Platform consent mismatch');
+$before=(int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn();
+foreach([['role'=>'invalid'],['passwordRepeat'=>'different'],['consents'=>[]]] as $override){
+    try{$product->begin(array_replace($input,$override),'synthetic-source');throw new RuntimeException('Invalid registration accepted');}
+    catch(\InvalidArgumentException $expected){}
+}
+if((int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn()!==$before)throw new RuntimeException('Invalid registration created account');
+echo "Integrated product registration passed\n";
+
+$origin='https://test.example.test';
+$csrf=bin2hex(random_bytes(32));
+$server=['REQUEST_METHOD'=>'POST','HTTP_ORIGIN'=>$origin,'CONTENT_TYPE'=>'application/json','HTTP_X_CSRF_TOKEN'=>$csrf,'REMOTE_ADDR'=>'192.0.2.1'];
+$body=json_encode($input,JSON_THROW_ON_ERROR);
+$parsed=\MyVocalDiary\RegistrationRequest::parse($server,$body,$origin,$csrf);
+if($parsed['input']!==$input||$parsed['source']!=='192.0.2.1')throw new RuntimeException('Request mismatch');
+foreach([['HTTP_ORIGIN'=>'https://other.example.test'],['HTTP_X_CSRF_TOKEN'=>'wrong'],['REQUEST_METHOD'=>'GET'],['CONTENT_TYPE'=>'text/plain'],['REMOTE_ADDR'=>'invalid']] as $override){
+    try{\MyVocalDiary\RegistrationRequest::parse(array_replace($server,$override),$body,$origin,$csrf);throw new RuntimeException('Unsafe request accepted');}
+    catch(\InvalidArgumentException $expected){}
+}
+try{\MyVocalDiary\RegistrationRequest::parse($server,str_repeat('x',16385),$origin,$csrf);throw new RuntimeException('Oversized request accepted');}
+catch(\InvalidArgumentException $expected){}
+echo "Registration request security passed\n";
+
+$accountSessions=new \MyVocalDiary\AccountSession($pdo,'myvocaldiary');
+$browserSession=['onboardingToken'=>$registered['token']];
+if($accountSessions->scope([])!=='guest')throw new RuntimeException('Guest scope mismatch');
+if($accountSessions->scope($browserSession)!=='onboarding')throw new RuntimeException('Onboarding scope mismatch');
+$accountSessions->revoke($browserSession);
+if($accountSessions->scope($browserSession)!=='guest')throw new RuntimeException('Onboarding logout did not revoke session');
+echo "Onboarding session lifecycle passed\n";
+
+$config=['applicationId'=>'myvocaldiary','registrationEnabled'=>true,
+'database'=>['dsn'=>getenv('TEST_MYSQL_DSN'),'user'=>getenv('TEST_MYSQL_USER'),'password'=>getenv('TEST_MYSQL_PASSWORD')],
+'rateLimitKey'=>bin2hex(random_bytes(32)),'contactCodeKey'=>bin2hex(random_bytes(32)),
+'contactLookupKey'=>bin2hex(random_bytes(32)),'contactEncryptionKey'=>bin2hex(random_bytes(32)),
+'contactKeyId'=>'test-key','dummyPasswordHash'=>password_hash('synthetic-dummy',PASSWORD_ARGON2ID,['memory_cost'=>65536,'time_cost'=>3,'threads'=>1])];
+$delivered=null;
+$config['deliverContactCode']=static function(...$args)use(&$delivered):bool{$delivered=$args;return true;};
+$contacts=\MyVocalDiary\RegistrationBootstrap::contacts($config);
+$pending=$product->begin($input,'synthetic-source');
+$claim=$contacts->issue($pending['token'],'synthetic@example.test','192.0.2.2');
+if(!$claim['issued']||$delivered===null)throw new RuntimeException('Contact issue failed');
+$code=null;
+foreach($delivered as $arg){
+    if(is_string($arg)&&preg_match('/^[0-9]{6}$/D',$arg))$code=$arg;
+    if(is_array($arg)&&isset($arg['code']))$code=(string)$arg['code'];
+}
+if($code===null)throw new RuntimeException('Synthetic code not delivered');
+$verified=$contacts->confirm($pending['token'],$claim['claimId'],$claim['credential'],$code,'192.0.2.2');
+if(!$verified['activated'])throw new RuntimeException('Activation failed');
+$activeSession=['authToken'=>$verified['token']];
+if($accountSessions->scope($activeSession)!=='authenticated')throw new RuntimeException('Authenticated scope mismatch');
+$accountSessions->revoke($activeSession);
+if($accountSessions->scope($activeSession)!=='guest')throw new RuntimeException('Authenticated logout failed');
+echo "Contact confirmation and authenticated logout passed\n";
+
+$login=\MyVocalDiary\RegistrationBootstrap::login($config);
+$bad=$login->login(['contact'=>'synthetic@example.test','password'=>'wrong-password'],'192.0.2.3');
+if($bad['authenticated'])throw new RuntimeException('Invalid password accepted');
+$good=$login->login(['contact'=>' SYNTHETIC@example.test ','password'=>$input['password']],'192.0.2.3');
+if(!$good['authenticated'])throw new RuntimeException('Verified email login failed');
+if($accountSessions->scope(['authToken'=>$good['token']])!=='authenticated')throw new RuntimeException('Login session invalid');
+$unknown=$login->login(['contact'=>'unknown@example.test','password'=>$input['password']],'192.0.2.3');
+if($unknown['authenticated'])throw new RuntimeException('Unknown account authenticated');
+echo "Verified email password login passed\n";
+
+$phonePending=$product->begin($input,'synthetic-source');
+$delivered=null;
+$phoneClaim=$contacts->issue($phonePending['token'],'+12025550123','192.0.2.4');
+if(!$phoneClaim['issued']||$delivered===null)throw new RuntimeException('Phone claim failed');
+$phoneCode=null;
+foreach($delivered as $arg){
+    if(is_string($arg)&&preg_match('/^[0-9]{6}$/D',$arg))$phoneCode=$arg;
+    if(is_array($arg)&&isset($arg['code']))$phoneCode=(string)$arg['code'];
+}
+if($phoneCode===null)throw new RuntimeException('Synthetic phone code missing');
+$phoneVerified=$contacts->confirm($phonePending['token'],$phoneClaim['claimId'],$phoneClaim['credential'],$phoneCode,'192.0.2.4');
+if(!$phoneVerified['activated'])throw new RuntimeException('Phone activation failed');
+$phoneLogin=$login->login(['contact'=>'+1 (202) 555-0123','password'=>$input['password']],'192.0.2.4');
+if(!$phoneLogin['authenticated'])throw new RuntimeException('Phone login failed');
+echo "Verified phone registration and login passed\n";
+
+$resetDelivery=null;
+$config['passwordResetUrl']='https://test.example.test/';
+$config['deliverPasswordReset']=static function(array $message)use(&$resetDelivery):bool{$resetDelivery=$message;return true;};
+$recovery=\MyVocalDiary\RegistrationBootstrap::recovery($config);
+$recovery->request(['contact'=>'synthetic@example.test'],'192.0.2.5');
+if(!is_array($resetDelivery)||!isset($resetDelivery['resetUrl']))throw new RuntimeException('Reset delivery missing');
+parse_str((string)parse_url($resetDelivery['resetUrl'],PHP_URL_QUERY),$query);
+$resetInput=['token'=>$query['token']??'','newPassword'=>'new-test-passphrase','passwordRepeat'=>'new-test-passphrase'];
+if(!$recovery->redeem($resetInput,'192.0.2.5')['reset'])throw new RuntimeException('Password reset failed');
+if($recovery->redeem($resetInput,'192.0.2.5')['reset'])throw new RuntimeException('Reset token reused');
+if($accountSessions->scope(['authToken'=>$good['token']])!=='guest')throw new RuntimeException('Old session survived reset');
+if($login->login(['contact'=>'synthetic@example.test','password'=>$input['password']],'192.0.2.5')['authenticated'])throw new RuntimeException('Old password accepted');
+if(!$login->login(['contact'=>'synthetic@example.test','password'=>$resetInput['newPassword']],'192.0.2.5')['authenticated'])throw new RuntimeException('New password rejected');
+echo "Password recovery lifecycle passed\n";
+
+for($i=0;$i<10;$i++){
+    if($login->login(['contact'=>'unknown-'.$i.'@example.test','password'=>'wrong-password'],'192.0.2.90')['authenticated'])throw new RuntimeException('Unknown account authenticated');
+}
+if($login->login(['contact'=>'+12025550123','password'=>$input['password']],'192.0.2.90')['authenticated'])throw new RuntimeException('Source rate limit bypassed');
+$unverified=$product->begin($input,'synthetic-source');
+$unverifiedClaim=$contacts->issue($unverified['token'],'pending@example.test','192.0.2.91');
+if(!$unverifiedClaim['issued'])throw new RuntimeException('Pending claim failed');
+if($login->login(['contact'=>'pending@example.test','password'=>$input['password']],'192.0.2.91')['authenticated'])throw new RuntimeException('Unverified contact authenticated');
+echo "Login rate limit and unverified contact checks passed\n";
+
+$legalRoot=sys_get_temp_dir().'/mvd-legal-'.bin2hex(random_bytes(12));
+mkdir($legalRoot,0700);mkdir($legalRoot.'/terms',0700);
+$legalFile=$legalRoot.'/terms/test-v1.txt';
+try{
+    $legal=new \MyVocalDiary\LegalDocumentStore($legalRoot);
+    $bytes='synthetic terms';
+    file_put_contents($legalFile,$bytes);
+    if($legal->read('terms','test-v1',hash('sha256',$bytes))!==$bytes)throw new LogicException('Document mismatch');
+    file_put_contents($legalFile,'changed');
+    try{$legal->read('terms','test-v1',hash('sha256',$bytes));throw new LogicException('Changed document accepted');}catch(RuntimeException $expected){}
+    unlink($legalFile);
+    try{$legal->read('terms','test-v1',hash('sha256',$bytes));throw new LogicException('Missing document accepted');}catch(RuntimeException $expected){}
+    try{$legal->read('../terms','test-v1',hash('sha256',$bytes));throw new LogicException('Traversal accepted');}catch(InvalidArgumentException $expected){}
+}finally{
+    if(is_file($legalFile))unlink($legalFile);
+    rmdir($legalRoot.'/terms');rmdir($legalRoot);
+}
+$registry->publish('terms','test-v2',hash('sha256','synthetic terms v2'),true);
+$before=(int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn();
+try{$product->begin($input,'synthetic-source');throw new LogicException('Stale consent accepted');}catch(InvalidArgumentException $expected){}
+if((int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn()!==$before)throw new RuntimeException('Stale consent created account');
+echo "Legal document integrity and stale consent rollback passed\n";
+
+$subject=$phonePending['subjectId'];
+$scope=['applicationId'=>'myvocaldiary','subjectId'=>$subject,'requestId'=>bin2hex(random_bytes(32))];
+$export=\MyVocalDiary\PersonalExport::build($pdo,$config,$subject);
+if($export['role']!=='teacher'||count($export['consentHistory'])!==2||$export['auth']['contacts'][0]['value']!=='+12025550123')throw new RuntimeException('Personal export mismatch');
+$lifecycle=new \SharedPlatform\Auth\PdoAccountLifecycleStore($pdo);
+if($lifecycle->freeze($scope)===null)throw new RuntimeException('Freeze failed');
+if($accountSessions->scope(['authToken'=>$phoneLogin['token']])!=='guest')throw new RuntimeException('Frozen session survived');
+$denied=new \MyVocalDiary\AccountErasure($pdo,'myvocaldiary',static fn()=>false);
+if($denied->run($subject,$scope['requestId']))throw new RuntimeException('Policy bypass');
+$worker=new \MyVocalDiary\AccountErasure($pdo,'myvocaldiary',static fn()=>true);
+if($worker->run($subject,str_repeat('0',64)))throw new RuntimeException('Wrong request accepted');
+if(!$worker->run($subject,$scope['requestId']))throw new RuntimeException('Erasure failed');
+foreach(['shared_auth_accounts','shared_consent_events','mvd_registration_profiles','shared_auth_contacts','shared_auth_onboarding_sessions'] as $table){
+    $q=$pdo->prepare("SELECT COUNT(*) FROM $table WHERE application_id=? AND subject_id=?");
+    $q->execute(['myvocaldiary',$subject]);
+    if((int)$q->fetchColumn()!==0)throw new RuntimeException('Residual data: '.$table);
+}
+$check->execute(['myvocaldiary',$registered['subjectId']]);
+if($check->fetchColumn()!=='teacher')throw new RuntimeException('Other account affected');
+echo "Personal export and account erasure passed\n";
+
+$config['telegramProofKey']=bin2hex(random_bytes(32));
+$config['telegramBotId']='123456';
+$config['telegramBotUsername']='SyntheticTestBot';
+$telegram=\MyVocalDiary\RegistrationBootstrap::telegram($config);
+$input['consents']['terms']['version']='test-v2';
+$pendingTelegram=$product->begin($input,'synthetic-source');
+$phone='+12025550199';
+$issued=$telegram->issue($pendingTelegram['token'],$phone,'192.0.2.111');
+if(!$issued||!str_starts_with($issued['url'],'https://t.me/SyntheticTestBot?start='))throw new RuntimeException('Telegram link missing');
+if($telegram->finish($pendingTelegram['token'],$issued['challenge'],$phone,'192.0.2.111')['activated'])throw new RuntimeException('Unproved phone activated');
+$proof=new \SharedPlatform\Auth\PdoTelegramPhoneProofStore($pdo,'myvocaldiary','123456',hex2bin($config['telegramProofKey']));
+if(!$proof->claim($issued['challenge'],'1234567'))throw new RuntimeException('Claim failed');
+$update=['message'=>['chat'=>['id'=>1234567,'type'=>'private'],'from'=>['id'=>1234567,'is_bot'=>false],'contact'=>['user_id'=>1234567,'phone_number'=>$phone]]];
+if(!$proof->proveContact($update))throw new RuntimeException('Proof failed');
+$activated=$telegram->finish($pendingTelegram['token'],$issued['challenge'],$phone,'192.0.2.111');
+if(!$activated['activated'])throw new RuntimeException('Telegram activation failed');
+if($accountSessions->scope(['authToken'=>$activated['token']])!=='authenticated')throw new RuntimeException('Telegram session missing');
+if($telegram->finish($pendingTelegram['token'],$issued['challenge'],$phone,'192.0.2.111')['activated'])throw new RuntimeException('Telegram replay accepted');
+echo "Telegram product registration passed\n";
+
+$telegramRecovery=\MyVocalDiary\RegistrationBootstrap::telegramRecovery($config);
+$binding=bin2hex(random_bytes(32));
+$recoveryClaim=$telegramRecovery->issue($binding,$phone,'192.0.2.112');
+if(!$recoveryClaim)throw new RuntimeException('Telegram recovery link missing');
+if($telegramRecovery->finish($binding,$recoveryClaim['challenge'],$phone,'192.0.2.112')!==null)throw new RuntimeException('Unproved recovery accepted');
+if(!$proof->claim($recoveryClaim['challenge'],'1234567')||!$proof->proveContact($update))throw new RuntimeException('Recovery proof failed');
+if($telegramRecovery->finish(str_repeat('0',64),$recoveryClaim['challenge'],$phone,'192.0.2.112')!==null)throw new RuntimeException('Wrong recovery binding accepted');
+$reset=$telegramRecovery->finish($binding,$recoveryClaim['challenge'],$phone,'192.0.2.112');
+if(!$reset||!isset($reset['token']))throw new RuntimeException('Telegram reset missing');
+if($telegramRecovery->finish($binding,$recoveryClaim['challenge'],$phone,'192.0.2.112')!==null)throw new RuntimeException('Recovery replay accepted');
+echo "Telegram product recovery passed\n";
+
+$resetService=\MyVocalDiary\RegistrationBootstrap::recovery($config);
+$changed=$resetService->redeem(array_replace($resetInput,['token'=>$reset['token'],'newPassword'=>'new-synthetic-passphrase','passwordRepeat'=>'new-synthetic-passphrase']),'192.0.2.113');
+if(!$changed['reset'])throw new RuntimeException('Telegram password reset failed');
+$loginService=\MyVocalDiary\RegistrationBootstrap::login($config);
+if($loginService->login(['contact'=>$phone,'password'=>$input['password']],'192.0.2.113')['authenticated'])throw new RuntimeException('Old password accepted');
+if(!$loginService->login(['contact'=>$phone,'password'=>'new-synthetic-passphrase'],'192.0.2.113')['authenticated'])throw new RuntimeException('New password rejected');
+echo "Telegram password reset and login passed\n";
+
+$routeToken=bin2hex(random_bytes(32));
+$payload=\MyVocalDiary\TelegramStartRouter::notificationPayload($routeToken);
+$route=\MyVocalDiary\TelegramStartRouter::route(['message'=>['text'=>'/start '.$payload]]);
+if(strlen($payload)>64||$route['channel']!=='notification'||$route['update']['message']['text']!=='/start '.$routeToken)throw new RuntimeException('Notification route failed');
+if(\MyVocalDiary\TelegramStartRouter::route(['message'=>['text'=>'/start '.$routeToken]])['channel']!=='phone')throw new RuntimeException('Phone route failed');
+if(\MyVocalDiary\TelegramStartRouter::route(['message'=>['text'=>'/start n_invalid']])['channel']!=='ignore')throw new RuntimeException('Invalid route accepted');
+echo "Telegram start routing passed\n";
+
+foreach(['telegramNotificationCodeKey','telegramNotificationLookupKey','telegramNotificationEncryptionKey'] as $name)$config[$name]=bin2hex(random_bytes(32));
+$config['telegramNotificationKeyId']='notification-test';
+$config['telegramWebhookSecret']=bin2hex(random_bytes(32));
+$link=\MyVocalDiary\TelegramNotificationLink::fromConfig($config);
+$subject=$pendingTelegram['subjectId'];
+$context=['subjectId'=>$subject,'sessionVerified'=>true,'reauthenticated'=>true,'sessionBinding'=>bin2hex(random_bytes(32))];
+if($link->linked($subject))throw new RuntimeException('Unexpected notification binding');
+if($link->begin(array_replace($context,['reauthenticated'=>false]))['issued'])throw new RuntimeException('Unauthenticated link issued');
+$issuedLink=$link->begin($context);
+if(!$issuedLink['issued'])throw new RuntimeException('Notification link missing');
+parse_str(parse_url($issuedLink['url'],PHP_URL_QUERY),$query);
+$notificationUpdate=['message'=>['chat'=>['id'=>1234567,'type'=>'private'],'from'=>['id'=>1234567,'is_bot'=>false],'text'=>'/start '.$query['start']]];
+if($link->claim($notificationUpdate,str_repeat('x',32))['claimed'])throw new RuntimeException('Wrong webhook secret accepted');
+$claimed=$link->claim($notificationUpdate,$config['telegramWebhookSecret']);
+if(!$claimed['claimed'])throw new RuntimeException('Notification claim failed');
+$confirmation=['attemptId'=>$issuedLink['attemptId'],'code'=>$claimed['code']];
+if($link->confirm($confirmation,array_replace($context,['sessionBinding'=>str_repeat('0',64),'confirmed'=>true]))['linked'])throw new RuntimeException('Wrong session linked');
+if(!$link->confirm($confirmation,$context+['confirmed'=>true])['linked']||!$link->linked($subject))throw new RuntimeException('Notification confirmation failed');
+if($link->confirm($confirmation,$context+['confirmed'=>true])['linked'])throw new RuntimeException('Notification replay accepted');
+$archive=\MyVocalDiary\PersonalExport::build($pdo,$config,$subject);
+if($archive['schemaVersion']!==2||count($archive['telegramBindings'])!==1||$archive['telegramBindings'][0]['chatId']!=='1234567')throw new RuntimeException('Telegram export mismatch');
+$otherArchive=\MyVocalDiary\PersonalExport::build($pdo,$config,$registered['subjectId']);
+if($otherArchive['telegramBindings']!==[])throw new RuntimeException('Cross-account Telegram export');
+
+if($link->unlink($context+['confirmed'=>false]))throw new RuntimeException('Unconfirmed unlink accepted');
+if(!$link->unlink($context+['confirmed'=>true])||$link->linked($subject))throw new RuntimeException('Notification unlink failed');
+echo "Telegram notification binding lifecycle passed\n";
+
+ // Reuse the retained attempt after unlink only after the issuance cooldown.
+$q=$pdo->prepare('UPDATE shared_telegram_attempts SET issued_at=issued_at-61,expires_at=expires_at-61,window_started_at=window_started_at-61 WHERE application_id=? AND subject_id=?');
+$q->execute(['myvocaldiary',$subject]);
+$again=$link->begin($context);
+if(!$again['issued'])throw new RuntimeException('Relink unavailable');
+parse_str(parse_url($again['url'],PHP_URL_QUERY),$query);
+$notificationUpdate['message']['text']='/start '.$query['start'];
+$claimed=$link->claim($notificationUpdate,$config['telegramWebhookSecret']);
+if(!$claimed['claimed']||!$link->confirm(['attemptId'=>$again['attemptId'],'code'=>$claimed['code']],$context+['confirmed'=>true])['linked'])throw new RuntimeException('Relink failed');
+$scope=['applicationId'=>'myvocaldiary','subjectId'=>$subject,'requestId'=>bin2hex(random_bytes(32))];
+if($lifecycle->freeze($scope)===null||$link->linked($subject))throw new RuntimeException('Frozen recipient available');
+if(!$worker->run($subject,$scope['requestId']))throw new RuntimeException('Linked account erasure failed');
+foreach(['shared_telegram_attempts','shared_telegram_bindings'] as $table){
+    $q=$pdo->prepare("SELECT COUNT(*) FROM $table WHERE application_id=? AND subject_id=?");
+    $q->execute(['myvocaldiary',$subject]);
+    if((int)$q->fetchColumn()!==0)throw new RuntimeException('Residual Telegram binding');
+}
+echo "Telegram recipient freeze and erasure passed\n";
