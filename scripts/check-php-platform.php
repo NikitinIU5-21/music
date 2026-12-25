@@ -52,3 +52,17 @@ foreach([['role'=>'invalid'],['passwordRepeat'=>'different'],['consents'=>[]]] a
 }
 if((int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn()!==$before)throw new RuntimeException('Invalid registration created account');
 echo "Integrated product registration passed\n";
+
+$origin='https://test.example.test';
+$csrf=bin2hex(random_bytes(32));
+$server=['REQUEST_METHOD'=>'POST','HTTP_ORIGIN'=>$origin,'CONTENT_TYPE'=>'application/json','HTTP_X_CSRF_TOKEN'=>$csrf,'REMOTE_ADDR'=>'192.0.2.1'];
+$body=json_encode($input,JSON_THROW_ON_ERROR);
+$parsed=\MyVocalDiary\RegistrationRequest::parse($server,$body,$origin,$csrf);
+if($parsed['input']!==$input||$parsed['source']!=='192.0.2.1')throw new RuntimeException('Request mismatch');
+foreach([['HTTP_ORIGIN'=>'https://other.example.test'],['HTTP_X_CSRF_TOKEN'=>'wrong'],['REQUEST_METHOD'=>'GET'],['CONTENT_TYPE'=>'text/plain'],['REMOTE_ADDR'=>'invalid']] as $override){
+    try{\MyVocalDiary\RegistrationRequest::parse(array_replace($server,$override),$body,$origin,$csrf);throw new RuntimeException('Unsafe request accepted');}
+    catch(\InvalidArgumentException $expected){}
+}
+try{\MyVocalDiary\RegistrationRequest::parse($server,str_repeat('x',16385),$origin,$csrf);throw new RuntimeException('Oversized request accepted');}
+catch(\InvalidArgumentException $expected){}
+echo "Registration request security passed\n";
