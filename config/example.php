@@ -11,6 +11,7 @@ return [
     'contactEncryptionKey'=>'',
     'contactKeyId'=>'',
     'deliverContactCode'=>null, // trusted callable returning true on successful delivery
+    'legalDocumentDirectory'=>'', // private directory of immutable UTF-8 documents
     'legalDocumentsPublished'=>false, // enable only after approved documents are published
     'liveRegistrationUi'=>false,
     'database'=>[
