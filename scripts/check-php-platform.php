@@ -142,3 +142,26 @@ $unverifiedClaim=$contacts->issue($unverified['token'],'pending@example.test','1
 if(!$unverifiedClaim['issued'])throw new RuntimeException('Pending claim failed');
 if($login->login(['contact'=>'pending@example.test','password'=>$input['password']],'192.0.2.91')['authenticated'])throw new RuntimeException('Unverified contact authenticated');
 echo "Login rate limit and unverified contact checks passed\n";
+
+$legalRoot=sys_get_temp_dir().'/mvd-legal-'.bin2hex(random_bytes(12));
+mkdir($legalRoot,0700);mkdir($legalRoot.'/terms',0700);
+$legalFile=$legalRoot.'/terms/test-v1.txt';
+try{
+    $legal=new \MyVocalDiary\LegalDocumentStore($legalRoot);
+    $bytes='synthetic terms';
+    file_put_contents($legalFile,$bytes);
+    if($legal->read('terms','test-v1',hash('sha256',$bytes))!==$bytes)throw new LogicException('Document mismatch');
+    file_put_contents($legalFile,'changed');
+    try{$legal->read('terms','test-v1',hash('sha256',$bytes));throw new LogicException('Changed document accepted');}catch(RuntimeException $expected){}
+    unlink($legalFile);
+    try{$legal->read('terms','test-v1',hash('sha256',$bytes));throw new LogicException('Missing document accepted');}catch(RuntimeException $expected){}
+    try{$legal->read('../terms','test-v1',hash('sha256',$bytes));throw new LogicException('Traversal accepted');}catch(InvalidArgumentException $expected){}
+}finally{
+    if(is_file($legalFile))unlink($legalFile);
+    rmdir($legalRoot.'/terms');rmdir($legalRoot);
+}
+$registry->publish('terms','test-v2',hash('sha256','synthetic terms v2'),true);
+$before=(int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn();
+try{$product->begin($input,'synthetic-source');throw new LogicException('Stale consent accepted');}catch(InvalidArgumentException $expected){}
+if((int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn()!==$before)throw new RuntimeException('Stale consent created account');
+echo "Legal document integrity and stale consent rollback passed\n";
