@@ -44,6 +44,21 @@ try{
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
     $input=$request['input'];
     $action=$input['action']??'register';
+    if($action==='get_profile'||$action==='update_profile'){
+        $subject=$sessions->subject($_SESSION);
+        if($subject===null)respond(401,['error'=>'session_required']);
+        $names=new \SharedPlatform\Auth\DisplayNameService($pdo,$config['applicationId']);
+        if($action==='update_profile'){
+            if(!is_string($input['displayName']??null))respond(400,['error'=>'invalid_name']);
+            if(!$names->update($subject,$input['displayName']))respond(403,['error'=>'profile_unavailable']);
+        }
+        $profile=$names->get($subject);
+        $role=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
+        $role->execute([$config['applicationId'],$subject]);
+        $value=$role->fetchColumn();
+        if($profile===null||$value===false)respond(404,['error'=>'profile_unavailable']);
+        respond(200,['profile'=>$profile+['role'=>$value]]);
+    }
     if($action==='logout'){
         $sessions->revoke($_SESSION);
         $_SESSION=[];
