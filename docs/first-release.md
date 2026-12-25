@@ -4,3 +4,7 @@ Deliver a closed REG.RU test site before implementing calendar or student relati
 ## Контрольная точка 25.12.2026
 
 Целевой стек PHP/MySQL на REG.RU; файлы в будущем на Dell. Render отменён. Shared Platform c3a1ac9. CI #147 (51790822009) подтвердил регистрацию, Consent Core, подтверждение email/телефона с имитацией доставки, вход, отзыв сессий, восстановление пароля и лимиты входа. Ограниченный кабинет добавлен на уровне интерфейса. Не подтверждены сквозные HTTP/браузерные сценарии, редактирование профиля, утвержденные юридические тексты и соответствие их digest, реальные каналы доставки и жизненный цикл ПД. Развертывание и инфраструктура не затронуты.
+
+
+### HTTPS integration checkpoint — 2026-12-25
+CI #189 (run 51795051114, commit cd1736407576617398077b0a065edee80a57d80c) passed component and HTTPS lifecycle tests using synthetic data and a loopback TLS proxy. Registration, CSRF, onboarding, contact confirmation, login, logout and password recovery are covered. Browser acceptance, profile editing, final legal documents, real delivery and lifecycle controls remain outstanding. No production infrastructure changes.
