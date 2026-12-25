@@ -47,6 +47,14 @@ export class RegistrationClient {
         this.scope='authenticated';
         return result;
     }
+    async getProfile() {
+        if (!this.#csrf) await this.initialize();
+        return (await this.#send({action:'get_profile'})).profile;
+    }
+    async updateProfile(displayName) {
+        if (!this.#csrf) await this.initialize();
+        return (await this.#send({action:'update_profile',displayName})).profile;
+    }
     async logout() {
         if (!this.#csrf) await this.initialize();
         const result=await this.#send({action:'logout'});
