@@ -7,6 +7,23 @@ use SharedPlatform\Notification\TelegramLink;
 final class TelegramNotificationLink
 {
     public function __construct(private TelegramLink $link){}
+    public static function fromConfig(array $c):self
+    {
+        if(($c['applicationId']??null)!=='myvocaldiary'||($c['telegramEnabled']??true)!==true)throw new \RuntimeException('Telegram unavailable');
+        $keys=[];
+        foreach(['telegramNotificationCodeKey','telegramNotificationLookupKey','telegramNotificationEncryptionKey'] as $name){
+            if(!is_string($c[$name]??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$c[$name]))throw new \RuntimeException('Invalid notification key');
+            $keys[$name]=hex2bin($c[$name]);
+        }
+        if(count(array_unique($keys))!==3)throw new \RuntimeException('Notification keys must differ');
+        $id=$c['telegramNotificationKeyId'];
+        $resolver=static function(string $keyId)use($id,$keys):string{
+            if(!hash_equals($id,$keyId))throw new \RuntimeException('Unknown notification key');
+            return $keys['telegramNotificationEncryptionKey'];
+        };
+        $store=new \SharedPlatform\Notification\PdoTelegramStore(Database::connect($c['database']),$c['applicationId'],(string)$c['telegramBotId'],$id,$resolver,$keys['telegramNotificationLookupKey']);
+        return new self(new TelegramLink($store,$c['applicationId'],$c['telegramBotUsername'],(int)$c['telegramBotId'],$c['telegramWebhookSecret'],$keys['telegramNotificationCodeKey']));
+    }
     public function begin(array $trustedContext):array
     {
         $result=$this->link->begin($trustedContext);
