@@ -11,7 +11,8 @@ return [
     'contactEncryptionKey'=>'',
     'contactKeyId'=>'',
     'deliverContactCode'=>null, // trusted callable returning true on successful delivery
-    'legalDocuments'=>[], // approved versions and SHA-256 digests only
+    'legalDocumentsPublished'=>false, // enable only after approved documents are published
+    'liveRegistrationUi'=>false,
     'database'=>[
         'dsn'=>'mysql:host=127.0.0.1;dbname=REPLACE_WITH_DEDICATED_DATABASE;charset=utf8mb4',
         'user'=>'',
