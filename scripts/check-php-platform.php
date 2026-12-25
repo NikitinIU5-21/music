@@ -6,7 +6,7 @@ $pdo=\MyVocalDiary\Database::connect([
 ]);
 if($pdo->query('SELECT DATABASE()')->fetchColumn()!=='myvocaldiary_test')throw new RuntimeException('Expected isolated test database');
 $root=__DIR__.'/../vendor/nikitiniu5-21/shared-platform/database/mysql/';
-foreach(['001_sessions.sql','002_accounts_profiles.sql','007_request_security.sql','018_contact_lookup_staging.sql','019_contact_lookup_active.sql','020_contact_lookup_consolidation.sql','021_contact_lookup_repeat.sql','034_registration_claims.sql','035_registration_onboarding_sessions.sql'] as $file){
+foreach(['001_sessions.sql','002_accounts_profiles.sql','007_request_security.sql','018_contact_lookup_staging.sql','019_contact_lookup_active.sql','020_contact_lookup_consolidation.sql','021_contact_lookup_repeat.sql','034_registration_claims.sql','035_registration_onboarding_sessions.sql','036_consent.sql'] as $file){
     $sql=file_get_contents($root.$file);
     if($sql===false)throw new RuntimeException('Missing migration '.$file);
     $pdo->exec($sql);
@@ -30,6 +30,8 @@ foreach([[],array_replace($choices,['terms'=>['accepted'=>false,'version'=>'test
 }
 echo "Product legal consent validation passed\n";
 
+$registry=new \SharedPlatform\Consent\DocumentRegistry($pdo,'myvocaldiary');
+foreach($documents as $type=>$doc)$registry->publish($type,$doc['version'],$doc['digest'],true);
 $product=new \MyVocalDiary\RegistrationService($service,$documents);
 $input=['displayName'=>'Synthetic teacher','password'=>'test-passphrase','passwordRepeat'=>'test-passphrase','role'=>'teacher','consents'=>$choices];
 $registered=$product->begin($input,'synthetic-source');
@@ -45,6 +47,9 @@ foreach($rows as $row){
     $doc=$documents[$row['document_type']];
     if($row['document_version']!==$doc['version']||$row['document_digest']!==$doc['digest'])throw new RuntimeException('Stored consent mismatch');
 }
+$platformConsents=(new \SharedPlatform\Consent\ConsentService($pdo,'myvocaldiary'))->status($registered['subjectId']);
+if(count($platformConsents)!==2)throw new RuntimeException('Missing platform consents');
+foreach($platformConsents as $consent)if(!$consent['current_accepted'])throw new RuntimeException('Platform consent mismatch');
 $before=(int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn();
 foreach([['role'=>'invalid'],['passwordRepeat'=>'different'],['consents'=>[]]] as $override){
     try{$product->begin(array_replace($input,$override),'synthetic-source');throw new RuntimeException('Invalid registration accepted');}
