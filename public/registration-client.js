@@ -52,4 +52,14 @@ export class RegistrationClient {
         this.scope='guest';
         return result;
     }
+    async requestRecovery(contact) {
+        if (!this.#csrf) await this.initialize();
+        return this.#send({action:'request_recovery',contact});
+    }
+    async resetPassword(token,newPassword,passwordRepeat) {
+        if (!this.#csrf) await this.initialize();
+        const result=await this.#send({action:'reset_password',token,newPassword,passwordRepeat});
+        this.#csrf=null;
+        return result;
+    }
 }
