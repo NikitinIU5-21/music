@@ -2,6 +2,10 @@
 declare(strict_types=1);
 // Copy outside the public document root; never commit real credentials.
 return [
+    'telegramNotificationCodeKey'=>'',
+    'telegramNotificationLookupKey'=>'',
+    'telegramNotificationEncryptionKey'=>'',
+    'telegramNotificationKeyId'=>'',
     'applicationId'=>'myvocaldiary',
     'registrationEnabled'=>false,
     'telegramEnabled'=>true,
