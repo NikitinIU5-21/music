@@ -38,7 +38,36 @@ if(document.documentElement.dataset.liveRegistration==='true'){
             });
         });
     }
+    const histories=[];
+    for(const id of ['profile','onboarding']){
+        const section=document.createElement('section');
+        const heading=document.createElement('h3');heading.textContent='История согласий';
+        const list=document.createElement('ul');
+        const open=document.createElement('button');open.type='button';open.textContent='Показать историю';
+        const more=document.createElement('button');more.type='button';more.textContent='Загрузить ещё';more.hidden=true;
+        let cursor=0;
+        const clear=()=>{cursor=0;list.replaceChildren();more.hidden=true;};
+        const load=async()=>{
+            const events=await client.consentHistory(cursor);
+            for(const event of events){
+                const item=document.createElement('li');
+                const link=document.createElement('a');
+                link.href='./legal.php?'+new URLSearchParams({type:event.document_type,version:event.document_version});
+                link.target='_blank';link.rel='noopener noreferrer';
+                link.textContent=({terms:'Пользовательское соглашение',personal_data_consent:'Согласие на обработку ПД'}[event.document_type]||event.document_type)+' — '+event.document_version;
+                item.append(link,' · '+(event.event_type==='accepted'?'Принято':'Отозвано')+' · '+new Date(Number(event.occurred_at)*1000).toLocaleString('ru-RU'));
+                list.append(item);cursor=Number(event.event_id);
+            }
+            if(!list.childNodes.length){const item=document.createElement('li');item.textContent='Нет записей';list.append(item);}
+            more.hidden=events.length<100;
+        };
+        open.onclick=()=>run(async()=>{clear();await load();});
+        more.onclick=()=>run(load);
+        section.append(heading,open,list,more);$(id).append(section);
+        histories.push(clear);
+    }
     const loadProfile=async id=>{
+        histories.forEach(clear=>clear());
         const fields=profileForms.get(id);
         fields.form.hidden=true;
         const data=await client.getProfile();
@@ -91,7 +120,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     });
     $('open-confirmation').onclick=()=>{show('confirm-contact');$('confirmation-contact').value=pendingContact;};
     $('back-onboarding').onclick=()=>{pendingContact=$('confirmation-contact').value;show('onboarding');run(()=>loadProfile('onboarding'));};
-    $('onboarding-logout').onclick=()=>run(async()=>{await client.logout();pendingContact='';show('home');await refreshRegistration();});
+    $('onboarding-logout').onclick=()=>run(async()=>{await client.logout();histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
     const issue=()=>run(async()=>{
         if(!$('confirmation-contact').reportValidity())return;
         await client.issue($('confirmation-contact').value);
@@ -126,7 +155,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     });
     const logout=document.querySelector('#profile button');
     logout.removeAttribute('data-view');
-    logout.onclick=()=>run(async()=>{await client.logout();pendingContact='';show('home');await refreshRegistration();});
+    logout.onclick=()=>run(async()=>{await client.logout();histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
     const url=new URL(location.href);
     const resetToken=url.searchParams.get('token');
     if(resetToken!==null){url.searchParams.delete('token');history.replaceState(null,'',url.pathname+url.search+url.hash);}
