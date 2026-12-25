@@ -6,7 +6,7 @@ $pdo=\MyVocalDiary\Database::connect([
 ]);
 if($pdo->query('SELECT DATABASE()')->fetchColumn()!=='myvocaldiary_test')throw new RuntimeException('Expected isolated test database');
 $root=__DIR__.'/../vendor/nikitiniu5-21/shared-platform/database/mysql/';
-foreach(['001_sessions.sql','002_accounts_profiles.sql','007_request_security.sql','010_account_lifecycle.sql','015_auth_holds.sql','016_deletion_orchestrator.sql','018_contact_lookup_staging.sql','019_contact_lookup_active.sql','020_contact_lookup_consolidation.sql','021_contact_lookup_repeat.sql','034_registration_claims.sql','035_registration_onboarding_sessions.sql','036_consent.sql','037_telegram_phone_proof.sql'] as $file){
+foreach(['001_sessions.sql','002_accounts_profiles.sql','007_request_security.sql','010_account_lifecycle.sql','015_auth_holds.sql','016_deletion_orchestrator.sql','018_contact_lookup_staging.sql','019_contact_lookup_active.sql','020_contact_lookup_consolidation.sql','021_contact_lookup_repeat.sql','034_registration_claims.sql','035_registration_onboarding_sessions.sql','036_consent.sql','037_telegram_phone_proof.sql','004_telegram_links.sql','022_bot_lookup_rotation.sql'] as $file){
     $sql=file_get_contents($root.$file);
     if($sql===false)throw new RuntimeException('Missing migration '.$file);
     $pdo->exec($sql);
@@ -234,3 +234,26 @@ if(strlen($payload)>64||$route['channel']!=='notification'||$route['update']['me
 if(\MyVocalDiary\TelegramStartRouter::route(['message'=>['text'=>'/start '.$routeToken]])['channel']!=='phone')throw new RuntimeException('Phone route failed');
 if(\MyVocalDiary\TelegramStartRouter::route(['message'=>['text'=>'/start n_invalid']])['channel']!=='ignore')throw new RuntimeException('Invalid route accepted');
 echo "Telegram start routing passed\n";
+
+foreach(['telegramNotificationCodeKey','telegramNotificationLookupKey','telegramNotificationEncryptionKey'] as $name)$config[$name]=bin2hex(random_bytes(32));
+$config['telegramNotificationKeyId']='notification-test';
+$config['telegramWebhookSecret']=bin2hex(random_bytes(32));
+$link=\MyVocalDiary\TelegramNotificationLink::fromConfig($config);
+$subject=$pendingTelegram['subjectId'];
+$context=['subjectId'=>$subject,'sessionVerified'=>true,'reauthenticated'=>true,'sessionBinding'=>bin2hex(random_bytes(32))];
+if($link->linked($subject))throw new RuntimeException('Unexpected notification binding');
+if($link->begin(array_replace($context,['reauthenticated'=>false]))['issued'])throw new RuntimeException('Unauthenticated link issued');
+$issuedLink=$link->begin($context);
+if(!$issuedLink['issued'])throw new RuntimeException('Notification link missing');
+parse_str(parse_url($issuedLink['url'],PHP_URL_QUERY),$query);
+$notificationUpdate=['message'=>['chat'=>['id'=>1234567,'type'=>'private'],'from'=>['id'=>1234567,'is_bot'=>false],'text'=>'/start '.$query['start']]];
+if($link->claim($notificationUpdate,str_repeat('x',32))['claimed'])throw new RuntimeException('Wrong webhook secret accepted');
+$claimed=$link->claim($notificationUpdate,$config['telegramWebhookSecret']);
+if(!$claimed['claimed'])throw new RuntimeException('Notification claim failed');
+$confirmation=['attemptId'=>$issuedLink['attemptId'],'code'=>$claimed['code']];
+if($link->confirm($confirmation,array_replace($context,['sessionBinding'=>str_repeat('0',64),'confirmed'=>true]))['linked'])throw new RuntimeException('Wrong session linked');
+if(!$link->confirm($confirmation,$context+['confirmed'=>true])['linked']||!$link->linked($subject))throw new RuntimeException('Notification confirmation failed');
+if($link->confirm($confirmation,$context+['confirmed'=>true])['linked'])throw new RuntimeException('Notification replay accepted');
+if($link->unlink($context+['confirmed'=>false]))throw new RuntimeException('Unconfirmed unlink accepted');
+if(!$link->unlink($context+['confirmed'=>true])||$link->linked($subject))throw new RuntimeException('Notification unlink failed');
+echo "Telegram notification binding lifecycle passed\n";
