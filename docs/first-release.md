@@ -14,3 +14,6 @@ Shared Platform PR #157 merged at `84a1094e23e19f2110ad8acbf8c7685b4cd7fcab`. My
 
 ## Legal integration checkpoint — 2026-12-25
 HTTPS smoke run 51797506269 passed at 266f3fe. Four legal drafts, guarded publication command and informational links are implemented; synthetic HTTP tests cover privacy/cookie bytes and missing versions without additional mandatory consent. Publication command itself and browser acceptance remain untested. Real texts, retention, delivery, lifecycle and production gates remain open. No infrastructure changes.
+
+### Personal data lifecycle checkpoint
+Shared Platform pinned to ef3f8cf. Own consent history and authenticated JSON export implemented in cabinet. Deletion request freezes account and invalidates sessions; disabled by default via accountDeletionRequestsEnabled. Trusted AccountErasure adapter cleans consent and product role before final Auth erasure. HTTP privacy tests passed (51800349873); full synthetic erasure test pending (51800436287). No production activation. Retention/holds, backup inventory, durable barrier, operator approval and browser acceptance remain gates.
