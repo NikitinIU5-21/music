@@ -36,7 +36,7 @@ try{
             }
         }
         foreach(['terms','personal_data_consent'] as $type)if(!isset($versions[$type]))respond(503,['error'=>'registration_unavailable']);
-        respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope]);
+        respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope,'accountDeletionRequestsEnabled'=>($config['accountDeletionRequestsEnabled']??false)===true]);
     }
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){
         header('Allow: GET, POST');respond(405,['error'=>'method_not_allowed']);
