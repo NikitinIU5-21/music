@@ -101,5 +101,20 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   post 200 "$(jq -c '.password="synthetic-new-pass-456"' <<<"$login")"
   get
   post 200 '{"action":"logout"}'
+  post 200 "$(jq -c '.password="synthetic-new-pass-456"' <<<"$login")"
+  get
+  post 200 '{"action":"notification_link_status"}'
+  jq -e '.linked==false' "$tmp/response" >/dev/null
+  credentials=$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{contact:$contact,password:"synthetic-new-pass-456"}')
+  post 200 "$(jq -c '.action="begin_notification_link"' <<<"$credentials")"
+  link=$(jq -er '.url' "$tmp/response")
+  code=$(php "$(dirname "$0")/claim-http-notification.php" "$link")
+  post 200 "$(jq -c --arg code "$code" '.+{action:"confirm_notification_link",confirmed:true,code:$code}' <<<"$credentials")"
+  post 200 '{"action":"notification_link_status"}'
+  jq -e '.linked==true' "$tmp/response" >/dev/null
+  post 200 "$(jq -c '.+{action:"unlink_notification",confirmed:true}' <<<"$credentials")"
+  jq -e '.linked==false' "$tmp/response" >/dev/null
+  post 200 '{"action":"logout"}'
+  echo 'HTTP notification binding lifecycle passed'
   echo 'HTTP confirmation, login and password recovery passed'
 fi
