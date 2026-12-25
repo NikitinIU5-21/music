@@ -14,6 +14,38 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         try{await task();}catch(e){status(e.message||'Операция недоступна');}
         finally{busy=false;buttons.forEach(b=>b.disabled=false);}
     };
+    const profileForms=new Map();
+    for(const id of ['profile','onboarding']){
+        const form=document.createElement('form');
+        const label=document.createElement('label');
+        label.textContent='Имя';
+        const name=document.createElement('input');
+        name.required=true;name.maxLength=160;name.autocomplete='name';
+        label.append(name);
+        const role=document.createElement('p');
+        const save=document.createElement('button');
+        save.type='submit';save.textContent='Сохранить имя';
+        form.append(label,role,save);
+        form.hidden=true;
+        $(id).append(form);
+        profileForms.set(id,{form,name,role});
+        form.addEventListener('submit',e=>{
+            e.preventDefault();
+            run(async()=>{
+                const data=await client.updateProfile(name.value);
+                name.value=data.displayName;
+                status('Имя сохранено.');
+            });
+        });
+    }
+    const loadProfile=async id=>{
+        const fields=profileForms.get(id);
+        fields.form.hidden=true;
+        const data=await client.getProfile();
+        fields.name.value=data.displayName||'';
+        fields.role.textContent='Роль: '+({teacher:'Педагог',student:'Ученик',both:'Педагог и ученик'}[data.role]||'');
+        fields.form.hidden=false;
+    };
     const refreshRegistration=async()=>{
         initialized=false;
         $('accept-terms').checked=false;
@@ -39,11 +71,12 @@ if(document.documentElement.dataset.liveRegistration==='true'){
                 terms:$('accept-terms').checked,personalData:$('accept-personal-data').checked});
             pendingContact=contact;
             show('onboarding');
+            await loadProfile('onboarding');
             status('Предварительный аккаунт создан. Запросите код подтверждения.');
         });
     });
     $('open-confirmation').onclick=()=>{show('confirm-contact');$('confirmation-contact').value=pendingContact;};
-    $('back-onboarding').onclick=()=>{pendingContact=$('confirmation-contact').value;show('onboarding');};
+    $('back-onboarding').onclick=()=>{pendingContact=$('confirmation-contact').value;show('onboarding');run(()=>loadProfile('onboarding'));};
     $('onboarding-logout').onclick=()=>run(async()=>{await client.logout();pendingContact='';show('home');await refreshRegistration();});
     const issue=()=>run(async()=>{
         if(!$('confirmation-contact').reportValidity())return;
@@ -58,12 +91,14 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         run(async()=>{
             await client.confirm($('confirmation-code').value);
             show('profile');
+            await loadProfile('profile');
             document.querySelector('#profile p').textContent='Контакт подтверждён. Аккаунт активирован.';
             status('Регистрация завершена.');
         });
     });
-    const profile=()=>{
+    const profile=async()=>{
         show('profile');
+        await loadProfile('profile');
         document.querySelector('#profile p').textContent='Вы вошли в личный кабинет.';
     };
     document.querySelector('#login form').addEventListener('submit',e=>{
@@ -72,7 +107,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         if(!form.reportValidity())return;
         run(async()=>{
             await client.login(form.querySelector('input[autocomplete=username]').value,form.querySelector('input[type=password]').value);
-            profile();
+            await profile();
         });
     });
     const logout=document.querySelector('#profile button');
@@ -102,8 +137,8 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     });
     run(async()=>{
         await refreshRegistration();
-        if(client.scope==='authenticated')profile();
-        else if(client.scope==='onboarding')show('onboarding');
+        if(client.scope==='authenticated')await profile();
+        else if(client.scope==='onboarding'){show('onboarding');await loadProfile('onboarding');}
         else if(resetToken&&/^[a-f0-9]{64}$/.test(resetToken))show('reset-password');
     });
 }
