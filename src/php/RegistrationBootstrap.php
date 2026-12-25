@@ -18,8 +18,20 @@ final class RegistrationBootstrap
         $pdo=Database::connect($config['database']);
         $limiter=new RateLimiter(new PdoRateLimitStore($pdo,$app),$app,hex2bin($key));
         $guard=new RegistrationRateGuard($limiter);
-        $auth=new DeferredRegistration(new PdoAccountStore($pdo),$app,['mode'=>'open','allowAdminCreation'=>false],8,3600,$guard);
+        $auth=new DeferredRegistration(new PdoAccountStore($pdo),$app,['mode'=>'open','allowAdminCreation'=>false],8,3600,$guard,604800);
         return new RegistrationService($auth);
+    }
+    public static function resume(array $config):\SharedPlatform\Auth\OnboardingResume
+    {
+        if(($config['registrationEnabled']??false)!==true||($config['applicationId']??null)!=='myvocaldiary')
+            throw new \RuntimeException('Registration disabled');
+        $rateKey=$config['rateLimitKey']??null;$dummy=$config['dummyPasswordHash']??null;
+        if(!is_string($rateKey)||!preg_match('/\A[a-f0-9]{64}\z/D',$rateKey)||!is_string($dummy))
+            throw new \RuntimeException('Invalid continuation configuration');
+        $app=$config['applicationId'];$pdo=Database::connect($config['database']);
+        $limiter=new RateLimiter(new PdoRateLimitStore($pdo,$app),$app,hex2bin($rateKey));
+        $guard=new RegistrationRateGuard($limiter);
+        return new \SharedPlatform\Auth\OnboardingResume(new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo),$app,$guard,$dummy,3600);
     }
     public static function contacts(array $config):ContactConfirmation
     {
