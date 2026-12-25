@@ -66,3 +66,28 @@ if($accountSessions->scope($browserSession)!=='onboarding')throw new RuntimeExce
 $accountSessions->revoke($browserSession);
 if($accountSessions->scope($browserSession)!=='guest')throw new RuntimeException('Onboarding logout did not revoke session');
 echo "Onboarding session lifecycle passed\n";
+
+$config=['applicationId'=>'myvocaldiary','registrationEnabled'=>true,
+'database'=>['dsn'=>getenv('TEST_MYSQL_DSN'),'user'=>getenv('TEST_MYSQL_USER'),'password'=>getenv('TEST_MYSQL_PASSWORD')],
+'rateLimitKey'=>bin2hex(random_bytes(32)),'contactCodeKey'=>bin2hex(random_bytes(32)),
+'contactLookupKey'=>bin2hex(random_bytes(32)),'contactEncryptionKey'=>bin2hex(random_bytes(32)),
+'contactKeyId'=>'test-key','dummyPasswordHash'=>password_hash('synthetic-dummy',PASSWORD_ARGON2ID,['memory_cost'=>65536,'time_cost'=>3,'threads'=>1])];
+$delivered=null;
+$config['deliverContactCode']=static function(...$args)use(&$delivered):bool{$delivered=$args;return true;};
+$contacts=\MyVocalDiary\RegistrationBootstrap::contacts($config);
+$pending=$product->begin($input,'synthetic-source');
+$claim=$contacts->issue($pending['token'],'synthetic@example.test','192.0.2.2');
+if(!$claim['issued']||$delivered===null)throw new RuntimeException('Contact issue failed');
+$code=null;
+foreach($delivered as $arg){
+    if(is_string($arg)&&preg_match('/^[0-9]{6}$/D',$arg))$code=$arg;
+    if(is_array($arg)&&isset($arg['code']))$code=(string)$arg['code'];
+}
+if($code===null)throw new RuntimeException('Synthetic code not delivered');
+$verified=$contacts->confirm($pending['token'],$claim['claimId'],$claim['credential'],$code,'192.0.2.2');
+if(!$verified['activated'])throw new RuntimeException('Activation failed');
+$activeSession=['authToken'=>$verified['token']];
+if($accountSessions->scope($activeSession)!=='authenticated')throw new RuntimeException('Authenticated scope mismatch');
+$accountSessions->revoke($activeSession);
+if($accountSessions->scope($activeSession)!=='guest')throw new RuntimeException('Authenticated logout failed');
+echo "Contact confirmation and authenticated logout passed\n";
