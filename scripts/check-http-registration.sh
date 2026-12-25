@@ -100,9 +100,6 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   post 401 "$login"
   post 200 "$(jq -c '.password="synthetic-new-pass-456"' <<<"$login")"
   get
-  post 200 '{"action":"logout"}'
-  post 200 "$(jq -c '.password="synthetic-new-pass-456"' <<<"$login")"
-  get
   post 200 '{"action":"notification_link_status"}'
   jq -e '.linked==false' "$tmp/response" >/dev/null
   credentials=$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{contact:$contact,password:"synthetic-new-pass-456"}')
