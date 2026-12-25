@@ -47,4 +47,27 @@ final class RegistrationBootstrap
         $activation=new \SharedPlatform\Auth\VerifiedRegistration($pdo,$app,$keys['contactCodeKey'],$keys['contactLookupKey'],$keyId,$resolver,['mode'=>'open'],8,$guard);
         return new ContactConfirmation($issuer,new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo),$activation);
     }
+    public static function login(array $config):LoginService
+    {
+        if(($config['registrationEnabled']??false)!==true||($config['applicationId']??null)!=='myvocaldiary')
+            throw new \RuntimeException('Authentication disabled');
+        $keys=[];
+        foreach(['rateLimitKey','contactLookupKey','contactEncryptionKey'] as $name){
+            $value=$config[$name]??null;
+            if(!is_string($value)||!preg_match('/\A[a-f0-9]{64}\z/D',$value))throw new \RuntimeException('Invalid private key');
+            $keys[$name]=hex2bin($value);
+        }
+        if(count(array_unique($keys))!==3)throw new \RuntimeException('Keys must be distinct');
+        $keyId=$config['contactKeyId']??null;
+        $dummy=$config['dummyPasswordHash']??null;
+        if(!is_string($keyId)||$keyId===''||!is_string($dummy))throw new \RuntimeException('Invalid authentication configuration');
+        $resolver=static function(string $id)use($keyId,$keys):string{
+            if(!hash_equals($keyId,$id))throw new \RuntimeException('Unknown key');
+            return $keys['contactEncryptionKey'];
+        };
+        $app=$config['applicationId'];
+        $pdo=Database::connect($config['database']);
+        $limiter=new RateLimiter(new PdoRateLimitStore($pdo,$app),$app,$keys['rateLimitKey']);
+        return new LoginService(new \SharedPlatform\Auth\ContactPasswordLogin(new PdoAccountStore($pdo),$app,$keyId,$resolver,$keys['contactLookupKey'],$dummy),$limiter);
+    }
 }
