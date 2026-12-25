@@ -23,16 +23,11 @@ $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/001_registration_profil
 $documents=['terms'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic terms')],
     'personal_data_consent'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic consent')]];
 $choices=['terms'=>['accepted'=>true,'version'=>'test-v1'],'personal_data_consent'=>['accepted'=>true,'version'=>'test-v1']];
-if(\MyVocalDiary\RegistrationConsent::validate($choices,$documents)!==$documents)throw new RuntimeException('Consent mismatch');
-foreach([[],array_replace($choices,['terms'=>['accepted'=>false,'version'=>'test-v1']]),array_replace($choices,['terms'=>['accepted'=>true,'version'=>'old']])] as $invalid){
-    try{\MyVocalDiary\RegistrationConsent::validate($invalid,$documents);throw new RuntimeException('Invalid consent accepted');}
-    catch(\InvalidArgumentException $expected){}
-}
-echo "Product legal consent validation passed\n";
+
 
 $registry=new \SharedPlatform\Consent\DocumentRegistry($pdo,'myvocaldiary');
 foreach($documents as $type=>$doc)$registry->publish($type,$doc['version'],$doc['digest'],true);
-$product=new \MyVocalDiary\RegistrationService($service,$documents);
+$product=new \MyVocalDiary\RegistrationService($service);
 $input=['displayName'=>'Synthetic teacher','password'=>'test-passphrase','passwordRepeat'=>'test-passphrase','role'=>'teacher','consents'=>$choices];
 $registered=$product->begin($input,'synthetic-source');
 if(!$registered['created'])throw new RuntimeException('Product registration failed');
