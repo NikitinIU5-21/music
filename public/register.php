@@ -19,6 +19,12 @@ try{
     session_name('__Host-mvd');
     session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
     if(!session_start())throw new RuntimeException('Session unavailable');
+    $sessions=new \MyVocalDiary\AccountSession(\MyVocalDiary\Database::connect($config['database']),$config['applicationId']);
+    $scope=$sessions->scope($_SESSION);
+    if($scope==='guest'&&(isset($_SESSION['authToken'])||isset($_SESSION['onboardingToken']))){
+        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+        $_SESSION=['csrf'=>bin2hex(random_bytes(32))];
+    }
     if(($_SERVER['REQUEST_METHOD']??'')==='GET'){
         $_SESSION['csrf']??=bin2hex(random_bytes(32));
         $versions=[];
@@ -27,7 +33,7 @@ try{
             if(!is_array($doc)||!is_string($doc['version']??null)||!is_string($doc['digest']??null))respond(503,['error'=>'registration_unavailable']);
             $versions[$type]=$doc['version'];
         }
-        respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions]);
+        respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope]);
     }
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){
         header('Allow: GET, POST');respond(405,['error'=>'method_not_allowed']);
@@ -35,6 +41,13 @@ try{
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
     $input=$request['input'];
     $action=$input['action']??'register';
+    if($action==='logout'){
+        $sessions->revoke($_SESSION);
+        $_SESSION=[];
+        if(!session_destroy())throw new RuntimeException('Session destruction failed');
+        setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+        respond(200,['scope'=>'guest']);
+    }
     if($action==='login'){
         if(isset($_SESSION['onboardingToken'])||isset($_SESSION['authToken']))respond(409,['error'=>'session_exists']);
         $login=\MyVocalDiary\RegistrationBootstrap::login($config)->login($input,$request['source']);
