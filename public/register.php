@@ -35,6 +35,14 @@ try{
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
     $input=$request['input'];
     $action=$input['action']??'register';
+    if($action==='login'){
+        if(isset($_SESSION['onboardingToken'])||isset($_SESSION['authToken']))respond(409,['error'=>'session_exists']);
+        $login=\MyVocalDiary\RegistrationBootstrap::login($config)->login($input,$request['source']);
+        if(!$login['authenticated'])respond(401,['error'=>'invalid_credentials']);
+        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+        $_SESSION=['authToken'=>$login['token'],'csrf'=>bin2hex(random_bytes(32))];
+        respond(200,['authenticated'=>true,'scope'=>'authenticated']);
+    }
     if($action==='issue_contact'||$action==='confirm_contact'){
         $token=$_SESSION['onboardingToken']??null;
         if(!is_string($token))respond(401,['error'=>'onboarding_required']);
