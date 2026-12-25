@@ -66,6 +66,18 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         section.append(heading,open,list,more);$(id).append(section);
         histories.push(clear);
     }
+    const exportButton=document.createElement('button');
+    exportButton.type='button';exportButton.textContent='Скачать мои персональные данные';
+    exportButton.onclick=()=>run(async()=>{
+        const data=await client.exportPersonalData();
+        const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+        const link=document.createElement('a');
+        link.href=url;link.download='myvocaldiary-personal-data.json';
+        document.body.append(link);link.click();link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+        status('Файл персональных данных подготовлен.');
+    });
+    $('profile').append(exportButton);
     const loadProfile=async id=>{
         histories.forEach(clear=>clear());
         const fields=profileForms.get(id);
