@@ -32,8 +32,30 @@ try{
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){
         header('Allow: GET, POST');respond(405,['error'=>'method_not_allowed']);
     }
-    if(isset($_SESSION['onboardingToken'])||isset($_SESSION['authToken']))respond(409,['error'=>'session_exists']);
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
+    $input=$request['input'];
+    $action=$input['action']??'register';
+    if($action==='issue_contact'||$action==='confirm_contact'){
+        $token=$_SESSION['onboardingToken']??null;
+        if(!is_string($token))respond(401,['error'=>'onboarding_required']);
+        $contacts=\MyVocalDiary\RegistrationBootstrap::contacts($config);
+        if($action==='issue_contact'){
+            if(!is_string($input['contact']??null))respond(400,['error'=>'invalid_contact']);
+            $claim=$contacts->issue($token,$input['contact'],$request['source']);
+            if(!$claim['issued'])respond(400,['error'=>'contact_not_confirmed']);
+            $_SESSION['contactClaim']=['id'=>$claim['claimId'],'credential'=>$claim['credential']];
+            respond(200,['issued'=>true,'ttlSeconds'=>$claim['ttlSeconds']]);
+        }
+        $claim=$_SESSION['contactClaim']??null;
+        if(!is_array($claim)||!is_string($input['code']??null))respond(400,['error'=>'invalid_confirmation']);
+        $verified=$contacts->confirm($token,$claim['id'],$claim['credential'],$input['code'],$request['source']);
+        if(!$verified['activated'])respond(400,['error'=>'contact_not_confirmed']);
+        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+        $_SESSION=['authToken'=>$verified['token'],'csrf'=>bin2hex(random_bytes(32))];
+        respond(200,['activated'=>true,'scope'=>'authenticated']);
+    }
+    if($action!=='register')respond(400,['error'=>'invalid_action']);
+    if(isset($_SESSION['onboardingToken'])||isset($_SESSION['authToken']))respond(409,['error'=>'session_exists']);
     $result=\MyVocalDiary\RegistrationBootstrap::service($config)->begin($request['input'],$request['source']);
     if(!$result['created'])respond(429,['error'=>'registration_not_completed']);
     if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
