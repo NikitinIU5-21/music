@@ -11,3 +11,6 @@ CI #189 (run 51795051114, commit cd1736407576617398077b0a065edee80a57d80c) passe
 
 ### Profile checkpoint — 2026-12-25
 Shared Platform PR #157 merged at `84a1094e23e19f2110ad8acbf8c7685b4cd7fcab`. MyVocalDiary integrates shared display-name editing for onboarding and authenticated accounts; requested role remains read-only. HTTPS lifecycle tests passed in CI #203 (51796188974), including guest rejection, validation, account isolation and persistence across activation/login. Browser acceptance remains outstanding. Next: product legal documents, delivery configuration and lifecycle readiness. No infrastructure changes or production deployment.
+
+## Legal integration checkpoint — 2026-12-25
+HTTPS smoke run 51797506269 passed at 266f3fe. Four legal drafts, guarded publication command and informational links are implemented; synthetic HTTP tests cover privacy/cookie bytes and missing versions without additional mandatory consent. Publication command itself and browser acceptance remain untested. Real texts, retention, delivery, lifecycle and production gates remain open. No infrastructure changes.
