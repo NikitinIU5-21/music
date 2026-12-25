@@ -1,0 +1,68 @@
+name: REG.RU Deploy Apply (bootstrap)
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Full SHA of reviewed main and successful Preview
+        required: true
+        type: string
+      preview_run_id:
+        description: Successful REG.RU Deploy Preview run ID
+        required: true
+        type: string
+      approved_digest:
+        description: SHA256 of SHA256SUMS shown in Preview
+        required: true
+        type: string
+      confirmation:
+        description: Enter APPLY MYVOCALDIARY BOOTSTRAP
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mvd-reg-operations
+  cancel-in-progress: false
+jobs:
+  apply:
+    if: github.ref == 'refs/heads/main'
+    environment: mvd-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate explicit approval and Preview provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          RUN_ID: ${{ inputs.preview_run_id }}
+          DIGEST: ${{ inputs.approved_digest }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          [[ "$REVIEWED_SHA" =~ ^[a-f0-9]{40}$ && "$RUN_ID" =~ ^[0-9]+$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          test "$CONFIRMATION" = 'APPLY MYVOCALDIARY BOOTSTRAP'
+          test "$REVIEWED_SHA" = "$GITHUB_SHA"
+          test "$REVIEWED_SHA" = "$(git rev-parse HEAD)"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e --arg sha "$REVIEWED_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            .head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo
+            and .path == ".github/workflows/reg-deploy-preview.yml"
+            and .event == "workflow_dispatch" and .status == "completed" and .conclusion == "success"'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.preview_run_id }}
+          name: mvd-bootstrap-preview-${{ inputs.reviewed_sha }}
+          path: ${{ runner.temp }}/mvd-approved
+      - name: Apply exact approved package
+        env:
+          MVD_SSH_HOST: ${{ secrets.MVD_SSH_HOST }}
+          MVD_SSH_PORT: ${{ secrets.MVD_SSH_PORT }}
+          MVD_SSH_USER: ${{ secrets.MVD_SSH_USER }}
+          MVD_SSH_KEY: ${{ secrets.MVD_SSH_KEY }}
+          MVD_SSH_KNOWN_HOSTS: ${{ secrets.MVD_SSH_KNOWN_HOSTS }}
+          TARGET: ${{ inputs.reviewed_sha }}
+          DIGEST: ${{ inputs.approved_digest }}
+        run: bash scripts/reg-apply.sh "$RUNNER_TEMP/mvd-approved" "$TARGET" "$DIGEST"
