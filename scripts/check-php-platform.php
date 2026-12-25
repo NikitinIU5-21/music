@@ -18,3 +18,14 @@ if(!$result['created']||$result['scope']!=='onboarding')throw new RuntimeExcepti
 $session=(new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo))->resolve('myvocaldiary',$result['token']);
 if($session['subjectId']!==$result['subjectId'])throw new RuntimeException('Session mismatch');
 echo "PHP/MySQL platform smoke passed\n";
+
+$pdo->exec(file_get_contents(__DIR__.'/../database/mysql/001_registration_profile.sql'));
+$documents=['terms'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic terms')],
+    'personal_data_consent'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic consent')]];
+$choices=['terms'=>['accepted'=>true,'version'=>'test-v1'],'personal_data_consent'=>['accepted'=>true,'version'=>'test-v1']];
+if(\MyVocalDiary\RegistrationConsent::validate($choices,$documents)!==$documents)throw new RuntimeException('Consent mismatch');
+foreach([[],array_replace($choices,['terms'=>['accepted'=>false,'version'=>'test-v1']]),array_replace($choices,['terms'=>['accepted'=>true,'version'=>'old']])] as $invalid){
+    try{\MyVocalDiary\RegistrationConsent::validate($invalid,$documents);throw new RuntimeException('Invalid consent accepted');}
+    catch(\InvalidArgumentException $expected){}
+}
+echo "Product legal consent validation passed\n";
