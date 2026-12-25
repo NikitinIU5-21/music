@@ -1,0 +1,41 @@
+<?php
+declare(strict_types=1);
+header('Cache-Control: no-store');
+header('Content-Type: application/json; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+function respond(int $status,array $body):never{
+    http_response_code($status);echo json_encode($body,JSON_THROW_ON_ERROR);exit;
+}
+try{
+    $path=getenv('MVD_PRIVATE_CONFIG');
+    if(!$path||!is_file($path)||empty($_SERVER['HTTPS'])||$_SERVER['HTTPS']==='off')
+        respond(503,['error'=>'registration_unavailable']);
+    $config=require $path;
+    if(($config['registrationEnabled']??false)!==true)respond(503,['error'=>'registration_unavailable']);
+    require __DIR__.'/../vendor/autoload.php';
+    ini_set('session.use_strict_mode','1');
+    ini_set('session.use_only_cookies','1');
+    session_name('__Host-mvd');
+    session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+    if(!session_start())throw new RuntimeException('Session unavailable');
+    if(($_SERVER['REQUEST_METHOD']??'')==='GET'){
+        $_SESSION['csrf']??=bin2hex(random_bytes(32));
+        respond(200,['csrf'=>$_SESSION['csrf']]);
+    }
+    if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){
+        header('Allow: GET, POST');respond(405,['error'=>'method_not_allowed']);
+    }
+    if(isset($_SESSION['onboardingToken'])||isset($_SESSION['authToken']))respond(409,['error'=>'session_exists']);
+    $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
+    $result=\MyVocalDiary\RegistrationBootstrap::service($config)->begin($request['input'],$request['source']);
+    if(!$result['created'])respond(429,['error'=>'registration_not_completed']);
+    if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+    $_SESSION=['onboardingToken'=>$result['token'],'csrf'=>bin2hex(random_bytes(32))];
+    respond(201,['created'=>true,'scope'=>'onboarding']);
+}catch(InvalidArgumentException|JsonException $e){
+    respond(400,['error'=>'invalid_registration']);
+}catch(Throwable $e){
+    error_log('MyVocalDiary registration unavailable');
+    respond(503,['error'=>'registration_unavailable']);
+}
