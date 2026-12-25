@@ -44,6 +44,19 @@ try{
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
     $input=$request['input'];
     $action=$input['action']??'register';
+    if($action==='request_account_deletion'){
+        $subject=$sessions->subject($_SESSION);
+        if($subject===null)respond(401,['error'=>'session_required']);
+        if(($input['confirmed']??null)!==true)respond(400,['error'=>'confirmation_required']);
+        if(($config['accountDeletionRequestsEnabled']??false)!==true)respond(503,['error'=>'deletion_unavailable']);
+        $store=new \SharedPlatform\Auth\PdoAccountLifecycleStore($pdo);
+        $deletion=$store->freeze(['applicationId'=>$config['applicationId'],'subjectId'=>$subject,'requestId'=>bin2hex(random_bytes(32))]);
+        if($deletion===null)respond(404,['error'=>'account_unavailable']);
+        $_SESSION=[];
+        if(!session_destroy())throw new RuntimeException('Session destruction failed');
+        setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+        respond(200,['requested'=>true,'requestId'=>$deletion['requestId'],'scope'=>'guest']);
+    }
     if($action==='export_personal_data'){
         $subject=$sessions->subject($_SESSION);
         if($subject===null||$scope!=='authenticated')respond(401,['error'=>'session_required']);
