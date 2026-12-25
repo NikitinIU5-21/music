@@ -1,0 +1,37 @@
+# Pending registration continuation and retention
+
+Status: approved product behavior; implementation is gated on Shared Platform PR #164 review/merge and product Preview. No production activation implied.
+
+## User behavior
+- A pending account is created through the existing `DeferredRegistration` flow. No second registration service, website or pending-contact uniqueness index is introduced.
+- The ordinary onboarding session is short-lived (1 hour).
+- A separate continuation credential is issued for at most 7 days. Store it only in a dedicated `__Host-mvd-resume` cookie with `Secure; HttpOnly; SameSite=Strict; Path=/`, no Domain, and an absolute expiry no later than the server-issued TTL. Never put it in a URL, response body, browser storage, logs or analytics.
+- Returning with the cookie requires the original account password. A successful continuation rotates both credentials and retains the original absolute 7-day deadline; it does not extend the lifetime.
+- The continuation credential is not an authenticated or onboarding bearer token. Only the server-side `OnboardingResume` operation may exchange it plus the password for a new restricted onboarding session.
+- The restricted cabinet and role/consent data remain bound to the same subject. Existing email/Telegram proof and activation remain unchanged.
+- On activation or an explicit logout from a valid onboarding session, revoke all onboarding credentials and clear the continuation cookie.
+- If the user clears cookies, loses the device, or the 7-day credential expires, do not recover an account by unverified email/phone plus password. The user starts registration again. Generic errors must not reveal whether an unverified pending account exists.
+- Multiple pending registrations may reference the same unverified destination. They do not reserve contact ownership. The first valid proof/activation wins the verified contact; subsequent attempts cannot displace that owner.
+
+## Retention
+- Delete abandoned, unverified pending accounts after 30 days from account creation.
+- Cleanup must be application-scoped, bounded, transactional, and run only from a trusted CLI/maintenance job.
+- Delete application-owned registration profile data in the same transaction. Shared Auth Core cascades its account-owned profile/contact/consent rows and explicitly removes onboarding credentials.
+- Never delete active accounts or accounts with a verified contact. Activation and cleanup serialize on the account row.
+- Expired one-time claims and expired onboarding credentials are purged by the existing registration cleanup.
+- The cleanup script defaults to preview. Applying deletion requires an explicit `--apply` invocation. Do not configure production Cron until Preview acceptance, backup/recovery verification, and explicit rollout approval.
+
+## Security and HTTP integration
+- Resume endpoint is POST-only, same-origin, CSRF protected, rate limited by trusted source and credential digest, and returns generic failures.
+- Rotate PHP session ID on success. Keep onboarding and active session scopes separate.
+- Cookie is host-only, HttpOnly, Secure, SameSite=Strict. Clear it on activation, logout, and successful ordinary login if a pending continuation is no longer being resumed.
+- No contact-based password login or password recovery before verification.
+- Existing approved UI is extended in-place with a small "Continue registration" state; no duplicate site or registration flow.
+
+## Acceptance
+- Browser close and short-session expiry: valid cookie + correct password returns to the same pending subject.
+- Cookie deletion, invalid password, expired credential, replay, cross-application credential, and rate-limit exhaustion fail safely.
+- Rotation invalidates old short and continuation credentials; activation/logout invalidate continuation.
+- Multiple pending accounts can request proof for the same unverified destination; verified ownership is never displaced.
+- 30-day cleanup removes pending account, role profile and onboarding credentials, while preserving active and verified accounts.
+- All existing email/Telegram verification, active login, password recovery, consent history and UI behavior remain unchanged.
