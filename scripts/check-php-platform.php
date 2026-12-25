@@ -6,7 +6,7 @@ $pdo=\MyVocalDiary\Database::connect([
 ]);
 if($pdo->query('SELECT DATABASE()')->fetchColumn()!=='myvocaldiary_test')throw new RuntimeException('Expected isolated test database');
 $root=__DIR__.'/../vendor/nikitiniu5-21/shared-platform/database/mysql/';
-foreach(['001_sessions.sql','002_accounts_profiles.sql','007_request_security.sql','010_account_lifecycle.sql','015_auth_holds.sql','016_deletion_orchestrator.sql','018_contact_lookup_staging.sql','019_contact_lookup_active.sql','020_contact_lookup_consolidation.sql','021_contact_lookup_repeat.sql','034_registration_claims.sql','035_registration_onboarding_sessions.sql','036_consent.sql'] as $file){
+foreach(['001_sessions.sql','002_accounts_profiles.sql','007_request_security.sql','010_account_lifecycle.sql','015_auth_holds.sql','016_deletion_orchestrator.sql','018_contact_lookup_staging.sql','019_contact_lookup_active.sql','020_contact_lookup_consolidation.sql','021_contact_lookup_repeat.sql','034_registration_claims.sql','035_registration_onboarding_sessions.sql','036_consent.sql','037_telegram_phone_proof.sql'] as $file){
     $sql=file_get_contents($root.$file);
     if($sql===false)throw new RuntimeException('Missing migration '.$file);
     $pdo->exec($sql);
@@ -186,3 +186,23 @@ foreach(['shared_auth_accounts','shared_consent_events','mvd_registration_profil
 $check->execute(['myvocaldiary',$registered['subjectId']]);
 if($check->fetchColumn()!=='teacher')throw new RuntimeException('Other account affected');
 echo "Personal export and account erasure passed\n";
+
+$config['telegramProofKey']=bin2hex(random_bytes(32));
+$config['telegramBotId']='123456';
+$config['telegramBotUsername']='SyntheticTestBot';
+$telegram=\MyVocalDiary\RegistrationBootstrap::telegram($config);
+$input['consents']['terms']['version']='test-v2';
+$pendingTelegram=$product->begin($input,'synthetic-source');
+$phone='+12025550199';
+$issued=$telegram->issue($pendingTelegram['token'],$phone,'192.0.2.111');
+if(!$issued||!str_starts_with($issued['url'],'https://t.me/SyntheticTestBot?start='))throw new RuntimeException('Telegram link missing');
+if($telegram->finish($pendingTelegram['token'],$issued['challenge'],$phone,'192.0.2.111')['activated'])throw new RuntimeException('Unproved phone activated');
+$proof=new \SharedPlatform\Auth\PdoTelegramPhoneProofStore($pdo,'myvocaldiary','123456',hex2bin($config['telegramProofKey']));
+if(!$proof->claim($issued['challenge'],'1234567'))throw new RuntimeException('Claim failed');
+$update=['message'=>['chat'=>['id'=>1234567,'type'=>'private'],'from'=>['id'=>1234567,'is_bot'=>false],'contact'=>['user_id'=>1234567,'phone_number'=>$phone]]];
+if(!$proof->proveContact($update))throw new RuntimeException('Proof failed');
+$activated=$telegram->finish($pendingTelegram['token'],$issued['challenge'],$phone,'192.0.2.111');
+if(!$activated['activated'])throw new RuntimeException('Telegram activation failed');
+if($accountSessions->scope(['authToken'=>$activated['token']])!=='authenticated')throw new RuntimeException('Telegram session missing');
+if($telegram->finish($pendingTelegram['token'],$issued['challenge'],$phone,'192.0.2.111')['activated'])throw new RuntimeException('Telegram replay accepted');
+echo "Telegram product registration passed\n";
