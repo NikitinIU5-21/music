@@ -10,17 +10,17 @@ paths, scope or credentials are used.
 
 | Field | Value |
 |---|---|
-| Preview run | 51863215098 |
-| Artifact ID | 17878547640 |
-| Candidate | ad4291b46a64fb35ad701fd766b00a4453fa74d0 |
+| Preview run | 51865062011 |
+| Artifact ID | 17879585692 |
+| Candidate | f58d26190f35c7d1a912f6b9f37aa391d79206f0 |
 | Installed baseline | 655421611d8a1bb2af6fdc6b6da48ae9ff976c77 |
-| Artifact ZIP SHA256 | 51d732520b3f6e8464a5bef33b5baab747982c73a91cf3ee2a223f7ce9c852f5 |
-| Approved SHA256SUMS SHA256 | ceb783d1e71a77fc45a7b71d088c859f555213a0224059df0756262d2d57c333 |
+| Artifact ZIP SHA256 | e2aba4bcef044ed385be24744a55e53fdfc4900028386e53181c48623b8db886 |
+| Approved SHA256SUMS SHA256 | c60ffe924a423945da6ff1eeba943bc4d82e33a923b81d91953a848986220467 |
 | Expected inventory | 27 tables; zero pending migrations; registration disabled |
 
-Preview: https://github.com/NikitinIU5-21/music/actions/runs/51863215098
+Preview: https://github.com/NikitinIU5-21/music/actions/runs/51865062011
 
-The artifact expires 2027-01-01 23:19 UTC. Do not repack or regenerate it and
+The artifact expires 2027-01-01 23:35 UTC. Do not repack or regenerate it and
 claim it is the approved artifact. After expiry obtain and review a new Preview.
 Merge the candidate and this deployment-control change into main preserving
 candidate commit ancestry (not squash/rebase). Apply intentionally deploys the
