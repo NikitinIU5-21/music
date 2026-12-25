@@ -45,4 +45,24 @@ if(document.documentElement.dataset.liveRegistration==='true'){
             status('Регистрация завершена.');
         });
     });
+    const profile=()=>{
+        show('profile');
+        document.querySelector('#profile p').textContent='Вы вошли в личный кабинет.';
+    };
+    document.querySelector('#login form').addEventListener('submit',e=>{
+        e.preventDefault();
+        const form=e.currentTarget;
+        if(!form.reportValidity())return;
+        run(async()=>{
+            await client.login(form.querySelector('input[autocomplete=username]').value,form.querySelector('input[type=password]').value);
+            profile();
+        });
+    });
+    const logout=document.querySelector('#profile button');
+    logout.onclick=()=>run(async()=>{await client.logout();show('home');});
+    run(async()=>{
+        await client.initialize();
+        if(client.scope==='authenticated')profile();
+        else if(client.scope==='onboarding')show('confirm-contact');
+    });
 }
