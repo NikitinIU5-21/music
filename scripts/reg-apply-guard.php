@@ -14,7 +14,7 @@ function verifyApprovedBootstrap(PDO $pdo,string $home,string $stage,string $tar
     }
     if (!hash_equals($approvedDigest,hash('sha256',$raw['SHA256SUMS']))) throw new RuntimeException('Approval digest mismatch');
     $expected=hash('sha256',$raw['release.json'])."  release.json\n".hash('sha256',$raw['baseline.json'])."  baseline.json\n";
-    if (!hash_equals($expected,$raw['SHA256SUMS'])) throw new RuntimeException('Preview evidence changed');
+    if (!hash_equals($expected.hash_file('sha256',$reportDir.'/bundle.tar.gz')."  bundle.tar.gz\n",$raw['SHA256SUMS'])) throw new RuntimeException('Preview evidence changed');
     $release=json_decode($raw['release.json'],true,512,JSON_THROW_ON_ERROR);
     $baseline=json_decode($raw['baseline.json'],true,512,JSON_THROW_ON_ERROR);
     if ($release!==releasePlan($stage,'BOOTSTRAP',$target)) throw new RuntimeException('Staged release differs from Preview');
