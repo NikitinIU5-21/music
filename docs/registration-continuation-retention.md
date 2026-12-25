@@ -1,6 +1,6 @@
 # Pending registration continuation and retention
 
-Status: implementation prepared against merged Shared Platform commit `7ad69a47f80a7757040b93b2673864a6773f3d9a`. CI checks on the current MyVocalDiary PR head are green. Remaining gates: current-head installed Preview, manual registration/legal acceptance, review/merge of PR #12, then separately approved publication. No production activation implied.
+Status: implementation prepared against merged Shared Platform commit `7ad69a47f80a7757040b93b2673864a6773f3d9a`. Installed Preview #51865062011 passed for candidate `f58d26190f35c7d1a912f6b9f37aa391d79206f0`: 27 tables, zero pending migrations, registration disabled. Follow-up workflow/documentation commit `629714e4729c0641995e117b82928587e1abb7c9` has all three CI workflows green. Remaining gates: manual registration/legal acceptance, review/merge of PR #12, then separately approved publication. No production activation implied.
 
 ## User behavior
 - A pending account is created through the existing `DeferredRegistration` flow. No second registration service, website or pending-contact uniqueness index is introduced.
