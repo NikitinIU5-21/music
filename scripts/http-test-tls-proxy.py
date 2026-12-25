@@ -22,6 +22,12 @@ class Proxy(socketserver.BaseRequestHandler):
                         for source in ready:
                             data = source.recv(65536)
                             if not data:
+                                if source is upstream:
+                                    client.settimeout(2)
+                                    try:
+                                        client.unwrap().close()
+                                    except OSError:
+                                        pass
                                 return
                             (upstream if source is client else client).sendall(data)
         except (OSError, ssl.SSLError):
