@@ -91,3 +91,13 @@ if($accountSessions->scope($activeSession)!=='authenticated')throw new RuntimeEx
 $accountSessions->revoke($activeSession);
 if($accountSessions->scope($activeSession)!=='guest')throw new RuntimeException('Authenticated logout failed');
 echo "Contact confirmation and authenticated logout passed\n";
+
+$login=\MyVocalDiary\RegistrationBootstrap::login($config);
+$bad=$login->login(['contact'=>'synthetic@example.test','password'=>'wrong-password'],'192.0.2.3');
+if($bad['authenticated'])throw new RuntimeException('Invalid password accepted');
+$good=$login->login(['contact'=>' SYNTHETIC@example.test ','password'=>$input['password']],'192.0.2.3');
+if(!$good['authenticated'])throw new RuntimeException('Verified email login failed');
+if($accountSessions->scope(['authToken'=>$good['token']])!=='authenticated')throw new RuntimeException('Login session invalid');
+$unknown=$login->login(['contact'=>'unknown@example.test','password'=>$input['password']],'192.0.2.3');
+if($unknown['authenticated'])throw new RuntimeException('Unknown account authenticated');
+echo "Verified email password login passed\n";
