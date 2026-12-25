@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "db0ac54283a57fb25ffbecf18d58ccd3",
+    "content-hash": "0a0e223d3afcaab14edb95d804b272be",
     "packages": [
         {
             "name": "nikitiniu5-21/shared-platform",
@@ -12,7 +12,7 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/NikitinIU5-21/shared-platform.git",
-                "reference": "9ab00424b1ef673dda463e00a9051fa6bfdcdf17"
+                "reference": "7ad69a47f80a7757040b93b2673864a6773f3d9a"
             },
             "require": {
                 "ext-json": "*",
@@ -43,7 +43,7 @@
                 ]
             },
             "description": "Experimental shared server-side components for independent applications",
-            "time": "2026-12-25T15:57:53+00:00"
+            "time": "2026-12-26T00:28:00+00:00"
         }
     ],
     "packages-dev": [],
