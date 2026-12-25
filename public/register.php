@@ -113,12 +113,32 @@ try{
         $_SESSION=['authToken'=>$login['token'],'csrf'=>bin2hex(random_bytes(32))];
         respond(200,['authenticated'=>true,'scope'=>'authenticated']);
     }
+    if($action==='issue_telegram'||$action==='confirm_telegram'){
+        $token=$_SESSION['onboardingToken']??null;
+        if($scope!=='onboarding'||!is_string($token))respond(401,['error'=>'onboarding_required']);
+        $telegram=\MyVocalDiary\RegistrationBootstrap::telegram($config);
+        if($action==='issue_telegram'){
+            $phone=$input['phone']??null;
+            if(!is_string($phone)||!preg_match('/\A\+[1-9][0-9]{6,14}\z/D',$phone))respond(400,['error'=>'invalid_contact']);
+            $issued=$telegram->issue($token,$phone,$request['source']);
+            if($issued===null)respond(429,['error'=>'contact_not_confirmed']);
+            $_SESSION['telegramClaim']=['challenge'=>$issued['challenge'],'phone'=>$phone];
+            respond(200,['issued'=>true,'url'=>$issued['url'],'ttlSeconds'=>$issued['ttlSeconds']]);
+        }
+        $claim=$_SESSION['telegramClaim']??null;
+        if(!is_array($claim))respond(400,['error'=>'invalid_confirmation']);
+        $verified=$telegram->finish($token,$claim['challenge'],$claim['phone'],$request['source']);
+        if(!$verified['activated'])respond(400,['error'=>'contact_not_confirmed']);
+        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+        $_SESSION=['authToken'=>$verified['token'],'csrf'=>bin2hex(random_bytes(32))];
+        respond(200,['activated'=>true,'scope'=>'authenticated']);
+    }
     if($action==='issue_contact'||$action==='confirm_contact'){
         $token=$_SESSION['onboardingToken']??null;
         if(!is_string($token))respond(401,['error'=>'onboarding_required']);
         $contacts=\MyVocalDiary\RegistrationBootstrap::contacts($config);
         if($action==='issue_contact'){
-            if(!is_string($input['contact']??null))respond(400,['error'=>'invalid_contact']);
+            if(!is_string($input['contact']??null)||!filter_var(trim($input['contact']),FILTER_VALIDATE_EMAIL))respond(400,['error'=>'invalid_contact']);
             $claim=$contacts->issue($token,$input['contact'],$request['source']);
             if(!$claim['issued'])respond(400,['error'=>'contact_not_confirmed']);
             $_SESSION['contactClaim']=['id'=>$claim['claimId'],'credential'=>$claim['credential']];
