@@ -254,6 +254,11 @@ $confirmation=['attemptId'=>$issuedLink['attemptId'],'code'=>$claimed['code']];
 if($link->confirm($confirmation,array_replace($context,['sessionBinding'=>str_repeat('0',64),'confirmed'=>true]))['linked'])throw new RuntimeException('Wrong session linked');
 if(!$link->confirm($confirmation,$context+['confirmed'=>true])['linked']||!$link->linked($subject))throw new RuntimeException('Notification confirmation failed');
 if($link->confirm($confirmation,$context+['confirmed'=>true])['linked'])throw new RuntimeException('Notification replay accepted');
+$archive=\MyVocalDiary\PersonalExport::build($pdo,$config,$subject);
+if($archive['schemaVersion']!==2||count($archive['telegramBindings'])!==1||$archive['telegramBindings'][0]['chatId']!=='1234567')throw new RuntimeException('Telegram export mismatch');
+$otherArchive=\MyVocalDiary\PersonalExport::build($pdo,$config,$registered['subjectId']);
+if($otherArchive['telegramBindings']!==[])throw new RuntimeException('Cross-account Telegram export');
+
 if($link->unlink($context+['confirmed'=>false]))throw new RuntimeException('Unconfirmed unlink accepted');
 if(!$link->unlink($context+['confirmed'=>true])||$link->linked($subject))throw new RuntimeException('Notification unlink failed');
 echo "Telegram notification binding lifecycle passed\n";
