@@ -35,3 +35,7 @@ Paid SMS excluded entirely. Email verification/recovery via REG.RU SMTP; phone v
 
 ### Shared notification transport
 Reuse Notification Core for SMTP and Telegram Bot API across authentication and future calendar/teacher messages. Auth owns proof and recovery; notification transport owns recipient bindings, templates, queue, retry, history and preferences. Separate bot credentials per application. Future booking, cancellation, rescheduling, reminders, homework and subscription events are deferred to their respective releases. No paid SMS or promotional consent inferred from contact verification.
+
+
+### Telegram registration implementation (2026-12-25)
+Telegram is enabled by default; public registration remains gated by approved legal documents and private configuration. Platform pin: `9ab00424b1ef673dda463e00a9051fa6bfdcdf17`. The application now has issue_telegram/confirm_telegram endpoints, a session-bound challenge, authenticated webhook, and explicit return-to-browser confirmation. Email OTP is email-only. Required private settings: telegramProofKey, telegramBotId, telegramBotUsername, telegramBotToken, telegramWebhookSecret. Migration 037 is required. No paid SMS. Live bot, end-to-end tests, Telegram recovery, notification recipient binding and manual acceptance remain outstanding. No infrastructure changes or deployment performed.
