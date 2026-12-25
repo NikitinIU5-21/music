@@ -92,10 +92,30 @@ try{
         setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
         respond(200,['scope'=>'guest']);
     }
+    if($action==='issue_telegram_recovery'||$action==='confirm_telegram_recovery'){
+        if($scope!=='guest')respond(409,['error'=>'session_exists']);
+        $recovery=\MyVocalDiary\RegistrationBootstrap::telegramRecovery($config);
+        if($action==='issue_telegram_recovery'){
+            $phone=$input['phone']??null;
+            if(!is_string($phone)||!preg_match('/\A\+[1-9][0-9]{6,14}\z/D',$phone))respond(400,['error'=>'invalid_contact']);
+            $binding=bin2hex(random_bytes(32));
+            $issued=$recovery->issue($binding,$phone,$request['source']);
+            if($issued===null)respond(429,['error'=>'recovery_unavailable']);
+            $_SESSION['telegramRecovery']=['binding'=>$binding,'challenge'=>$issued['challenge'],'phone'=>$phone];
+            respond(200,['issued'=>true,'url'=>$issued['url'],'ttlSeconds'=>$issued['ttlSeconds']]);
+        }
+        $claim=$_SESSION['telegramRecovery']??null;
+        if(!is_array($claim))respond(400,['error'=>'invalid_confirmation']);
+        $reset=$recovery->finish($claim['binding'],$claim['challenge'],$claim['phone'],$request['source']);
+        if($reset===null)respond(400,['error'=>'contact_not_confirmed']);
+        unset($_SESSION['telegramRecovery']);
+        respond(200,['token'=>$reset['token'],'expiresAt'=>$reset['expiresAt']]);
+    }
     if($action==='request_recovery'||$action==='reset_password'){
         if($scope!=='guest')respond(409,['error'=>'session_exists']);
         $recovery=\MyVocalDiary\RegistrationBootstrap::recovery($config);
         if($action==='request_recovery'){
+            if(!is_string($input['contact']??null)||!filter_var(trim($input['contact']),FILTER_VALIDATE_EMAIL))respond(400,['error'=>'invalid_contact']);
             $recovery->request($input,$request['source']);
             respond(200,['requested'=>true]);
         }
