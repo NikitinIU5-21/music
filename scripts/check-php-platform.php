@@ -218,3 +218,11 @@ $reset=$telegramRecovery->finish($binding,$recoveryClaim['challenge'],$phone,'19
 if(!$reset||!isset($reset['token']))throw new RuntimeException('Telegram reset missing');
 if($telegramRecovery->finish($binding,$recoveryClaim['challenge'],$phone,'192.0.2.112')!==null)throw new RuntimeException('Recovery replay accepted');
 echo "Telegram product recovery passed\n";
+
+$resetService=new \SharedPlatform\Auth\PasswordReset(new \SharedPlatform\Auth\PdoAccountStore($pdo),'myvocaldiary',900,null,8);
+$changed=$resetService->redeem($reset['token'],'new-synthetic-passphrase');
+if(!$changed['reset'])throw new RuntimeException('Telegram password reset failed');
+$loginService=\MyVocalDiary\RegistrationBootstrap::login($config);
+if($loginService->login(['contact'=>$phone,'password'=>$input['password']],'192.0.2.113')['authenticated'])throw new RuntimeException('Old password accepted');
+if(!$loginService->login(['contact'=>$phone,'password'=>'new-synthetic-passphrase'],'192.0.2.113')['authenticated'])throw new RuntimeException('New password rejected');
+echo "Telegram password reset and login passed\n";
