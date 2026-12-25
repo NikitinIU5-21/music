@@ -62,13 +62,13 @@ jq -e '.scope=="onboarding" and .resumeAvailable==false' "$tmp/state" >/dev/null
 new_resume=$(awk '$6=="__Host-mvd-resume"{print $7}' "$tmp/cookies")
 [[ "$new_resume" =~ ^r1_[a-f0-9]{64}$ && "$new_resume" != "$old_resume" ]]
 # A replayed, rotated continuation credential must not restore the pending account.
-awk -v old="$old_resume" 'BEGIN{OFS="\\t"} $6=="__Host-mvd-resume"{$7=old} $6!="__Host-mvd"{print}' "$tmp/cookies" > "$tmp/cookies.next"
+awk -v old="$old_resume" 'BEGIN{OFS="\t"} $6=="__Host-mvd-resume"{$7=old} $6!="__Host-mvd"{print}' "$tmp/cookies" > "$tmp/cookies.next"
 mv "$tmp/cookies.next" "$tmp/cookies"
 get
 jq -e '.scope=="guest" and .resumeAvailable==true' "$tmp/state" >/dev/null
 post 401 '{"action":"resume_registration","password":"synthetic-pass-123"}'
 # Restore the latest credential and prove it can still resume after another browser close.
-awk -v current="$new_resume" 'BEGIN{OFS="\\t"} $6=="__Host-mvd-resume"{$7=current} $6!="__Host-mvd"{print}' "$tmp/cookies" > "$tmp/cookies.next"
+awk -v current="$new_resume" 'BEGIN{OFS="\t"} $6=="__Host-mvd-resume"{$7=current} $6!="__Host-mvd"{print}' "$tmp/cookies" > "$tmp/cookies.next"
 mv "$tmp/cookies.next" "$tmp/cookies"
 get
 post 200 '{"action":"resume_registration","password":"synthetic-pass-123"}'
