@@ -8,7 +8,8 @@ return [
     'telegramNotificationKeyId'=>'',
     'applicationId'=>'myvocaldiary',
     'registrationEnabled'=>false,
-    'telegramEnabled'=>true,
+    'emailDeliveryEnabled'=>false, // enable after actual delivery is configured and tested
+    'telegramEnabled'=>false, // enable after bot delivery is configured and tested
     'telegramProofKey'=>'',
     'telegramBotId'=>'',
     'telegramBotUsername'=>'',
