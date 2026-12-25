@@ -43,3 +43,7 @@ Telegram is enabled by default; public registration remains gated by approved le
 ### Telegram recovery — 2026-12-25
 
 Product recovery service, session-bound HTTP endpoints and UI are implemented. Synthetic PHP/MySQL tests cover proof, wrong browser binding, replay, reset and old/new password login. CI 51813414188 passed at 24a9e477865889a2358279aa17917191d3be0681. Live bot, browser acceptance and notification recipient linking remain open. No infrastructure changes or production enablement.
+
+### Notification recipient binding
+
+Reuse Shared Platform Notification Core PdoTelegramStore and TelegramLink. Phone proof is not notification opt-in. Active account, explicit linking and password reauthentication are required. Route notification linking start tokens separately from Auth phone proof; TelegramLink currently uses the same unprefixed 64-hex start payload, so do not dispatch blindly to both handlers. Keep chat identifiers encrypted, scope by application and bot, support unlink, and defer lesson messages until Calendar release. No second bot or paid SMS required.
