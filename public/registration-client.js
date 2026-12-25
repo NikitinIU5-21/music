@@ -2,6 +2,7 @@ export class RegistrationClient {
     #csrf = null;
     #versions = null;
     scope = 'guest';
+    deletionEnabled = false;
     async initialize() {
         const response = await fetch('./register.php', {credentials:'same-origin',cache:'no-store'});
         if (!response.ok) throw new Error('Регистрация пока недоступна');
@@ -9,6 +10,7 @@ export class RegistrationClient {
         if (!data.csrf || !data.documentVersions) throw new Error('Регистрация пока недоступна');
         this.#csrf = data.csrf;
         this.scope = data.scope || 'guest';
+        this.deletionEnabled = data.accountDeletionRequestsEnabled === true;
         this.#versions = data.documentVersions;
         return {...this.#versions};
     }
@@ -45,6 +47,12 @@ export class RegistrationClient {
         const result=await this.#send({action:'login',contact,password});
         this.#csrf=null;
         this.scope='authenticated';
+        return result;
+    }
+    async requestAccountDeletion() {
+        if (!this.#csrf) await this.initialize();
+        const result=await this.#send({action:'request_account_deletion',confirmed:true});
+        this.#csrf=null;this.scope='guest';
         return result;
     }
     async exportPersonalData() {
