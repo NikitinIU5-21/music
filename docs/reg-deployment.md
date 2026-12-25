@@ -37,3 +37,11 @@ Set dedicated repository Actions secrets: MVD_SSH_HOST, MVD_SSH_PORT, MVD_SSH_US
 - If publication/HTTPS check fails in the same PHP process, it attempts to restore landing and removes only newly created known files; DB remains migrated. A process kill or failed restoration needs manual recovery; use the verified backup and compare hashes.
 - Bootstrap refuses nonempty databases, managed installations, collisions, changed source/baseline or missing evidence. Subsequent releases require a separate reviewed workflow with DB dump/restore verification, schema drift and migration suffix checks. This workflow must never be repurposed as incremental deployment.
 - No live apply/test of this code has yet been confirmed. Secret configuration, successful live preflight/Preview, manual Apply authorization and web PHP permissions remain external gates. This is not a fully activated production service or a public registration test environment.
+
+## Installed Apply — current blocker (Issue #13)
+
+The production Preview run `51861297425` for candidate `8fed537e450150bec7b8c75d93549497650023ee` completed successfully against installed baseline `655421611d8a1bb2af6fdc6b6da48ae9ff976c77`. It reported 27 tables, no pending migrations, and `REGISTRATION_DISABLED`. This is read-only evidence only.
+
+The existing Apply entrypoint `reg-bootstrap-apply.php` is deliberately bootstrap-only: it requires an empty schema and no installed marker. It must not be used against the current installation. The existing backup helper records public files and an empty-schema baseline; it is not a database dump and cannot support an incremental release rollback.
+
+Issue [#13 — safe Installed Apply](https://github.com/NikitinIU5-21/music/issues/13) tracks the required separate workflow and implementation. It must include a verified logical MySQL backup (including applicable schema objects), immutable release staging, pending-only migrations, a recovery plan for non-transactional DDL, controlled publication/rollback, and post-deploy integrity checks. No production Apply is authorized by the successful Preview. Registration stays disabled.
