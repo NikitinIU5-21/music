@@ -27,6 +27,15 @@ final class PersonalExport
             foreach($page as $event){$events[]=$event;$after=(int)$event['event_id'];}
             if(count($events)>10000)throw new \RuntimeException('Export limit exceeded');
         }while(count($page)===100);
-        return ['schemaVersion'=>1,'exportedAt'=>time(),'auth'=>$data,'role'=>$role,'consentHistory'=>$events];
+        $telegram=[];
+        $q=$pdo->prepare('SELECT bot_id,linked_at FROM shared_telegram_bindings WHERE application_id=? AND subject_id=?');
+        $q->execute([$app,$subject]);
+        foreach($q->fetchAll(\PDO::FETCH_ASSOC) as $binding){
+            if((string)$binding['bot_id']!==(string)($config['telegramBotId']??''))throw new \RuntimeException('Unknown Telegram bot in export');
+            $recipient=TelegramNotificationLink::fromConfig(array_replace($config,['telegramEnabled'=>true]))->exportRecipient($subject);
+            if($recipient===null)throw new \RuntimeException('Telegram binding unavailable');
+            $telegram[]=['botId'=>(string)$binding['bot_id'],'chatId'=>$recipient,'linkedAt'=>(int)$binding['linked_at']];
+        }
+        return ['telegramBindings'=>$telegram,'schemaVersion'=>2,'exportedAt'=>time(),'auth'=>$data,'role'=>$role,'consentHistory'=>$events];
     }
 }
