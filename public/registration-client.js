@@ -47,6 +47,10 @@ export class RegistrationClient {
         this.scope='authenticated';
         return result;
     }
+    async exportPersonalData() {
+        if (!this.#csrf) await this.initialize();
+        return this.#send({action:'export_personal_data'});
+    }
     async consentHistory(after=0) {
         if (!this.#csrf) await this.initialize();
         return (await this.#send({action:'consent_history',after})).events;
