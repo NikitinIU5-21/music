@@ -123,4 +123,29 @@ final class RegistrationBootstrap
         $activation=new \SharedPlatform\Auth\VerifiedRegistration($pdo,$app,$keys['contactCodeKey'],$keys['contactLookupKey'],$keyId,$resolver,['mode'=>'open'],8,new RegistrationRateGuard($limiter));
         return new TelegramRegistration($store,$guard,$issuer,$activation,new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo));
     }
+
+    public static function telegramRecovery(array $config):TelegramRecovery
+    {
+        if(($config['registrationEnabled']??false)!==true||($config['telegramEnabled']??true)!==true||($config['applicationId']??null)!=='myvocaldiary')throw new \RuntimeException('Recovery disabled');
+        $keys=[];
+        foreach(['rateLimitKey','contactLookupKey','contactEncryptionKey','telegramProofKey'] as $name){
+            $value=$config[$name]??null;
+            if(!is_string($value)||!preg_match('/\A[a-f0-9]{64}\z/D',$value))throw new \RuntimeException('Invalid private key');
+            $keys[$name]=hex2bin($value);
+        }
+        if(count(array_unique($keys))!==4)throw new \RuntimeException('Keys must be distinct');
+        $app=$config['applicationId'];$pdo=Database::connect($config['database']);
+        $keyId=$config['contactKeyId']??null;
+        if(!is_string($keyId)||$keyId==='')throw new \RuntimeException('Invalid key ID');
+        $resolver=static function(string $id)use($keyId,$keys):string{
+            if(!hash_equals($keyId,$id))throw new \RuntimeException('Unknown key');
+            return $keys['contactEncryptionKey'];
+        };
+        $guard=new \SharedPlatform\Auth\TelegramProofRateGuard(new RateLimiter(new PdoRateLimitStore($pdo,$app),$app,$keys['rateLimitKey']));
+        $proof=new \SharedPlatform\Auth\PdoTelegramPhoneProofStore($pdo,$app,$config['telegramBotId'],$keys['telegramProofKey']);
+        $issuer=new \SharedPlatform\Auth\TelegramProofIssuer($proof,$guard,$config['telegramBotUsername']);
+        $profiles=new \SharedPlatform\Auth\ProfileService(new PdoAccountStore($pdo),$app,$keyId,$resolver,$keys['contactLookupKey']);
+        $recovery=new \SharedPlatform\Auth\TelegramPasswordRecovery($pdo,$app,$proof,$profiles,static fn()=>true);
+        return new TelegramRecovery($issuer,$recovery,$guard);
+    }
 }
