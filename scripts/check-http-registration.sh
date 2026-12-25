@@ -27,6 +27,9 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   [[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' "${MVD_TEST_ORIGIN%/}/legal.php?type=privacy&version=missing") == 404 ]]
 fi
 payload=$(jq -c '{action:"register",displayName:"Synthetic HTTP test",password:"synthetic-pass-123",passwordRepeat:"synthetic-pass-123",role:"student",consents:{terms:{accepted:true,version:.documentVersions.terms},personal_data_consent:{accepted:true,version:.documentVersions.personal_data_consent}}}' "$tmp/state")
+post 401 '{"action":"consent_history"}'
+post 401 '{"action":"export_personal_data"}'
+post 401 '{"action":"request_account_deletion","confirmed":true}'
 post 401 '{"action":"get_profile"}'
 post 401 '{"action":"update_profile","displayName":"Forbidden"}'
 post 400 "$payload" invalid
@@ -38,6 +41,12 @@ jq -e '.profile.displayName=="Synthetic HTTP test" and .profile.role=="student"'
 post 400 '{"action":"update_profile","displayName":""}'
 post 200 '{"action":"update_profile","displayName":"Новое имя","role":"teacher","subjectId":"other"}'
 jq -e '.profile.displayName=="Новое имя" and .profile.role=="student"' "$tmp/response" >/dev/null
+post 200 '{"action":"consent_history","subjectId":"other"}'
+jq -e '.events|length==2' "$tmp/response" >/dev/null
+post 400 '{"action":"consent_history","after":-1}'
+post 401 '{"action":"export_personal_data"}'
+post 400 '{"action":"request_account_deletion","confirmed":false}'
+post 503 '{"action":"request_account_deletion","confirmed":true}'
 post 409 "$payload"
 post 200 '{"action":"logout"}'
 get
@@ -60,6 +69,9 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   jq -e '.scope=="authenticated"' "$tmp/state" >/dev/null
   post 200 '{"action":"get_profile"}'
   jq -e '.profile.displayName=="Before activation"' "$tmp/response" >/dev/null
+  post 200 '{"action":"export_personal_data","subjectId":"other"}'
+  jq -e --arg contact "$MVD_TEST_CONTACT" '.role=="student" and .auth.account.displayName=="Before activation" and (.auth.contacts|any(.value==$contact)) and (.consentHistory|length==2)' "$tmp/response" >/dev/null
+  jq -e '[..|objects|keys[]]|all(.!="passwordHash" and .!="envelope" and .!="token")' "$tmp/response" >/dev/null
   post 200 '{"action":"update_profile","displayName":"After activation"}'
   post 200 '{"action":"logout"}'
   get
