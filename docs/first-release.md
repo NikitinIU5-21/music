@@ -8,3 +8,6 @@ Deliver a closed REG.RU test site before implementing calendar or student relati
 
 ### HTTPS integration checkpoint — 2026-12-25
 CI #189 (run 51795051114, commit cd1736407576617398077b0a065edee80a57d80c) passed component and HTTPS lifecycle tests using synthetic data and a loopback TLS proxy. Registration, CSRF, onboarding, contact confirmation, login, logout and password recovery are covered. Browser acceptance, profile editing, final legal documents, real delivery and lifecycle controls remain outstanding. No production infrastructure changes.
+
+### Profile checkpoint — 2026-12-25
+Shared Platform PR #157 merged at `84a1094e23e19f2110ad8acbf8c7685b4cd7fcab`. MyVocalDiary integrates shared display-name editing for onboarding and authenticated accounts; requested role remains read-only. HTTPS lifecycle tests passed in CI #203 (51796188974), including guest rejection, validation, account isolation and persistence across activation/login. Browser acceptance remains outstanding. Next: product legal documents, delivery configuration and lifecycle readiness. No infrastructure changes or production deployment.
