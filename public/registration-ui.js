@@ -89,7 +89,12 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         });
     });
     run(async()=>{
-        await client.initialize();
+        const versions=await client.initialize();
+        for(const [type,id] of [['terms','terms-link'],['personal_data_consent','personal-data-link']]){
+            const link=$(id);
+            link.href='./legal.php?'+new URLSearchParams({type,version:versions[type]});
+            link.hidden=false;
+        }
         initialized=true;
         if(client.scope==='authenticated')profile();
         else if(client.scope==='onboarding')show('onboarding');
