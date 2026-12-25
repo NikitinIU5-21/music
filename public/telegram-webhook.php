@@ -17,6 +17,20 @@ try {
     $update=json_decode($raw,true,32,JSON_THROW_ON_ERROR);
     if(!is_array($update)){http_response_code(400);exit;}
     $route=\MyVocalDiary\TelegramStartRouter::route($update);
+    if($route['channel']==='notification'){
+        $m=$update['message'];
+        foreach(['forward_origin','forward_from','forward_from_chat','forward_sender_name','forward_date','is_automatic_forward','via_bot'] as $field)
+            if(isset($m[$field])){echo '{"ok":true}';exit;}
+        $link=\MyVocalDiary\TelegramNotificationLink::fromConfig($c);
+        $result=$link->claim($update,$provided);
+        if(($result['claimed']??false)===true){
+            $send=\SharedPlatform\Notification\Transports::telegram($c['telegramBotToken']);
+            if(!$send(['channel'=>'telegram','kind'=>'system','destination'=>$result['chatId'],'subject'=>'Подключение уведомлений MyVocalDiary','body'=>'Код подтверждения: '.$result['code']])){
+                http_response_code(503);exit;
+            }
+        }
+        echo '{"ok":true}';exit;
+    }
     if($route['channel']!=='phone'){echo '{"ok":true}';exit;}
     $update=$route['update'];
     foreach(['telegramProofKey','rateLimitKey'] as $key)if(!is_string($c[$key]??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$c[$key]))throw new RuntimeException('Invalid key');
