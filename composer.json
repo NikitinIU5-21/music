@@ -3,7 +3,7 @@
   "type": "project",
   "repositories": [
     {
-      "type": "vcs",
+      "type": "git",
       "url": "https://github.com/NikitinIU5-21/shared-platform.git"
     }
   ],
@@ -20,6 +20,9 @@
   },
   "config": {
     "allow-plugins": false,
-    "sort-packages": true
+    "sort-packages": true,
+    "github-protocols": [
+      "https"
+    ]
   }
 }
