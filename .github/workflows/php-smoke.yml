@@ -46,9 +46,6 @@ jobs:
           export CURL_CA_BUNDLE="$MVD_TEST_DELIVERY_DIR/cert.pem"
           HTTPS=on php -S 127.0.0.1:8089 -t public > "$MVD_TEST_DELIVERY_DIR/php.log" 2>&1 &
           server=$!
-          openssl s_server -accept 8443 -cert "$MVD_TEST_DELIVERY_DIR/cert.pem" -key "$MVD_TEST_DELIVERY_DIR/key.pem" -quiet -rev > /dev/null 2>&1 &
-          proxy=$!
-          kill "$proxy"
           python3 scripts/http-test-tls-proxy.py &
           proxy=$!
           for i in {1..20}; do curl -fsS "$MVD_TEST_ORIGIN/register.php" >/dev/null && break; sleep 1; done
