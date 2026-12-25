@@ -6,7 +6,7 @@ use SharedPlatform\Auth\DeferredRegistration;
 
 final class RegistrationService
 {
-    public function __construct(private DeferredRegistration $auth,private array $documents){}
+    public function __construct(private DeferredRegistration $auth){}
     public function begin(array $input,string $source):array
     {
         $role=$input['role']??null;
