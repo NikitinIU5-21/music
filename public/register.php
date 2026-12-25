@@ -30,7 +30,7 @@ try{
         $_SESSION['csrf']??=bin2hex(random_bytes(32));
         $versions=[];
         foreach((new \SharedPlatform\Consent\DocumentRegistry($pdo,$config['applicationId']))->current() as $doc){
-            if((int)$doc['required_for_registration']===1){
+            if((int)$doc['required_for_registration']===1||in_array($doc['document_type'],['privacy','cookies'],true)){
                 (new \MyVocalDiary\LegalDocumentStore($config['legalDocumentDirectory']))->read($doc['document_type'],$doc['document_version'],$doc['document_digest']);
                 $versions[$doc['document_type']]=$doc['document_version'];
             }
