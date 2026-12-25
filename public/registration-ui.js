@@ -63,7 +63,8 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         });
     });
     const logout=document.querySelector('#profile button');
-    logout.onclick=()=>run(async()=>{await client.logout();show('home');});
+    logout.removeAttribute('data-view');
+    logout.onclick=()=>run(async()=>{await client.logout();pendingContact='';show('home');});
     const url=new URL(location.href);
     const resetToken=url.searchParams.get('token');
     if(resetToken!==null){url.searchParams.delete('token');history.replaceState(null,'',url.pathname+url.search+url.hash);}
