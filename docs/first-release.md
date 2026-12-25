@@ -51,3 +51,7 @@ Reuse Shared Platform Notification Core PdoTelegramStore and TelegramLink. Phone
 ### Telegram notification binding acceptance evidence — 2026-12-25
 
 Product adapter, authenticated API and profile controls implemented. Shared Notification Core remains the owner of recipient binding. Synthetic MySQL lifecycle and erasure checks passed (runs 51817116821, 51817299216). HTTPS API lifecycle passed at 3b2b14fab248c059bf20b912119580629461f0c8 (run 51818062021), including guest/onboarding rejection, password reauthentication, link, claim fixture, confirmation, status and unlink. Claim fixture bypasses actual Telegram HTTP delivery; real webhook, transport, browser acceptance, delivery failure recovery and export coverage remain release gates. No production deployment or infrastructure change.
+
+### Privacy and webhook verification
+
+Personal export schema v2 includes active Telegram recipient bindings; account isolation tests passed in run 51818587968. Webhook bot identity check and negative HTTPS tests passed in run 51819150329. Actual delivery remains unverified. If a notification claim succeeds but sending its code fails, a new link is required after the issuance cooldown; retrying the same claimed link does not guarantee delivery. Do not treat HTTP 503 alone as reliable retry. Production remains gated.
