@@ -39,14 +39,6 @@ if(!$registered['created'])throw new RuntimeException('Product registration fail
 $check=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
 $check->execute(['myvocaldiary',$registered['subjectId']]);
 if($check->fetchColumn()!=='teacher')throw new RuntimeException('Role mismatch');
-$check=$pdo->prepare('SELECT document_type,document_version,document_digest FROM mvd_registration_consents WHERE application_id=? AND subject_id=?');
-$check->execute(['myvocaldiary',$registered['subjectId']]);
-$rows=$check->fetchAll(PDO::FETCH_ASSOC);
-if(count($rows)!==2)throw new RuntimeException('Missing consent records');
-foreach($rows as $row){
-    $doc=$documents[$row['document_type']];
-    if($row['document_version']!==$doc['version']||$row['document_digest']!==$doc['digest'])throw new RuntimeException('Stored consent mismatch');
-}
 $platformConsents=(new \SharedPlatform\Consent\ConsentService($pdo,'myvocaldiary'))->status($registered['subjectId']);
 if(count($platformConsents)!==2)throw new RuntimeException('Missing platform consents');
 foreach($platformConsents as $consent)if(!$consent['current_accepted'])throw new RuntimeException('Platform consent mismatch');
