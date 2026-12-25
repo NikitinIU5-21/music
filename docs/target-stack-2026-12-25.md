@@ -9,10 +9,11 @@ Dell Debian — целевое файловое хранилище, Runner и в
 Текущая итерация: аудит, PHP/MySQL Auth Core, серверная регистрация и сессии, тесты, тестовое размещение, ручная приёмка. Только синтетические данные до выполнения security gates. CRM, календарь, биллинг и аудио отложены.
 
 
-## Integration checkpoint — 2026-12-25
+## Актуальный статус — 25.12.2026
 
-- PHP/MySQL smoke run [51771555632](https://github.com/NikitinIU5-21/music/actions/runs/51771555632) passed at f6ecbde17d8ee278cf2569666a73d716fbfecd21.
-- Shared Platform dependency uses HTTPS, pinned to 4124d5d37b3b39847687e2621317ac374f4aa5db.
-- Product migration database/mysql/001_registration_profile.sql stores requested roles and versioned explicit legal acceptance. RegistrationConsent validates server-configured document versions; RegistrationProfileStore now requires a caller-owned transaction (4a0ba3a).
-- Shared Platform PR #154 adds trusted transactional product persistence; CI #928 pending verification. Do not update the dependency until merged and verified.
-- Remaining: wire registration and consent UI, test full atomic rollback, configure approved legal texts and delivery, remove superseded Node/PostgreSQL implementation, deploy isolated REG.RU preview and manually accept. No production deployment or real personal data yet.
+- Shared Platform PR #154 объединён после зелёного CI #928. Composer закреплён на ee7c864ea606aa1a5e1e6b71b434d8171c90d04e через HTTPS.
+- PHP/MySQL CI [№23](https://github.com/NikitinIU5-21/music/actions/runs/51772627721) успешно проверил продуктовую регистрацию, роль и оба согласия.
+- RegistrationService использует общую транзакцию Auth Core; RegistrationProfileStore сохраняет роль и версии согласий.
+- В макете добавлены два обязательных непредустановленных чекбокса. Юридические тексты ещё не утверждены.
+- Устаревший Node/PostgreSQL backend, миграция и CI удалены (622c85c). История Git и независимый тест виртуального фортепиано сохранены.
+- Осталось: проверить CI после очистки, подключить публичную форму, контактное подтверждение и вход, защиту запросов, юридические тексты, изолированный REG.RU Preview и ручную приёмку. Реальные персональные данные и Apply пока запрещены.
