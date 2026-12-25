@@ -16,6 +16,9 @@ try {
     if(strlen($raw)>65536){http_response_code(413);exit;}
     $update=json_decode($raw,true,32,JSON_THROW_ON_ERROR);
     if(!is_array($update)){http_response_code(400);exit;}
+    $route=\MyVocalDiary\TelegramStartRouter::route($update);
+    if($route['channel']!=='phone'){echo '{"ok":true}';exit;}
+    $update=$route['update'];
     foreach(['telegramProofKey','rateLimitKey'] as $key)if(!is_string($c[$key]??null)||!preg_match('/\A[a-f0-9]{64}\z/D',$c[$key]))throw new RuntimeException('Invalid key');
     if(hash_equals($c['telegramProofKey'],$c['rateLimitKey']))throw new RuntimeException('Keys must differ');
     $pdo=\MyVocalDiary\Database::connect($c['database']);
