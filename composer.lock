@@ -1,0 +1,64 @@
+{
+    "_readme": [
+        "This file locks the dependencies of your project to a known state",
+        "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
+        "This file is @generated automatically"
+    ],
+    "content-hash": "db0ac54283a57fb25ffbecf18d58ccd3",
+    "packages": [
+        {
+            "name": "nikitiniu5-21/shared-platform",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/NikitinIU5-21/shared-platform.git",
+                "reference": "9ab00424b1ef673dda463e00a9051fa6bfdcdf17"
+            },
+            "require": {
+                "ext-json": "*",
+                "ext-openssl": "*",
+                "ext-pdo": "*",
+                "php": ">=8.2"
+            },
+            "suggest": {
+                "ext-curl": "Required by the PHP backup receiver client",
+                "ext-pdo_mysql": "Required by the MySQL/PDO adapters",
+                "ext-pdo_pgsql": "Required by PostgreSQL integrations"
+            },
+            "default-branch": true,
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "SharedPlatform\\Security\\": "php/security-core/src/",
+                    "SharedPlatform\\Auth\\": "php/auth-core/src/",
+                    "SharedPlatform\\Notification\\": "php/notification-core/src/",
+                    "SharedPlatform\\Media\\": "php/media-core/src/",
+                    "SharedPlatform\\Backup\\": "php/backup-core/src/",
+                    "SharedPlatform\\Crm\\": "php/crm-core/src/",
+                    "SharedPlatform\\ApiCore\\": "packages/api-core/",
+                    "SharedPlatform\\Consent\\": "php/consent-core/src/"
+                },
+                "classmap": [
+                    "packages/api-core/ApiHandler.php"
+                ]
+            },
+            "description": "Experimental shared server-side components for independent applications",
+            "time": "2026-12-25T15:57:53+00:00"
+        }
+    ],
+    "packages-dev": [],
+    "aliases": [],
+    "minimum-stability": "stable",
+    "stability-flags": {
+        "nikitiniu5-21/shared-platform": 20
+    },
+    "prefer-stable": false,
+    "prefer-lowest": false,
+    "platform": {
+        "php": ">=8.2",
+        "ext-pdo_mysql": "*",
+        "ext-openssl": "*"
+    },
+    "platform-dev": {},
+    "plugin-api-version": "2.11.0"
+}
