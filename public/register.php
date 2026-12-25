@@ -21,7 +21,13 @@ try{
     if(!session_start())throw new RuntimeException('Session unavailable');
     if(($_SERVER['REQUEST_METHOD']??'')==='GET'){
         $_SESSION['csrf']??=bin2hex(random_bytes(32));
-        respond(200,['csrf'=>$_SESSION['csrf']]);
+        $versions=[];
+        foreach(['terms','personal_data_consent'] as $type){
+            $doc=$config['legalDocuments'][$type]??null;
+            if(!is_array($doc)||!is_string($doc['version']??null)||!is_string($doc['digest']??null))respond(503,['error'=>'registration_unavailable']);
+            $versions[$type]=$doc['version'];
+        }
+        respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions]);
     }
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){
         header('Allow: GET, POST');respond(405,['error'=>'method_not_allowed']);
