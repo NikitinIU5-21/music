@@ -35,7 +35,7 @@ try{
                 $versions[$doc['document_type']]=$doc['document_version'];
             }
         }
-        foreach(['terms','personal_data_consent'] as $type)if(!isset($versions[$type]))respond(503,['error'=>'registration_unavailable']);
+        foreach(['terms','personal_data_consent','privacy','cookies'] as $type)if(!isset($versions[$type]))respond(503,['error'=>'registration_unavailable']);
         respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope,'accountDeletionRequestsEnabled'=>($config['accountDeletionRequestsEnabled']??false)===true]);
     }
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){
@@ -134,10 +134,15 @@ try{
     }
     if($action!=='register')respond(400,['error'=>'invalid_action']);
     if(isset($_SESSION['onboardingToken'])||isset($_SESSION['authToken']))respond(409,['error'=>'session_exists']);
+    $published=[];
     foreach((new \SharedPlatform\Consent\DocumentRegistry($pdo,$config['applicationId']))->current() as $doc){
-        if((int)$doc['required_for_registration']===1)
+        if((int)$doc['required_for_registration']===1||in_array($doc['document_type'],['privacy','cookies'],true)){
             (new \MyVocalDiary\LegalDocumentStore($config['legalDocumentDirectory']))->read($doc['document_type'],$doc['document_version'],$doc['document_digest']);
+            $published[$doc['document_type']]=true;
+        }
     }
+    foreach(['terms','personal_data_consent','privacy','cookies'] as $type)
+        if(!isset($published[$type]))respond(503,['error'=>'registration_unavailable']);
     $result=\MyVocalDiary\RegistrationBootstrap::service($config)->begin($request['input'],$request['source']);
     if(!$result['created'])respond(429,['error'=>'registration_not_completed']);
     if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
