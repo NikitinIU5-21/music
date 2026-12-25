@@ -40,6 +40,7 @@ jobs:
       - run: composer install --no-dev --no-interaction --no-plugins --no-scripts --prefer-dist
       - run: |
           for f in scripts/reg-*.php; do php -l "$f"; done
+          php scripts/reg-backup-test.php
           php scripts/reg-release-plan-test.php
           php scripts/reg-migration-test.php
         env:
