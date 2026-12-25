@@ -28,3 +28,33 @@ post 200 '{"action":"logout"}'
 get
 jq -e '.scope=="guest"' "$tmp/state" >/dev/null
 echo 'HTTP registration, CSRF, onboarding and logout passed'
+
+# Optional synthetic delivery adapter; never use real email/SMS.
+if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
+  : "${MVD_TEST_CONTACT:?Synthetic contact required}"
+  [[ "$MVD_TEST_CONTACT" == *@example.test ]] || exit 1
+  post 201 "$payload"
+  get
+  post 200 "$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{action:"issue_contact",contact:$contact}')"
+  code=$(jq -er '.code | tostring | select(test("^[0-9]{6}$"))' "$MVD_TEST_DELIVERY_DIR/contact.json")
+  post 200 "$(jq -nc --arg code "$code" '{action:"confirm_contact",code:$code}')"
+  get
+  jq -e '.scope=="authenticated"' "$tmp/state" >/dev/null
+  post 200 '{"action":"logout"}'
+  get
+  login=$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{action:"login",contact:$contact,password:"synthetic-pass-123"}')
+  post 200 "$login"
+  get
+  jq -e '.scope=="authenticated"' "$tmp/state" >/dev/null
+  post 200 '{"action":"logout"}'
+  get
+  post 200 "$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{action:"request_recovery",contact:$contact}')"
+  token=$(jq -er '.token | select(test("^[a-f0-9]{64}$"))' "$MVD_TEST_DELIVERY_DIR/reset.json")
+  post 200 "$(jq -nc --arg token "$token" '{action:"reset_password",token:$token,newPassword:"synthetic-new-pass-456",passwordRepeat:"synthetic-new-pass-456"}')"
+  get
+  post 401 "$login"
+  post 200 "$(jq -c '.password="synthetic-new-pass-456"' <<<"$login")"
+  get
+  post 200 '{"action":"logout"}'
+  echo 'HTTP confirmation, login and password recovery passed'
+fi
