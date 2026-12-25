@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sharedPlatformCommit": "9ab00424b1ef673dda463e00a9051fa6bfdcdf17",
+  "sharedPlatformCommit": "7ad69a47f80a7757040b93b2673864a6773f3d9a",
   "migrations": [
     {
       "id": "platform/001_sessions",
