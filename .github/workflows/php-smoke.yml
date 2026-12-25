@@ -28,3 +28,28 @@ jobs:
           TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=myvocaldiary_test;charset=utf8mb4
           TEST_MYSQL_USER: ci_user
           TEST_MYSQL_PASSWORD: ci_only_password
+      - name: HTTPS registration lifecycle
+        env:
+          TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=myvocaldiary_test;charset=utf8mb4
+          TEST_MYSQL_USER: ci_user
+          TEST_MYSQL_PASSWORD: ci_only_password
+          MVD_TEST_ORIGIN: https://localhost:8443
+          MVD_SYNTHETIC_TEST_ONLY: "yes"
+          MVD_TEST_CONTACT: http-smoke@example.test
+        run: |
+          set -euo pipefail
+          export MVD_TEST_DELIVERY_DIR=$(mktemp -d)
+          export MVD_PRIVATE_CONFIG="$PWD/scripts/http-test-config.php"
+          trap 'kill ${server:-} ${proxy:-} 2>/dev/null || true; rm -rf "$MVD_TEST_DELIVERY_DIR"' EXIT
+          php scripts/prepare-http-test.php
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout "$MVD_TEST_DELIVERY_DIR/key.pem" -out "$MVD_TEST_DELIVERY_DIR/cert.pem" 2>/dev/null
+          export CURL_CA_BUNDLE="$MVD_TEST_DELIVERY_DIR/cert.pem"
+          HTTPS=on php -S 127.0.0.1:8089 -t public > "$MVD_TEST_DELIVERY_DIR/php.log" 2>&1 &
+          server=$!
+          openssl s_server -accept 8443 -cert "$MVD_TEST_DELIVERY_DIR/cert.pem" -key "$MVD_TEST_DELIVERY_DIR/key.pem" -quiet -rev > /dev/null 2>&1 &
+          proxy=$!
+          kill "$proxy"
+          python3 scripts/http-test-tls-proxy.py &
+          proxy=$!
+          for i in {1..20}; do curl -fsS "$MVD_TEST_ORIGIN/register.php" >/dev/null && break; sleep 1; done
+          bash scripts/check-http-registration.sh
