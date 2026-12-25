@@ -29,3 +29,6 @@ Erasure regression 51800436287 found residual onboarding sessions; d97d43e remov
 - [ ] Configure and verify real contact delivery; no real data before privacy/security approval.
 - [ ] Confirm retention, backup inventory, write barrier and cleanup policy before enabling deletion requests or erasure.
 - [ ] Test deployment and explicit user acceptance before student relationships/calendar.
+
+## Delivery decision — 2026-12-25
+Paid SMS excluded entirely. Email verification/recovery via REG.RU SMTP; phone verification via Telegram Bot API, using a short-lived single-use opaque deep-link challenge bound to the onboarding session and requested normalized phone. Require private chat, contact.user_id equal to message.from.id, and exact normalized phone match; never accept forwarded or manually supplied contacts. Telegram identity alone is not phone proof. Consume challenge atomically, rate-limit, authenticate webhook, avoid logging contact/token, and complete activation in original browser. Recovery must independently prove the verified phone through the same mechanism. Email fallback for users without Telegram. No provider credentials or deployment changes in this iteration. Shared Platform owns reusable proof adapter; product owns UX. Do not enable phone registration until integration tests pass.
