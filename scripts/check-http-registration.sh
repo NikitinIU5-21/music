@@ -16,6 +16,14 @@ post() {
   actual=$(curl --silent --show-error --cookie "$tmp/cookies" --cookie-jar "$tmp/cookies" -H "Origin: $MVD_TEST_ORIGIN" -H 'Content-Type: application/json' -H "X-CSRF-Token: $token" --data "$payload" -o "$tmp/response" -w '%{http_code}' "$url")
   [[ "$actual" == "$expected" ]] || { echo "Action $(jq -r '.action // "register"' <<<"$payload"): expected HTTP $expected, got $actual"; jq -c '{error:.error}' "$tmp/response"; exit 1; }
 }
+webhook="${MVD_TEST_ORIGIN%/}/telegram-webhook.php"
+[[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' "$webhook") == 405 ]]
+[[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' "$webhook") == 403 ]]
+if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
+  secret=$(jq -er '.telegramWebhookSecret' "$MVD_TEST_DELIVERY_DIR/keys.json")
+  [[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' -H "X-Telegram-Bot-Api-Secret-Token: $secret" --data '{' "$webhook") == 400 ]]
+  [[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' -H "X-Telegram-Bot-Api-Secret-Token: $secret" --data '{}' "$webhook") == 503 ]]
+fi
 get
 jq -e '.scope=="guest"' "$tmp/state" >/dev/null
 if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
