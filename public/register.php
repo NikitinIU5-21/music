@@ -44,6 +44,12 @@ try{
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
     $input=$request['input'];
     $action=$input['action']??'register';
+    // Explicit false disables delivery without changing existing proof or login semantics.
+    if(($config['emailDeliveryEnabled']??true)===false && in_array($action,['issue_contact','request_recovery'],true))
+        respond(503,['error'=>'delivery_unavailable']);
+    if(($config['telegramEnabled']??true)===false && in_array($action,['issue_telegram','issue_telegram_recovery','begin_notification_link'],true))
+        respond(503,['error'=>'delivery_unavailable']);
+
     if($action==='notification_link_status'){
         $subject=$sessions->subject($_SESSION);
         if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
