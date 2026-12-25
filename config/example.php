@@ -4,6 +4,7 @@ declare(strict_types=1);
 return [
     'applicationId'=>'myvocaldiary',
     'registrationEnabled'=>false,
+    'accountDeletionRequestsEnabled'=>false,
     'origin'=>'https://REPLACE_WITH_TEST_HOST',
     'rateLimitKey'=>'', // 32 random bytes encoded as hex; private configuration only
     'contactCodeKey'=>'',
