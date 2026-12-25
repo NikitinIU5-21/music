@@ -78,11 +78,28 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         status('Файл персональных данных подготовлен.');
     });
     $('profile').append(exportButton);
+    const deletionButtons=[];
+    for(const id of ['profile','onboarding']){
+        const button=document.createElement('button');
+        button.type='button';button.textContent='Удалить аккаунт';button.hidden=true;
+        button.onclick=()=>{
+            if(!window.confirm('Подать заявку на удаление аккаунта? Доступ будет заблокирован сразу. Данные будут удалены после необходимых проверок.'))return;
+            run(async()=>{
+                const result=await client.requestAccountDeletion();
+                histories.forEach(clear=>clear());pendingContact='';
+                for(const fields of profileForms.values()){fields.name.value='';fields.role.textContent='';fields.form.hidden=true;}
+                show('home');
+                status('Заявка на удаление принята. Номер: '+result.requestId);
+            });
+        };
+        $(id).append(button);deletionButtons.push(button);
+    }
     const loadProfile=async id=>{
         histories.forEach(clear=>clear());
         const fields=profileForms.get(id);
         fields.form.hidden=true;
         const data=await client.getProfile();
+        deletionButtons.forEach(button=>button.hidden=!client.deletionEnabled);
         fields.name.value=data.displayName||'';
         fields.role.textContent='Роль: '+({teacher:'Педагог',student:'Ученик',both:'Педагог и ученик'}[data.role]||'');
         fields.form.hidden=false;
