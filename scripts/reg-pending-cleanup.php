@@ -10,7 +10,7 @@ $batch=100;
 foreach($options as $option){
     if(str_starts_with($option,'--batch=')){
         $value=substr($option,8);
-        if(!preg_match('/\\A[1-9][0-9]{0,2}\\z/D',$value))fwrite(STDERR,"Invalid batch size\\n")||exit(2);
+        if(!preg_match('/\\A[1-9][0-9]{0,2}\\z/D',$value)){fwrite(STDERR,"Invalid batch size\\n");exit(2);}
         $batch=(int)$value;
     }elseif($option!=='--apply'&&$option!=='--preview'){
         fwrite(STDERR,"Usage: php scripts/reg-pending-cleanup.php [--preview|--apply] [--batch=100]\\n");
