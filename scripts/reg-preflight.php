@@ -2,7 +2,7 @@
 declare(strict_types=1);
 // Read-only REG.RU preflight. Never print configuration or exception details.
 try {
-    $root = dirname(__DIR__);
+    $root = realpath(getcwd());
     $private = realpath($root . '/..');
     if ($private !== realpath(getenv('HOME') . '/myvocaldiary-private') || $private === false) {
         throw new RuntimeException('Unexpected private root');
@@ -22,7 +22,7 @@ try {
     if (($config['registrationEnabled'] ?? null) !== false) {
         throw new RuntimeException('Registration must be disabled');
     }
-    $pdo = \\MyVocalDiary\\Database::connect($config['database']);
+    $pdo = \MyVocalDiary\Database::connect($config['database']);
     if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== 'u3753675_myvocaldiary') {
         throw new RuntimeException('Unexpected database');
     }
