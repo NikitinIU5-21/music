@@ -70,4 +70,32 @@ final class RegistrationBootstrap
         $limiter=new RateLimiter(new PdoRateLimitStore($pdo,$app),$app,$keys['rateLimitKey']);
         return new LoginService(new \SharedPlatform\Auth\ContactPasswordLogin(new PdoAccountStore($pdo),$app,$keyId,$resolver,$keys['contactLookupKey'],$dummy),$limiter);
     }
+    public static function recovery(array $config):RecoveryService
+    {
+        if(($config['registrationEnabled']??false)!==true||($config['applicationId']??null)!=='myvocaldiary')
+            throw new \RuntimeException('Recovery disabled');
+        $keys=[];
+        foreach(['rateLimitKey','contactLookupKey','contactEncryptionKey'] as $name){
+            $value=$config[$name]??null;
+            if(!is_string($value)||!preg_match('/\A[a-f0-9]{64}\z/D',$value))throw new \RuntimeException('Invalid private key');
+            $keys[$name]=hex2bin($value);
+        }
+        if(count(array_unique($keys))!==3)throw new \RuntimeException('Keys must be distinct');
+        $keyId=$config['contactKeyId']??null;
+        $deliver=$config['deliverPasswordReset']??null;
+        $url=$config['passwordResetUrl']??null;
+        if(!is_string($keyId)||$keyId===''||!$deliver instanceof \Closure||!is_string($url)||!str_starts_with($url,'https://')||str_contains($url,'#')||str_contains($url,'?'))
+            throw new \RuntimeException('Recovery not configured');
+        $app=$config['applicationId'];
+        $pdo=Database::connect($config['database']);
+        $store=new PdoAccountStore($pdo);
+        $resolver=static function(string $id)use($keyId,$keys):string{
+            if(!hash_equals($keyId,$id))throw new \RuntimeException('Unknown key');
+            return $keys['contactEncryptionKey'];
+        };
+        $profiles=new \SharedPlatform\Auth\ProfileService($store,$app,$keyId,$resolver,$keys['contactLookupKey']);
+        $reset=new \SharedPlatform\Auth\PasswordReset($store,$app,900,null,8);
+        $recovery=new \SharedPlatform\Auth\AccountRecovery($profiles,$reset,static fn(array $issued):string=>$url.'?token='.$issued['token'],$deliver);
+        return new RecoveryService($recovery,$reset,new RateLimiter(new PdoRateLimitStore($pdo,$app),$app,$keys['rateLimitKey']));
+    }
 }
