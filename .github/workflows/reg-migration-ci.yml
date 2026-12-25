@@ -36,9 +36,11 @@ jobs:
           extensions: pdo_mysql, sodium
           tools: composer:v2
           coverage: none
+      - run: composer validate --no-check-publish
       - run: composer install --no-dev --no-interaction --no-plugins --no-scripts --prefer-dist
       - run: |
           for f in scripts/reg-*.php; do php -l "$f"; done
+          php scripts/reg-release-plan-test.php
           php scripts/reg-migration-test.php
         env:
           CI: 'true'
