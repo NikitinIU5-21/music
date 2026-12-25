@@ -1,0 +1,96 @@
+name: REG.RU Deploy Apply (installed, code only)
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Full reviewed candidate SHA
+        required: true
+        type: string
+        default: ad4291b46a64fb35ad701fd766b00a4453fa74d0
+      baseline:
+        description: Full installed SHA (never BOOTSTRAP)
+        required: true
+        type: string
+        default: 655421611d8a1bb2af6fdc6b6da48ae9ff976c77
+      preview_run_id:
+        description: Successful installed Preview run ID
+        required: true
+        type: string
+        default: '51863215098'
+      artifact_digest:
+        description: SHA256 of the ZIP from GitHub artifact metadata (without sha256 prefix)
+        required: true
+        type: string
+        default: 51d732520b3f6e8464a5bef33b5baab747982c73a91cf3ee2a223f7ce9c852f5
+      approved_digest:
+        description: SHA256 of SHA256SUMS shown in the approved Preview
+        required: true
+        type: string
+        default: ceb783d1e71a77fc45a7b71d088c859f555213a0224059df0756262d2d57c333
+      confirmation:
+        description: Enter APPLY MYVOCALDIARY CODE ONLY
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mvd-reg-operations
+  cancel-in-progress: false
+jobs:
+  apply:
+    if: github.ref == 'refs/heads/main'
+    environment: mvd-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Authenticate exact approved installed Preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.reviewed_sha }}
+          BASELINE: ${{ inputs.baseline }}
+          RUN_ID: ${{ inputs.preview_run_id }}
+          ZIP_DIGEST: ${{ inputs.artifact_digest }}
+          DIGEST: ${{ inputs.approved_digest }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == NikitinIU5-21/music ]]
+          [[ "$TARGET" =~ ^[a-f0-9]{40}$ && "$BASELINE" =~ ^[a-f0-9]{40}$ && "$TARGET" != "$BASELINE" ]]
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$ZIP_DIGEST" =~ ^[a-f0-9]{64}$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          test "$CONFIRMATION" = 'APPLY MYVOCALDIARY CODE ONLY'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$TARGET" "$GITHUB_SHA"
+          git merge-base --is-ancestor "$BASELINE" "$TARGET"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/mvd-run.json"
+          jq -e --arg sha "$TARGET" --arg repo "$GITHUB_REPOSITORY" '
+            .head_sha == $sha and .head_repository.full_name == $repo
+            and (.head_branch == "main" or .head_branch == "feature/registration-continuation-retention")
+            and .path == ".github/workflows/reg-deploy-preview.yml"
+            and .event == "workflow_dispatch" and .status == "completed" and .conclusion == "success"
+          ' "$RUNNER_TEMP/mvd-run.json"
+          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100" | jq -er \
+            --arg n "mvd-installed-preview-$TARGET" --arg d "sha256:$ZIP_DIGEST" --arg s "$TARGET" --arg r "$RUN_ID" '
+            [.artifacts[] | select(.name == $n)] | if length == 1 then .[0] else error("missing or ambiguous artifact") end
+            | select(.expired == false and .digest == $d and .workflow_run.head_sha == $s and (.workflow_run.id|tostring) == $r and .workflow_run.repository_id == .workflow_run.head_repository_id)
+            | .id')
+          [[ "$artifact" =~ ^[0-9]+$ ]]
+          if [[ "$RUN_ID" == 51863215098 ]]; then test "$artifact" = 17878547640; fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/mvd-approved.zip"
+          printf '%s  %s\n' "$ZIP_DIGEST" "$RUNNER_TEMP/mvd-approved.zip" | sha256sum -c -
+          python3 scripts/reg-installed-artifact.py "$RUNNER_TEMP/mvd-approved.zip" "$RUNNER_TEMP/mvd-approved" "$TARGET" "$BASELINE" "$DIGEST"
+      - name: Publish verified code only under deployment lock
+        env:
+          MVD_SSH_HOST: ${{ secrets.MVD_SSH_HOST }}
+          MVD_SSH_PORT: ${{ secrets.MVD_SSH_PORT }}
+          MVD_SSH_USER: ${{ secrets.MVD_SSH_USER }}
+          MVD_SSH_KEY: ${{ secrets.MVD_SSH_KEY }}
+          MVD_SSH_KNOWN_HOSTS: ${{ secrets.MVD_SSH_KNOWN_HOSTS }}
+          TARGET: ${{ inputs.reviewed_sha }}
+          BASELINE: ${{ inputs.baseline }}
+          DIGEST: ${{ inputs.approved_digest }}
+        run: bash scripts/reg-installed-apply.sh "$RUNNER_TEMP/mvd-approved" "$TARGET" "$BASELINE" "$DIGEST"
