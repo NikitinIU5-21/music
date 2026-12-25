@@ -1,0 +1,20 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../vendor/autoload.php';
+$pdo=\MyVocalDiary\Database::connect([
+    'dsn'=>getenv('TEST_MYSQL_DSN'),'user'=>getenv('TEST_MYSQL_USER'),'password'=>getenv('TEST_MYSQL_PASSWORD')
+]);
+if($pdo->query('SELECT DATABASE()')->fetchColumn()!=='myvocaldiary_test')throw new RuntimeException('Expected isolated test database');
+$root=__DIR__.'/../vendor/nikitiniu5-21/shared-platform/database/mysql/';
+foreach(['001_sessions.sql','002_accounts_profiles.sql','007_request_security.sql','018_contact_lookup_staging.sql','019_contact_lookup_active.sql','020_contact_lookup_consolidation.sql','021_contact_lookup_repeat.sql','034_registration_claims.sql','035_registration_onboarding_sessions.sql'] as $file){
+    $sql=file_get_contents($root.$file);
+    if($sql===false)throw new RuntimeException('Missing migration '.$file);
+    $pdo->exec($sql);
+}
+$store=new \SharedPlatform\Auth\PdoAccountStore($pdo);
+$service=new \SharedPlatform\Auth\DeferredRegistration($store,'myvocaldiary',['mode'=>'open','allowAdminCreation'=>false],8);
+$result=$service->begin(['displayName'=>'Synthetic student','password'=>'test-passphrase']);
+if(!$result['created']||$result['scope']!=='onboarding')throw new RuntimeException('Registration failed');
+$session=(new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo))->resolve('myvocaldiary',$result['token']);
+if($session['subjectId']!==$result['subjectId'])throw new RuntimeException('Session mismatch');
+echo "PHP/MySQL platform smoke passed\n";
