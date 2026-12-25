@@ -1,6 +1,6 @@
 # Pending registration continuation and retention
 
-Status: implementation prepared against merged Shared Platform commit `7ad69a47f80a7757040b93b2673864a6773f3d9a`. CI (PHP checks, MySQL fixture, HTTPS smoke) is green on commit `abcd6d25140ade8deba5724052df8678a71cea85`. Remaining gates: read-only REG.RU Preview, manual acceptance, review/merge of MyVocalDiary PR #12, then separately approved production Apply. No production activation implied.
+Status: implementation prepared against merged Shared Platform commit `7ad69a47f80a7757040b93b2673864a6773f3d9a`. CI checks on the current MyVocalDiary PR head are green. Remaining gates: current-head installed Preview, manual registration/legal acceptance, review/merge of PR #12, then separately approved publication. No production activation implied.
 
 ## User behavior
 - A pending account is created through the existing `DeferredRegistration` flow. No second registration service, website or pending-contact uniqueness index is introduced.
@@ -15,11 +15,16 @@ Status: implementation prepared against merged Shared Platform commit `7ad69a47f
 
 ## Retention
 - Delete abandoned, unverified pending accounts after 30 days from account creation.
-- Cleanup must be application-scoped, bounded, transactional, and run only from a trusted CLI/maintenance job.
+- Cleanup is application-scoped, bounded, transactional, and runs only from a trusted CLI/maintenance job.
 - Delete application-owned registration profile data in the same transaction. Shared Auth Core cascades its account-owned profile/contact/consent rows and explicitly removes onboarding credentials.
 - Never delete active accounts or accounts with a verified contact. Activation and cleanup serialize on the account row.
 - Expired one-time claims and expired onboarding credentials are purged by the existing registration cleanup.
-- The cleanup script defaults to preview. Applying deletion requires an explicit `--apply` invocation. Do not configure production Cron until Preview acceptance, backup/recovery verification, and explicit rollout approval.
+- The cleanup script defaults to Preview. Applying deletion requires explicit `--apply`. Do not configure production Cron in this registration rollout.
+
+## Delivery scope
+- Registration creates a pending, unverified account. Email delivery and Telegram notifications are intentionally not configured in this release; contact confirmation is a later task.
+- No new DB migrations are expected for the current release. If Preview reports pending migrations, stop and review separately.
+- Do not build an app-specific backup system. Shared Platform Backup/Recovery integration is a later task and is not a blocker for this registration release.
 
 ## Security and HTTP integration
 - Resume endpoint is POST-only, same-origin, CSRF protected, rate limited by trusted source and credential digest, and returns generic failures.
