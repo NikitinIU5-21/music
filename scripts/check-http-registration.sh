@@ -19,10 +19,17 @@ post() {
 get
 jq -e '.scope=="guest"' "$tmp/state" >/dev/null
 payload=$(jq -c '{action:"register",displayName:"Synthetic HTTP test",password:"synthetic-pass-123",passwordRepeat:"synthetic-pass-123",role:"student",consents:{terms:{accepted:true,version:.documentVersions.terms},personal_data_consent:{accepted:true,version:.documentVersions.personal_data_consent}}}' "$tmp/state")
+post 401 '{"action":"get_profile"}'
+post 401 '{"action":"update_profile","displayName":"Forbidden"}'
 post 400 "$payload" invalid
 post 201 "$payload"
 get
 jq -e '.scope=="onboarding"' "$tmp/state" >/dev/null
+post 200 '{"action":"get_profile"}'
+jq -e '.profile.displayName=="Synthetic HTTP test" and .profile.role=="student"' "$tmp/response" >/dev/null
+post 400 '{"action":"update_profile","displayName":""}'
+post 200 '{"action":"update_profile","displayName":"Новое имя","role":"teacher","subjectId":"other"}'
+jq -e '.profile.displayName=="Новое имя" and .profile.role=="student"' "$tmp/response" >/dev/null
 post 409 "$payload"
 post 200 '{"action":"logout"}'
 get
@@ -35,17 +42,25 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   [[ "$MVD_TEST_CONTACT" == *@example.test ]] || exit 1
   post 201 "$payload"
   get
+  post 200 '{"action":"get_profile"}'
+  jq -e '.profile.displayName=="Synthetic HTTP test"' "$tmp/response" >/dev/null
+  post 200 '{"action":"update_profile","displayName":"Before activation"}'
   post 200 "$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{action:"issue_contact",contact:$contact}')"
   code=$(jq -er '.code | tostring | select(test("^[0-9]{6}$"))' "$MVD_TEST_DELIVERY_DIR/contact.json")
   post 200 "$(jq -nc --arg code "$code" '{action:"confirm_contact",code:$code}')"
   get
   jq -e '.scope=="authenticated"' "$tmp/state" >/dev/null
+  post 200 '{"action":"get_profile"}'
+  jq -e '.profile.displayName=="Before activation"' "$tmp/response" >/dev/null
+  post 200 '{"action":"update_profile","displayName":"After activation"}'
   post 200 '{"action":"logout"}'
   get
   login=$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{action:"login",contact:$contact,password:"synthetic-pass-123"}')
   post 200 "$login"
   get
   jq -e '.scope=="authenticated"' "$tmp/state" >/dev/null
+  post 200 '{"action":"get_profile"}'
+  jq -e '.profile.displayName=="After activation" and .profile.role=="student"' "$tmp/response" >/dev/null
   post 200 '{"action":"logout"}'
   get
   post 200 "$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{action:"request_recovery",contact:$contact}')"
