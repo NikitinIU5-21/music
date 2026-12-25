@@ -44,6 +44,11 @@ try{
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
     $input=$request['input'];
     $action=$input['action']??'register';
+    if($action==='export_personal_data'){
+        $subject=$sessions->subject($_SESSION);
+        if($subject===null||$scope!=='authenticated')respond(401,['error'=>'session_required']);
+        respond(200,\MyVocalDiary\PersonalExport::build($pdo,$config,$subject));
+    }
     if($action==='consent_history'){
         $subject=$sessions->subject($_SESSION);
         if($subject===null)respond(401,['error'=>'session_required']);
