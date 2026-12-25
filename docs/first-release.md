@@ -17,3 +17,5 @@ HTTPS smoke run 51797506269 passed at 266f3fe. Four legal drafts, guarded public
 
 ### Personal data lifecycle checkpoint
 Shared Platform pinned to ef3f8cf. Own consent history and authenticated JSON export implemented in cabinet. Deletion request freezes account and invalidates sessions; disabled by default via accountDeletionRequestsEnabled. Trusted AccountErasure adapter cleans consent and product role before final Auth erasure. HTTP privacy tests passed (51800349873); full synthetic erasure test pending (51800436287). No production activation. Retention/holds, backup inventory, durable barrier, operator approval and browser acceptance remain gates.
+
+Erasure regression 51800436287 found residual onboarding sessions; d97d43e removes them inside final transaction. Registration claims have no subject FK and expire after 600 seconds; shared PdoRegistrationCleanup purges expired claims/onboarding in bounded batches. Do not delete by contact digest (may affect other applicants). Maintenance activation and retention verification remain release gates.
