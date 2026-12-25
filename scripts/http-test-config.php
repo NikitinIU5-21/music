@@ -11,7 +11,8 @@ return array_merge($keys,[
 'liveRegistrationUi'=>true,'origin'=>$origin,'legalDocumentDirectory'=>$dir.'/legal',
 'database'=>['dsn'=>$dsn,'user'=>getenv('TEST_MYSQL_USER'),'password'=>getenv('TEST_MYSQL_PASSWORD')],
 'contactKeyId'=>'test-key','passwordResetUrl'=>$origin.'/',
-'deliverContactCode'=>static function(string $channel,string $destination,string $code,int $ttl)use($dir):bool{
+'deliverContactCode'=>static function(array $message)use($dir):bool{
+$channel=$message['channel'];$destination=$message['destination'];$code=$message['code'];
 if($channel!=='email'||!str_ends_with($destination,'@example.test'))return false;
 return file_put_contents($dir.'/contact.json',json_encode(['code'=>$code],JSON_THROW_ON_ERROR),LOCK_EX)!==false;
 },
