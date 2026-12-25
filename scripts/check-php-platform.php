@@ -226,3 +226,11 @@ $loginService=\MyVocalDiary\RegistrationBootstrap::login($config);
 if($loginService->login(['contact'=>$phone,'password'=>$input['password']],'192.0.2.113')['authenticated'])throw new RuntimeException('Old password accepted');
 if(!$loginService->login(['contact'=>$phone,'password'=>'new-synthetic-passphrase'],'192.0.2.113')['authenticated'])throw new RuntimeException('New password rejected');
 echo "Telegram password reset and login passed\n";
+
+$routeToken=bin2hex(random_bytes(32));
+$payload=\MyVocalDiary\TelegramStartRouter::notificationPayload($routeToken);
+$route=\MyVocalDiary\TelegramStartRouter::route(['message'=>['text'=>'/start '.$payload]]);
+if(strlen($payload)>64||$route['channel']!=='notification'||$route['update']['message']['text']!=='/start '.$routeToken)throw new RuntimeException('Notification route failed');
+if(\MyVocalDiary\TelegramStartRouter::route(['message'=>['text'=>'/start '.$routeToken]])['channel']!=='phone')throw new RuntimeException('Phone route failed');
+if(\MyVocalDiary\TelegramStartRouter::route(['message'=>['text'=>'/start n_invalid']])['channel']!=='ignore')throw new RuntimeException('Invalid route accepted');
+echo "Telegram start routing passed\n";
