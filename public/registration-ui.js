@@ -56,6 +56,20 @@ if(document.documentElement.dataset.liveRegistration==='true'){
             link.href='./legal.php?'+new URLSearchParams({type,version:versions[type]});
             link.hidden=false;
         }
+        let info=$('legal-information');
+        if(!info){
+            info=document.createElement('p');info.id='legal-information';
+            $('registration-form').append(info);
+        }
+        info.replaceChildren();
+        for(const [type,label] of [['privacy','Политика персональных данных'],['cookies','Политика cookie']]){
+            if(!versions[type])continue;
+            const link=document.createElement('a');
+            link.textContent=label;link.target='_blank';link.rel='noopener noreferrer';
+            link.href='./legal.php?'+new URLSearchParams({type,version:versions[type]});
+            if(info.childNodes.length)info.append(' · ');
+            info.append(link);
+        }
         initialized=true;
     };
     $('registration-form').addEventListener('submit',e=>{
