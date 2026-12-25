@@ -132,3 +132,13 @@ if($accountSessions->scope(['authToken'=>$good['token']])!=='guest')throw new Ru
 if($login->login(['contact'=>'synthetic@example.test','password'=>$input['password']],'192.0.2.5')['authenticated'])throw new RuntimeException('Old password accepted');
 if(!$login->login(['contact'=>'synthetic@example.test','password'=>$resetInput['newPassword']],'192.0.2.5')['authenticated'])throw new RuntimeException('New password rejected');
 echo "Password recovery lifecycle passed\n";
+
+for($i=0;$i<10;$i++){
+    if($login->login(['contact'=>'unknown-'.$i.'@example.test','password'=>'wrong-password'],'192.0.2.90')['authenticated'])throw new RuntimeException('Unknown account authenticated');
+}
+if($login->login(['contact'=>'+12025550123','password'=>$input['password']],'192.0.2.90')['authenticated'])throw new RuntimeException('Source rate limit bypassed');
+$unverified=$product->begin($input,'synthetic-source');
+$unverifiedClaim=$contacts->issue($unverified['token'],'pending@example.test','192.0.2.91');
+if(!$unverifiedClaim['issued'])throw new RuntimeException('Pending claim failed');
+if($login->login(['contact'=>'pending@example.test','password'=>$input['password']],'192.0.2.91')['authenticated'])throw new RuntimeException('Unverified contact authenticated');
+echo "Login rate limit and unverified contact checks passed\n";
