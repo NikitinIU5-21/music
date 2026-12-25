@@ -3,6 +3,10 @@ declare(strict_types=1);
 // Copy outside the public document root; never commit real credentials.
 return [
     'applicationId'=>'myvocaldiary',
+    'registrationEnabled'=>false,
+    'origin'=>'https://REPLACE_WITH_TEST_HOST',
+    'rateLimitKey'=>'', // 32 random bytes encoded as hex; private configuration only
+    'legalDocuments'=>[], // approved versions and SHA-256 digests only
     'database'=>[
         'dsn'=>'mysql:host=127.0.0.1;dbname=REPLACE_WITH_DEDICATED_DATABASE;charset=utf8mb4',
         'user'=>'',
