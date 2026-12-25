@@ -29,13 +29,15 @@ export class RegistrationClient {
             personal_data_consent:{accepted:true,version:this.#versions.personal_data_consent}
         }});
         this.#csrf = null;
+        this.scope = 'onboarding';
         return result;
     }
     async issue(contact) { if (!this.#csrf) await this.initialize(); return this.#send({action:'issue_contact',contact}); }
     async confirm(code) {
         if (!this.#csrf) await this.initialize();
         const result = await this.#send({action:'confirm_contact',code});
-        await this.initialize();
+        this.#csrf = null;
+        this.scope = 'authenticated';
         return result;
     }
     async login(contact,password) {
