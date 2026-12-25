@@ -6,7 +6,7 @@ final class RegistrationProfileStore
 {
     public function __construct(private \PDO $pdo,private string $applicationId){}
     /** Trusted caller persists role inside the Auth Core transaction. Caller owns commit and rollback. */
-    public function save(string $subjectId,string $role,array $accepted=[]):void
+    public function save(string $subjectId,string $role):void
     {
         if(!in_array($role,['teacher','student','both'],true)||!$this->pdo->inTransaction())
             throw new \InvalidArgumentException('Invalid registration profile');
