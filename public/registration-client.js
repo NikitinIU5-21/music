@@ -35,6 +35,16 @@ export class RegistrationClient {
         return result;
     }
     async issue(contact) { if (!this.#csrf) await this.initialize(); return this.#send({action:'issue_contact',contact}); }
+    async issueTelegram(phone) {
+        if (!this.#csrf) await this.initialize();
+        return this.#send({action:'issue_telegram',phone});
+    }
+    async confirmTelegram() {
+        if (!this.#csrf) await this.initialize();
+        const result=await this.#send({action:'confirm_telegram'});
+        this.#csrf=null;this.scope='authenticated';
+        return result;
+    }
     async confirm(code) {
         if (!this.#csrf) await this.initialize();
         const result = await this.#send({action:'confirm_contact',code});
