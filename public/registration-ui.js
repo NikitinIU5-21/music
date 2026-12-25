@@ -14,6 +14,18 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         try{await task();}catch(e){status(e.message||'Операция недоступна');}
         finally{busy=false;buttons.forEach(b=>b.disabled=false);}
     };
+    const refreshRegistration=async()=>{
+        initialized=false;
+        $('accept-terms').checked=false;
+        $('accept-personal-data').checked=false;
+        const versions=await client.initialize();
+        for(const [type,id] of [['terms','terms-link'],['personal_data_consent','personal-data-link']]){
+            const link=$(id);
+            link.href='./legal.php?'+new URLSearchParams({type,version:versions[type]});
+            link.hidden=false;
+        }
+        initialized=true;
+    };
     $('registration-form').addEventListener('submit',e=>{
         e.preventDefault();
         const form=e.currentTarget;
@@ -32,7 +44,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     });
     $('open-confirmation').onclick=()=>{show('confirm-contact');$('confirmation-contact').value=pendingContact;};
     $('back-onboarding').onclick=()=>{pendingContact=$('confirmation-contact').value;show('onboarding');};
-    $('onboarding-logout').onclick=()=>run(async()=>{await client.logout();pendingContact='';show('home');});
+    $('onboarding-logout').onclick=()=>run(async()=>{await client.logout();pendingContact='';show('home');await refreshRegistration();});
     const issue=()=>run(async()=>{
         if(!$('confirmation-contact').reportValidity())return;
         await client.issue($('confirmation-contact').value);
@@ -65,7 +77,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     });
     const logout=document.querySelector('#profile button');
     logout.removeAttribute('data-view');
-    logout.onclick=()=>run(async()=>{await client.logout();pendingContact='';show('home');});
+    logout.onclick=()=>run(async()=>{await client.logout();pendingContact='';show('home');await refreshRegistration();});
     const url=new URL(location.href);
     const resetToken=url.searchParams.get('token');
     if(resetToken!==null){url.searchParams.delete('token');history.replaceState(null,'',url.pathname+url.search+url.hash);}
@@ -89,13 +101,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         });
     });
     run(async()=>{
-        const versions=await client.initialize();
-        for(const [type,id] of [['terms','terms-link'],['personal_data_consent','personal-data-link']]){
-            const link=$(id);
-            link.href='./legal.php?'+new URLSearchParams({type,version:versions[type]});
-            link.hidden=false;
-        }
-        initialized=true;
+        await refreshRegistration();
         if(client.scope==='authenticated')profile();
         else if(client.scope==='onboarding')show('onboarding');
         else if(resetToken&&/^[a-f0-9]{64}$/.test(resetToken))show('reset-password');
