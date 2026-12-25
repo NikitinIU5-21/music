@@ -19,7 +19,7 @@ final class RegistrationBootstrap
         $limiter=new RateLimiter(new PdoRateLimitStore($pdo,$app),$app,hex2bin($key));
         $guard=new RegistrationRateGuard($limiter);
         $auth=new DeferredRegistration(new PdoAccountStore($pdo),$app,['mode'=>'open','allowAdminCreation'=>false],8,3600,$guard);
-        return new RegistrationService($auth,$config['legalDocuments']??[]);
+        return new RegistrationService($auth);
     }
     public static function contacts(array $config):ContactConfirmation
     {
