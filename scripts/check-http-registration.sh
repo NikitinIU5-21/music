@@ -18,6 +18,14 @@ post() {
 }
 get
 jq -e '.scope=="guest"' "$tmp/state" >/dev/null
+if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
+  jq -e '.documentVersions.privacy=="test-v1" and .documentVersions.cookies=="test-v1"' "$tmp/state" >/dev/null
+  for type in privacy cookies; do
+    bytes=$(curl --silent --show-error --fail "${MVD_TEST_ORIGIN%/}/legal.php?type=$type&version=test-v1")
+    [[ "$bytes" == "synthetic $type" ]]
+  done
+  [[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' "${MVD_TEST_ORIGIN%/}/legal.php?type=privacy&version=missing") == 404 ]]
+fi
 payload=$(jq -c '{action:"register",displayName:"Synthetic HTTP test",password:"synthetic-pass-123",passwordRepeat:"synthetic-pass-123",role:"student",consents:{terms:{accepted:true,version:.documentVersions.terms},personal_data_consent:{accepted:true,version:.documentVersions.personal_data_consent}}}' "$tmp/state")
 post 401 '{"action":"get_profile"}'
 post 401 '{"action":"update_profile","displayName":"Forbidden"}'
