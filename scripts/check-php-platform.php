@@ -6,7 +6,7 @@ $pdo=\MyVocalDiary\Database::connect([
 ]);
 if($pdo->query('SELECT DATABASE()')->fetchColumn()!=='myvocaldiary_test')throw new RuntimeException('Expected isolated test database');
 $root=__DIR__.'/../vendor/nikitiniu5-21/shared-platform/database/mysql/';
-foreach(['001_sessions.sql','002_accounts_profiles.sql','007_request_security.sql','018_contact_lookup_staging.sql','019_contact_lookup_active.sql','020_contact_lookup_consolidation.sql','021_contact_lookup_repeat.sql','034_registration_claims.sql','035_registration_onboarding_sessions.sql','036_consent.sql'] as $file){
+foreach(['001_sessions.sql','002_accounts_profiles.sql','007_request_security.sql','010_account_lifecycle.sql','015_auth_holds.sql','016_deletion_orchestrator.sql','018_contact_lookup_staging.sql','019_contact_lookup_active.sql','020_contact_lookup_consolidation.sql','021_contact_lookup_repeat.sql','034_registration_claims.sql','035_registration_onboarding_sessions.sql','036_consent.sql'] as $file){
     $sql=file_get_contents($root.$file);
     if($sql===false)throw new RuntimeException('Missing migration '.$file);
     $pdo->exec($sql);
@@ -165,3 +165,24 @@ $before=(int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColu
 try{$product->begin($input,'synthetic-source');throw new LogicException('Stale consent accepted');}catch(InvalidArgumentException $expected){}
 if((int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn()!==$before)throw new RuntimeException('Stale consent created account');
 echo "Legal document integrity and stale consent rollback passed\n";
+
+$subject=$phonePending['subjectId'];
+$scope=['applicationId'=>'myvocaldiary','subjectId'=>$subject,'requestId'=>bin2hex(random_bytes(32))];
+$export=\MyVocalDiary\PersonalExport::build($pdo,$config,$subject);
+if($export['role']!=='teacher'||count($export['consentHistory'])!==2||$export['auth']['contacts'][0]['value']!=='+12025550123')throw new RuntimeException('Personal export mismatch');
+$lifecycle=new \SharedPlatform\Auth\PdoAccountLifecycleStore($pdo);
+if($lifecycle->freeze($scope)===null)throw new RuntimeException('Freeze failed');
+if($accountSessions->scope(['authToken'=>$phoneLogin['token']])!=='guest')throw new RuntimeException('Frozen session survived');
+$denied=new \MyVocalDiary\AccountErasure($pdo,'myvocaldiary',static fn()=>false);
+if($denied->run($subject,$scope['requestId']))throw new RuntimeException('Policy bypass');
+$worker=new \MyVocalDiary\AccountErasure($pdo,'myvocaldiary',static fn()=>true);
+if($worker->run($subject,str_repeat('0',64)))throw new RuntimeException('Wrong request accepted');
+if(!$worker->run($subject,$scope['requestId']))throw new RuntimeException('Erasure failed');
+foreach(['shared_auth_accounts','shared_consent_events','mvd_registration_profiles','shared_auth_contacts','shared_auth_onboarding_sessions'] as $table){
+    $q=$pdo->prepare("SELECT COUNT(*) FROM $table WHERE application_id=? AND subject_id=?");
+    $q->execute(['myvocaldiary',$subject]);
+    if((int)$q->fetchColumn()!==0)throw new RuntimeException('Residual data: '.$table);
+}
+$check->execute(['myvocaldiary',$registered['subjectId']]);
+if($check->fetchColumn()!=='teacher')throw new RuntimeException('Other account affected');
+echo "Personal export and account erasure passed\n";
