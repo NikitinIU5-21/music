@@ -47,3 +47,7 @@ Product recovery service, session-bound HTTP endpoints and UI are implemented. S
 ### Notification recipient binding
 
 Reuse Shared Platform Notification Core PdoTelegramStore and TelegramLink. Phone proof is not notification opt-in. Active account, explicit linking and password reauthentication are required. Route notification linking start tokens separately from Auth phone proof; TelegramLink currently uses the same unprefixed 64-hex start payload, so do not dispatch blindly to both handlers. Keep chat identifiers encrypted, scope by application and bot, support unlink, and defer lesson messages until Calendar release. No second bot or paid SMS required.
+
+### Telegram notification binding acceptance evidence — 2026-12-25
+
+Product adapter, authenticated API and profile controls implemented. Shared Notification Core remains the owner of recipient binding. Synthetic MySQL lifecycle and erasure checks passed (runs 51817116821, 51817299216). HTTPS API lifecycle passed at 3b2b14fab248c059bf20b912119580629461f0c8 (run 51818062021), including guest/onboarding rejection, password reauthentication, link, claim fixture, confirmation, status and unlink. Claim fixture bypasses actual Telegram HTTP delivery; real webhook, transport, browser acceptance, delivery failure recovery and export coverage remain release gates. No production deployment or infrastructure change.
