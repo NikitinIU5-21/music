@@ -101,7 +101,7 @@ final class RegistrationBootstrap
 
     public static function telegram(array $config):TelegramRegistration
     {
-        if(($config['registrationEnabled']??false)!==true||($config['telegramEnabled']??false)!==true||($config['applicationId']??null)!=='myvocaldiary')throw new \RuntimeException('Telegram disabled');
+        if(($config['registrationEnabled']??false)!==true||($config['telegramEnabled']??true)!==true||($config['applicationId']??null)!=='myvocaldiary')throw new \RuntimeException('Telegram disabled');
         $keys=[];
         foreach(['rateLimitKey','contactCodeKey','contactLookupKey','contactEncryptionKey','telegramProofKey'] as $name){
             $value=$config[$name]??null;
