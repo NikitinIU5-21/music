@@ -3,6 +3,7 @@ export class RegistrationClient {
     #versions = null;
     scope = 'guest';
     deletionEnabled = false;
+    resumeAvailable = false;
     async initialize() {
         const response = await fetch('./register.php', {credentials:'same-origin',cache:'no-store'});
         if (!response.ok) throw new Error('Регистрация пока недоступна');
@@ -11,6 +12,7 @@ export class RegistrationClient {
         this.#csrf = data.csrf;
         this.scope = data.scope || 'guest';
         this.deletionEnabled = data.accountDeletionRequestsEnabled === true;
+        this.resumeAvailable = data.resumeAvailable === true;
         this.#versions = data.documentVersions;
         return {...this.#versions};
     }
@@ -37,6 +39,13 @@ export class RegistrationClient {
         }});
         this.#csrf = null;
         this.scope = 'onboarding';
+        return result;
+    }
+    async resumeRegistration(password) {
+        const result=await this.#send({action:'resume_registration',password});
+        this.#csrf=null;
+        this.scope='onboarding';
+        this.resumeAvailable=false;
         return result;
     }
     async issue(contact) { if (!this.#csrf) await this.initialize(); return this.#send({action:'issue_contact',contact}); }

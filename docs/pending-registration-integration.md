@@ -13,3 +13,5 @@ MyVocalDiary requirements:
 - On later contact proof, use Shared Platform atomic activation; do not implement a local bypass.
 
 Do not enable registration in production until Shared Platform code, migration, MyVocalDiary integration, legal documents, CI and staging acceptance are complete. Production configuration remains unchanged.
+
+Update 2026-12-26: Shared Platform PR #164 is merged at `7ad69a47f80a7757040b93b2673864a6773f3d9a`; implementation in MyVocalDiary PR #12 is merged. The separate seven-day host-only resume cookie and original password are required; a pending account receives only onboarding scope. This is not a general pending-contact login from a new device. Delivery defaults off unless explicitly enabled; the draft generator does not publish or activate anything.
