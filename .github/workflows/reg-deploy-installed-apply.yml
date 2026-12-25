@@ -6,7 +6,7 @@ on:
         description: Full reviewed candidate SHA
         required: true
         type: string
-        default: ad4291b46a64fb35ad701fd766b00a4453fa74d0
+        default: f58d26190f35c7d1a912f6b9f37aa391d79206f0
       baseline:
         description: Full installed SHA (never BOOTSTRAP)
         required: true
@@ -16,17 +16,17 @@ on:
         description: Successful installed Preview run ID
         required: true
         type: string
-        default: '51863215098'
+        default: '51865062011'
       artifact_digest:
         description: SHA256 of the ZIP from GitHub artifact metadata (without sha256 prefix)
         required: true
         type: string
-        default: 51d732520b3f6e8464a5bef33b5baab747982c73a91cf3ee2a223f7ce9c852f5
+        default: e2aba4bcef044ed385be24744a55e53fdfc4900028386e53181c48623b8db886
       approved_digest:
         description: SHA256 of SHA256SUMS shown in the approved Preview
         required: true
         type: string
-        default: ceb783d1e71a77fc45a7b71d088c859f555213a0224059df0756262d2d57c333
+        default: c60ffe924a423945da6ff1eeba943bc4d82e33a923b81d91953a848986220467
       confirmation:
         description: Enter APPLY MYVOCALDIARY CODE ONLY
         required: true
