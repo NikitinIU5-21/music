@@ -11,3 +11,6 @@ The user confirmed the same personal-data operator and public disclosure policy 
 
 ## Implementation checkpoint — 2026-12-25
 Four draft texts are in `docs/legal-drafts/`; they are not approved or published. `scripts/publish-legal-documents.php VERSION --approved` validates all four private files and registers SHA-256 versions through Consent Core. Publication is per document, not atomic across the set; keep registration disabled during publication and verify all four versions before enabling. The registration UI links privacy and cookies without extra mandatory checkboxes. HTTPS tests cover informational document versions, bytes and missing versions (commit 266f3fe; run 51797506269 pending at this checkpoint). Remaining: legal review, private operator details, retention and processors, actual delivery, browser acceptance and lifecycle. No infrastructure changes or production activation.
+
+### Implementation checkpoint
+Cabinet exposes own consent history and authenticated personal data JSON export. Deletion request UI and freeze endpoint gated off by default. AccountErasure requires trusted host policy; no public final erase route or automatic schedule. HTTP tests green at d49d6b8; full erasure test pending at 8493f7a. Legal drafts still require operator details and approval; retention and backup policy remain unresolved.
