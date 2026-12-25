@@ -58,3 +58,11 @@ foreach([['HTTP_ORIGIN'=>'https://other.example.test'],['HTTP_X_CSRF_TOKEN'=>'wr
 try{\MyVocalDiary\RegistrationRequest::parse($server,str_repeat('x',16385),$origin,$csrf);throw new RuntimeException('Oversized request accepted');}
 catch(\InvalidArgumentException $expected){}
 echo "Registration request security passed\n";
+
+$accountSessions=new \MyVocalDiary\AccountSession($pdo,'myvocaldiary');
+$browserSession=['onboardingToken'=>$registered['token']];
+if($accountSessions->scope([])!=='guest')throw new RuntimeException('Guest scope mismatch');
+if($accountSessions->scope($browserSession)!=='onboarding')throw new RuntimeException('Onboarding scope mismatch');
+$accountSessions->revoke($browserSession);
+if($accountSessions->scope($browserSession)!=='guest')throw new RuntimeException('Onboarding logout did not revoke session');
+echo "Onboarding session lifecycle passed\n";
