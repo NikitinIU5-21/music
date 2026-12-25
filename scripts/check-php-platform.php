@@ -257,3 +257,22 @@ if($link->confirm($confirmation,$context+['confirmed'=>true])['linked'])throw ne
 if($link->unlink($context+['confirmed'=>false]))throw new RuntimeException('Unconfirmed unlink accepted');
 if(!$link->unlink($context+['confirmed'=>true])||$link->linked($subject))throw new RuntimeException('Notification unlink failed');
 echo "Telegram notification binding lifecycle passed\n";
+
+ // Reuse the retained attempt after unlink only after the issuance cooldown.
+$q=$pdo->prepare('UPDATE shared_telegram_attempts SET issued_at=issued_at-61,expires_at=expires_at-61,window_started_at=window_started_at-61 WHERE application_id=? AND subject_id=?');
+$q->execute(['myvocaldiary',$subject]);
+$again=$link->begin($context);
+if(!$again['issued'])throw new RuntimeException('Relink unavailable');
+parse_str(parse_url($again['url'],PHP_URL_QUERY),$query);
+$notificationUpdate['message']['text']='/start '.$query['start'];
+$claimed=$link->claim($notificationUpdate,$config['telegramWebhookSecret']);
+if(!$claimed['claimed']||!$link->confirm(['attemptId'=>$again['attemptId'],'code'=>$claimed['code']],$context+['confirmed'=>true])['linked'])throw new RuntimeException('Relink failed');
+$scope=['applicationId'=>'myvocaldiary','subjectId'=>$subject,'requestId'=>bin2hex(random_bytes(32))];
+if($lifecycle->freeze($scope)===null||$link->linked($subject))throw new RuntimeException('Frozen recipient available');
+if(!$worker->run($subject,$scope['requestId']))throw new RuntimeException('Linked account erasure failed');
+foreach(['shared_telegram_attempts','shared_telegram_bindings'] as $table){
+    $q=$pdo->prepare("SELECT COUNT(*) FROM $table WHERE application_id=? AND subject_id=?");
+    $q->execute(['myvocaldiary',$subject]);
+    if((int)$q->fetchColumn()!==0)throw new RuntimeException('Residual Telegram binding');
+}
+echo "Telegram recipient freeze and erasure passed\n";
