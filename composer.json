@@ -11,7 +11,7 @@
     "php": ">=8.2",
     "ext-pdo_mysql": "*",
     "ext-openssl": "*",
-    "nikitiniu5-21/shared-platform": "dev-main#c3a1ac9be215877417026ecff62d3b59473e4e89"
+    "nikitiniu5-21/shared-platform": "dev-main#84a1094e23e19f2110ad8acbf8c7685b4cd7fcab"
   },
   "autoload": {
     "psr-4": {
