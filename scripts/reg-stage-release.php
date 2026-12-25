@@ -2,10 +2,10 @@
 declare(strict_types=1);
 require_once __DIR__.'/reg-release-plan.php';
 // Library only; caller holds deployment locks.
-function stageVerifiedRelease(string $source,string $home,array $approved): string {
-    if ($home!=='/var/www/u3753675/data' || ($approved['baseline']??null)!=='BOOTSTRAP') throw new RuntimeException('Unexpected deployment root');
+function stageVerifiedRelease(string $source,string $home,array $approved,string $baseline='BOOTSTRAP'): string {
+    if ($home!=='/var/www/u3753675/data' || ($approved['baseline']??null)!==$baseline) throw new RuntimeException('Unexpected deployment root');
     $target=$approved['target']??'';
-    if (releasePlan($source,'BOOTSTRAP',$target)!==$approved) throw new RuntimeException('Source manifest mismatch');
+    if (releasePlan($source,$baseline,$target)!==$approved) throw new RuntimeException('Source manifest mismatch');
     $private=$home.'/myvocaldiary-private';
     if (realpath($private)!==$private || (fileperms($private)&0777)!==0700) throw new RuntimeException('Unsafe private root');
     $parent=$private.'/releases';
@@ -21,6 +21,6 @@ function stageVerifiedRelease(string $source,string $home,array $approved): stri
         if (!is_dir(dirname($dst)) && !mkdir(dirname($dst),0700,true)) throw new RuntimeException('Cannot create release directory');
         if (!copy($src,$dst) || !chmod($dst,0600) || hash_file('sha256',$dst)!==$hash) throw new RuntimeException('Release copy failed');
     }
-    if (releasePlan($dest,'BOOTSTRAP',$target)!==$approved) throw new RuntimeException('Staged manifest mismatch');
+    if (releasePlan($dest,$baseline,$target)!==$approved) throw new RuntimeException('Staged manifest mismatch');
     return $dest;
 }

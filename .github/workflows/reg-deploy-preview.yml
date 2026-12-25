@@ -3,9 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       reviewed_sha:
-        description: Reviewed full main SHA
+        description: Reviewed full candidate SHA
         required: true
         type: string
+      baseline:
+        description: Installed full SHA or BOOTSTRAP for first installation
+        type: string
+        required: true
+        default: '655421611d8a1bb2af6fdc6b6da48ae9ff976c77'
 permissions:
   contents: read
 concurrency:
@@ -13,7 +18,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preview:
-    if: github.ref == 'refs/heads/main'
+    # Allow read-only Preview from the registration feature branch before merge.
+    # Apply remains restricted to main and the protected production environment.
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/registration-continuation-retention'
+    env:
+      BASELINE: ${{ inputs.baseline }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,6 +34,7 @@ jobs:
           REVIEWED_SHA: ${{ inputs.reviewed_sha }}
         run: |
           [[ "$REVIEWED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$BASELINE" == BOOTSTRAP || "$BASELINE" =~ ^[a-f0-9]{40}$ ]]
           test "$REVIEWED_SHA" = "$(git rev-parse HEAD)"
       - uses: shivammathur/setup-php@v2
         with:
@@ -38,7 +48,7 @@ jobs:
         run: |
           php scripts/reg-release-plan-test.php
           mkdir -p "$RUNNER_TEMP/mvd-preview"
-          php scripts/reg-release-plan.php BOOTSTRAP "$GITHUB_SHA" > "$RUNNER_TEMP/mvd-preview/release.json"
+          php scripts/reg-release-plan.php "$BASELINE" "$GITHUB_SHA" > "$RUNNER_TEMP/mvd-preview/release.json"
       - name: Package exact reviewed files
         run: |
           php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); foreach(array_keys($a["files"]) as $f) { if (!preg_match("~^[a-zA-Z0-9._/-]+$~D",$f) || str_starts_with($f,"/") || preg_match("~(^|/)\\.{1,2}(/|$)~",$f)) exit(1); echo $f,chr(0); }' "$RUNNER_TEMP/mvd-preview/release.json" > "$RUNNER_TEMP/mvd-files"
@@ -52,15 +62,19 @@ jobs:
           MVD_SSH_KNOWN_HOSTS: ${{ secrets.MVD_SSH_KNOWN_HOSTS }}
         run: |
           bash scripts/reg-preflight.sh preflight
-          bash scripts/reg-preflight.sh bootstrap-preview > "$RUNNER_TEMP/mvd-preview/baseline.json"
-          php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if (($a["baseline"]??null)!=="BOOTSTRAP" || ($a["table_count"]??null)!==0 || ($a["backup_required"]??null)!==true) exit(1);' "$RUNNER_TEMP/mvd-preview/baseline.json"
+          if [[ "$BASELINE" == BOOTSTRAP ]]; then
+            bash scripts/reg-preflight.sh bootstrap-preview > "$RUNNER_TEMP/mvd-preview/baseline.json"
+          else
+            bash scripts/reg-preflight.sh installed-preview "$BASELINE" > "$RUNNER_TEMP/mvd-preview/baseline.json"
+          fi
+          php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if (($a["baseline"]??null)!==$argv[2] || ($a["backup_required"]??null)!==true || ($argv[2]==="BOOTSTRAP" ? ($a["table_count"]??null)!==0 : !is_array($a["pending"]??null))) exit(1); echo "Baseline ",$argv[2]," Tables ",$a["table_count"]," Pending ",json_encode($a["pending"]??[]),PHP_EOL;' "$RUNNER_TEMP/mvd-preview/baseline.json" "$BASELINE" >> "$GITHUB_STEP_SUMMARY"
           cd "$RUNNER_TEMP/mvd-preview"
           sha256sum release.json baseline.json bundle.tar.gz > SHA256SUMS
-          echo "### Approval digest" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Preview digest" >> "$GITHUB_STEP_SUMMARY"
           sha256sum SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: mvd-bootstrap-preview-${{ github.sha }}
+          name: mvd-${{ inputs.baseline == 'BOOTSTRAP' && 'bootstrap' || 'installed' }}-preview-${{ github.sha }}
           path: ${{ runner.temp }}/mvd-preview/
           retention-days: 7
           if-no-files-found: error

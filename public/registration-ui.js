@@ -144,6 +144,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         $('accept-terms').checked=false;
         $('accept-personal-data').checked=false;
         const versions=await client.initialize();
+        $('continue-registration').hidden=!(client.scope==='guest'&&client.resumeAvailable);
         for(const [type,id] of [['terms','terms-link'],['personal_data_consent','personal-data-link']]){
             const link=$(id);
             link.href='./legal.php?'+new URLSearchParams({type,version:versions[type]});
@@ -180,6 +181,18 @@ if(document.documentElement.dataset.liveRegistration==='true'){
             show('onboarding');
             await loadProfile('onboarding');
             status('Предварительный аккаунт создан. Запросите код подтверждения.');
+        });
+    });
+    $('continue-registration').onclick=()=>show('resume-registration');
+    $('resume-form').addEventListener('submit',e=>{
+        e.preventDefault();
+        if(!e.currentTarget.reportValidity())return;
+        run(async()=>{
+            await client.resumeRegistration($('resume-password').value);
+            $('resume-password').value='';
+            show('onboarding');
+            await loadProfile('onboarding');
+            status('Вы вернулись в свой предварительный аккаунт. Продолжите подтверждение контакта.');
         });
     });
     $('open-confirmation').onclick=()=>{show('confirm-contact');$('confirmation-contact').value=pendingContact;};
@@ -295,5 +308,6 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         if(client.scope==='authenticated')await profile();
         else if(client.scope==='onboarding'){show('onboarding');await loadProfile('onboarding');}
         else if(resetToken&&/^[a-f0-9]{64}$/.test(resetToken))show('reset-password');
+        else if(client.scope==='guest'&&client.resumeAvailable)show('home');
     });
 }

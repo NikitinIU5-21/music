@@ -7,6 +7,13 @@ header('Referrer-Policy: no-referrer');
 function respond(int $status,array $body):never{
     http_response_code($status);echo json_encode($body,JSON_THROW_ON_ERROR);exit;
 }
+function setResumeCookie(string $credential,int $ttl):void{
+    if(!preg_match('/\Ar1_[a-f0-9]{64}\z/D',$credential)||$ttl<60||$ttl>604800)throw new RuntimeException('Invalid continuation credential');
+    setcookie('__Host-mvd-resume',$credential,['expires'=>time()+$ttl,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+}
+function clearResumeCookie():void{
+    setcookie('__Host-mvd-resume','',['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+}
 try{
     $path=getenv('MVD_PRIVATE_CONFIG');
     if(!$path||!is_file($path)||empty($_SERVER['HTTPS'])||$_SERVER['HTTPS']==='off')
@@ -36,7 +43,9 @@ try{
             }
         }
         foreach(['terms','personal_data_consent','privacy','cookies'] as $type)if(!isset($versions[$type]))respond(503,['error'=>'registration_unavailable']);
-        respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope,'accountDeletionRequestsEnabled'=>($config['accountDeletionRequestsEnabled']??false)===true]);
+        $resumeCookie=$_COOKIE['__Host-mvd-resume']??'';
+        $resumeAvailable=$scope==='guest'&&is_string($resumeCookie)&&preg_match('/\Ar1_[a-f0-9]{64}\z/D',$resumeCookie)===1;
+        respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope,'resumeAvailable'=>$resumeAvailable,'accountDeletionRequestsEnabled'=>($config['accountDeletionRequestsEnabled']??false)===true]);
     }
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){
         header('Allow: GET, POST');respond(405,['error'=>'method_not_allowed']);
@@ -44,6 +53,18 @@ try{
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
     $input=$request['input'];
     $action=$input['action']??'register';
+    if($action==='resume_registration'){
+        if($scope!=='guest'||isset($_SESSION['authToken'])||isset($_SESSION['onboardingToken']))respond(409,['error'=>'session_exists']);
+        $credential=$_COOKIE['__Host-mvd-resume']??'';
+        $password=$input['password']??null;
+        if(!is_string($credential)||!is_string($password))respond(401,['error'=>'invalid_credentials']);
+        $continued=\MyVocalDiary\RegistrationBootstrap::resume($config)->resume($request['source'],$credential,$password);
+        if(!($continued['onboarding']??false))respond(401,['error'=>'invalid_credentials']);
+        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+        $_SESSION=['onboardingToken'=>$continued['token'],'csrf'=>bin2hex(random_bytes(32))];
+        setResumeCookie($continued['resumeCredential'],$continued['resumeTtlSeconds']);
+        respond(200,['resumed'=>true,'scope'=>'onboarding']);
+    }
     if($action==='notification_link_status'){
         $subject=$sessions->subject($_SESSION);
         if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
@@ -91,6 +112,7 @@ try{
         $_SESSION=[];
         if(!session_destroy())throw new RuntimeException('Session destruction failed');
         setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+        clearResumeCookie();
         respond(200,['requested'=>true,'requestId'=>$deletion['requestId'],'scope'=>'guest']);
     }
     if($action==='export_personal_data'){
@@ -122,10 +144,19 @@ try{
         respond(200,['profile'=>$profile+['role'=>$value]]);
     }
     if($action==='logout'){
+        if($scope==='onboarding'&&is_string($_SESSION['onboardingToken']??null)){
+            $onboardingStore=new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo);
+            if(method_exists($onboardingStore,'revokeAll')){
+                if(!$onboardingStore->revokeAll($config['applicationId'],$_SESSION['onboardingToken']))respond(401,['error'=>'session_unavailable']);
+            }else{
+                $onboardingStore->revoke($config['applicationId'],$_SESSION['onboardingToken']);
+            }
+        }
         $sessions->revoke($_SESSION);
         $_SESSION=[];
         if(!session_destroy())throw new RuntimeException('Session destruction failed');
         setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+        clearResumeCookie();
         respond(200,['scope'=>'guest']);
     }
     if($action==='issue_telegram_recovery'||$action==='confirm_telegram_recovery'){
@@ -167,6 +198,7 @@ try{
         if(!$login['authenticated'])respond(401,['error'=>'invalid_credentials']);
         if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
         $_SESSION=['authToken'=>$login['token'],'csrf'=>bin2hex(random_bytes(32))];
+        clearResumeCookie();
         respond(200,['authenticated'=>true,'scope'=>'authenticated']);
     }
     if($action==='issue_telegram'||$action==='confirm_telegram'){
@@ -187,6 +219,7 @@ try{
         if(!$verified['activated'])respond(400,['error'=>'contact_not_confirmed']);
         if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
         $_SESSION=['authToken'=>$verified['token'],'csrf'=>bin2hex(random_bytes(32))];
+        clearResumeCookie();
         respond(200,['activated'=>true,'scope'=>'authenticated']);
     }
     if($action==='issue_contact'||$action==='confirm_contact'){
@@ -206,6 +239,7 @@ try{
         if(!$verified['activated'])respond(400,['error'=>'contact_not_confirmed']);
         if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
         $_SESSION=['authToken'=>$verified['token'],'csrf'=>bin2hex(random_bytes(32))];
+        clearResumeCookie();
         respond(200,['activated'=>true,'scope'=>'authenticated']);
     }
     if($action!=='register')respond(400,['error'=>'invalid_action']);
@@ -223,6 +257,8 @@ try{
     if(!$result['created'])respond(429,['error'=>'registration_not_completed']);
     if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
     $_SESSION=['onboardingToken'=>$result['token'],'csrf'=>bin2hex(random_bytes(32))];
+    if(isset($result['resumeCredential'],$result['resumeTtlSeconds']))setResumeCookie($result['resumeCredential'],$result['resumeTtlSeconds']);
+    else clearResumeCookie();
     respond(201,['created'=>true,'scope'=>'onboarding']);
 }catch(InvalidArgumentException|JsonException $e){
     respond(400,['error'=>'invalid_registration']);

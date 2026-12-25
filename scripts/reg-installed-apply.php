@@ -1,0 +1,81 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/reg-stage-release.php';
+require_once __DIR__.'/reg-deployment-lock.php';
+require_once __DIR__.'/reg-migration-journal.php';
+require_once __DIR__.'/reg-installed-publish.php';
+
+function approvedInstalledPackage(string $report,string $source,string $target,string $baseline,string $digest): array {
+    if (!preg_match('/^[a-f0-9]{40}$/D',$target) || !preg_match('/^[a-f0-9]{40}$/D',$baseline) || $target===$baseline || !preg_match('/^[a-f0-9]{64}$/D',$digest)) throw new RuntimeException('Invalid approval');
+    $sums='';
+    foreach (['release.json','baseline.json','bundle.tar.gz'] as $name) {
+        $path=$report.'/'.$name;
+        if (!is_file($path) || is_link($path)) throw new RuntimeException('Missing report');
+        $sums.=hash_file('sha256',$path)."  ".$name."\n";
+    }
+    if (!installedHash($report.'/SHA256SUMS',$digest) || file_get_contents($report.'/SHA256SUMS')!==$sums) throw new RuntimeException('Approval mismatch');
+    $release=json_decode(file_get_contents($report.'/release.json'),true,512,JSON_THROW_ON_ERROR);
+    $inventory=json_decode(file_get_contents($report.'/baseline.json'),true,512,JSON_THROW_ON_ERROR);
+    if ($release!==releasePlan($source,$baseline,$target)) throw new RuntimeException('Release mismatch');
+    if (($inventory['baseline']??null)!==$baseline || ($inventory['table_count']??null)!==27 || ($inventory['pending']??null)!==[] || ($inventory['backup_required']??null)!==true) throw new RuntimeException('Not a code-only Preview');
+    return [$release,$inventory];
+}
+function requireInstalledInventory(PDO $pdo,string $home,string $baseline,array $plan,array $approved): void {
+    $history=inspectMigrationJournal($pdo,$plan);
+    $actual=['baseline'=>$baseline,'public_files'=>installedFiles($home,$baseline),
+        'table_count'=>count($pdo->query('SHOW TABLES')->fetchAll()),'pending'=>array_column($history['pending'],'id'),'backup_required'=>true];
+    if ($history['bootstrap'] || $actual!==$approved || $history['pending']!==[]) throw new RuntimeException('Installed inventory or journal changed');
+}
+if (realpath($_SERVER['SCRIPT_FILENAME']??'')===__FILE__) {
+    $phase='APPROVAL';
+    try {
+        if (PHP_SAPI!=='cli' || $argc!==6) throw new RuntimeException('Invalid invocation');
+        [, $report,$source,$target,$baseline,$digest]=$argv;
+        $home=realpath(getenv('HOME'));
+        $private=$home.'/myvocaldiary-private';
+        $incoming=dirname(__DIR__);
+        if ($home!=='/var/www/u3753675/data' || realpath($private)!==$private || (fileperms($private)&0777)!==0700
+            || !str_starts_with($incoming,$private.'/incoming-installed-') || realpath($incoming)!==$incoming
+            || $report!==$incoming.'/report' || $source!==$incoming.'/source') throw new RuntimeException('Unexpected deployment root');
+        [$approved,$inventory]=approvedInstalledPackage($report,$source,$target,$baseline,$digest);
+        $phase='CONFIGURATION';
+        $path=$private.'/app-config.php';
+        if (is_link($path)||!is_file($path)||(fileperms($path)&0777)!==0600) throw new RuntimeException('Unsafe configuration');
+        $configHash=hash_file('sha256',$path);
+        $config=require $path;
+        if (($config['applicationId']??null)!=='myvocaldiary' || ($config['registrationEnabled']??null)!==false) throw new RuntimeException('Registration must remain disabled');
+        $guard=static function() use ($path,$configHash): void {
+            if (!installedHash($path,$configHash) || (fileperms($path)&0777)!==0600) throw new RuntimeException('Configuration drift');
+        };
+        $db=$config['database'];
+        if (!is_string($db['dsn']??null) || !str_starts_with($db['dsn'],'mysql:')) throw new RuntimeException('Invalid database config');
+        $pdo=new PDO($db['dsn'],$db['user'],$db['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
+        $phase='LOCK_OR_INVENTORY';
+        withDeploymentLock($pdo,$home,function() use ($pdo,$home,$private,$source,$target,$baseline,$approved,$inventory,$guard,&$phase) {
+            $pdo->exec('START TRANSACTION READ ONLY');
+            try {
+                $guard();
+                if (migrationPlan($private.'/releases/'.$baseline)!==$approved['migrations']) throw new RuntimeException('Migration plan changed');
+                requireInstalledInventory($pdo,$home,$baseline,$approved['migrations'],$inventory);
+                $phase='STAGING';
+                $stage=stageVerifiedRelease($source,$home,$approved,$baseline);
+                requireInstalledInventory($pdo,$home,$baseline,$approved['migrations'],$inventory);
+                $phase='PUBLICATION';
+                publishInstalled($home,$stage,$target,$baseline,$inventory['public_files'],'bootstrapHttpCheck',$guard);
+                $phase='COMMITTED';
+                $guard();
+                $published=bootstrapPublicFiles($stage,$target);
+                $expectedHashes=array_map(static fn($v)=>hash('sha256',$v),$published);
+                ksort($expectedHashes);
+                if (installedFiles($home,$target)!==$expectedHashes) throw new RuntimeException('Committed inventory mismatch');
+            } finally { $pdo->exec('ROLLBACK'); }
+        });
+        echo "INSTALLED_CODE_APPLIED ".$target.PHP_EOL;
+    } catch (Throwable $e) {
+        // Do not leak SQL, config, or stack traces to CI.
+        $message=$e->getMessage();
+        $detail=in_array($message,['PUBLICATION_ROLLED_BACK','PUBLICATION_RECOVERY_REQUIRED'],true)?' '.$message:'';
+        fwrite(STDERR,"INSTALLED_APPLY_FAILED ".$phase.$detail."; inspect marker and public hashes; do not retry automatically\n");
+        exit(1);
+    }
+}

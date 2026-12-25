@@ -15,3 +15,8 @@ Shared Platform's existing profile store reserves even unverified contacts and i
 
 ## Acceptance
 Two concurrent claims of one destination cannot steal verified ownership. Wrong, expired and replayed codes fail. No plaintext contact/code/password in logs. No password recovery via unverified destination. No cross-application or cross-claim access. No public registration endpoint until these gates pass.
+
+
+## Architecture correction (2026-12-26)
+
+The earlier statements above that the pinned Shared Platform lacks deferred onboarding/activation are superseded by Shared Platform's existing `DeferredRegistration`, `RegistrationClaimIssuer`, `VerifiedRegistration`, and onboarding-session store. Do not build a parallel pending-contact claim service or a unique index for unverified destinations. The approved continuation and 30-day retention behavior is specified in `registration-continuation-retention.md` and is implemented through the existing Auth Core flow after PR #164 is reviewed and merged.
