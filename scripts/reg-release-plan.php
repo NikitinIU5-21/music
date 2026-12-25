@@ -6,7 +6,7 @@ function releasePlan(string $root, string $baseline, string $target): array {
         throw new RuntimeException('Invalid release identifiers');
     }
     $files = [];
-    foreach (['public','src','database','vendor'] as $dir) {
+    foreach (['public','src','database','vendor','prototype/registration'] as $dir) {
         $base = $root.'/'.$dir;
         if (!is_dir($base) || is_link($base)) throw new RuntimeException('Missing release root');
         $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST);
