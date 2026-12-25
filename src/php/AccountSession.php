@@ -19,6 +19,13 @@ final class AccountSession
         if(is_string($session['onboardingToken']??null)&&$this->onboarding->resolve($this->app,$session['onboardingToken'])!==null)return 'onboarding';
         return 'guest';
     }
+    public function subject(array $session):?string
+    {
+        if(isset($session['authToken']))return $this->auth->verify($session['authToken'])['subjectId']??null;
+        if(is_string($session['onboardingToken']??null))
+            return $this->onboarding->resolve($this->app,$session['onboardingToken'])['subjectId']??null;
+        return null;
+    }
     public function revoke(array $session):void
     {
         $this->auth->revoke($session['authToken']??null);
