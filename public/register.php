@@ -44,6 +44,31 @@ try{
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
     $input=$request['input'];
     $action=$input['action']??'register';
+    if(in_array($action,['begin_notification_link','confirm_notification_link'],true)){
+        $subject=$sessions->subject($_SESSION);
+        if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
+        // Reauthenticate using the existing rate-limited contact/password service.
+        $login=\MyVocalDiary\RegistrationBootstrap::login($config)->login($input,$request['source']);
+        if(!($login['authenticated']??false))respond(401,['error'=>'invalid_credentials']);
+        $temporary=['authToken'=>$login['token']];
+        try{$verifiedSubject=$sessions->subject($temporary);}
+        finally{$sessions->revoke($temporary);}
+        if($verifiedSubject!==$subject)respond(401,['error'=>'invalid_credentials']);
+        $context=['subjectId'=>$subject,'sessionVerified'=>true,'reauthenticated'=>true,'sessionBinding'=>hash('sha256',$_SESSION['authToken'])];
+        $link=\MyVocalDiary\TelegramNotificationLink::fromConfig($config);
+        if($action==='begin_notification_link'){
+            $result=$link->begin($context);
+            if(!($result['issued']??false))respond(429,['error'=>'link_unavailable']);
+            $_SESSION['notificationAttempt']=$result['attemptId'];
+            respond(200,['issued'=>true,'url'=>$result['url'],'expiresAt'=>$result['expiresAt']]);
+        }
+        $attempt=$_SESSION['notificationAttempt']??null;
+        if(!is_string($attempt)||($input['confirmed']??null)!==true)respond(400,['error'=>'confirmation_required']);
+        $result=$link->confirm(['attemptId'=>$attempt,'code'=>$input['code']??null],$context+['confirmed'=>true]);
+        if(!($result['linked']??false))respond(400,['error'=>'invalid_confirmation']);
+        unset($_SESSION['notificationAttempt']);
+        respond(200,['linked'=>true]);
+    }
     if($action==='request_account_deletion'){
         $subject=$sessions->subject($_SESSION);
         if($subject===null)respond(401,['error'=>'session_required']);
