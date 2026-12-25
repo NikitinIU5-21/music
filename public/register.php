@@ -145,7 +145,12 @@ try{
     }
     if($action==='logout'){
         if($scope==='onboarding'&&is_string($_SESSION['onboardingToken']??null)){
-            if(!(new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo))->revokeAll($config['applicationId'],$_SESSION['onboardingToken']))respond(401,['error'=>'session_unavailable']);
+            $onboardingStore=new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo);
+            if(method_exists($onboardingStore,'revokeAll')){
+                if(!$onboardingStore->revokeAll($config['applicationId'],$_SESSION['onboardingToken']))respond(401,['error'=>'session_unavailable']);
+            }else{
+                $onboardingStore->revoke($config['applicationId'],$_SESSION['onboardingToken']);
+            }
         }
         $sessions->revoke($_SESSION);
         $_SESSION=[];
