@@ -88,6 +88,14 @@ export class RegistrationClient {
         this.scope='guest';
         return result;
     }
+    async issueTelegramRecovery(phone) {
+        if (!this.#csrf) await this.initialize();
+        return this.#send({action:'issue_telegram_recovery',phone});
+    }
+    async confirmTelegramRecovery() {
+        if (!this.#csrf) await this.initialize();
+        return this.#send({action:'confirm_telegram_recovery'});
+    }
     async requestRecovery(contact) {
         if (!this.#csrf) await this.initialize();
         return this.#send({action:'request_recovery',contact});
