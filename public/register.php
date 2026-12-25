@@ -44,6 +44,14 @@ try{
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
     $input=$request['input'];
     $action=$input['action']??'register';
+    if($action==='consent_history'){
+        $subject=$sessions->subject($_SESSION);
+        if($subject===null)respond(401,['error'=>'session_required']);
+        $after=$input['after']??0;
+        if(!is_int($after)||$after<0)respond(400,['error'=>'invalid_cursor']);
+        $history=new \SharedPlatform\Consent\ConsentLifecycle($pdo,$config['applicationId']);
+        respond(200,['events'=>$history->exportPage($subject,$after,100)]);
+    }
     if($action==='get_profile'||$action==='update_profile'){
         $subject=$sessions->subject($_SESSION);
         if($subject===null)respond(401,['error'=>'session_required']);
