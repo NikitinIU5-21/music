@@ -5,3 +5,6 @@ Operator identity, contacts, lawful bases, retention, actual processors and stor
 
 ## Advertising policy
 Include ordinary in-app advertising and informational placements in the default terms of service, without a separate acceptance checkbox for ordinary in-app placements. This does not constitute consent to direct advertising via email, SMS or messengers, or to personalized advertising data processing where separate consent is required. Direct marketing consent remains separate, optional and unchecked by default if such messaging is introduced. Confirm applicable advertising disclosure and labeling obligations before launch.
+
+## Operator decision — 2026-12-25
+The user confirmed the same personal-data operator and public disclosure policy as MySportDiary. Reuse its approved operator identity, postal address and contact email; omit INN and telephone from public documents. Do not copy private operator details into the public development repository. Adapt terms and data processing purposes to MyVocalDiary, REG.RU and Dell architecture. Final legal texts and publication remain subject to review; no production activation.
