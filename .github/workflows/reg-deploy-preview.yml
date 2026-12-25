@@ -39,6 +39,10 @@ jobs:
           php scripts/reg-release-plan-test.php
           mkdir -p "$RUNNER_TEMP/mvd-preview"
           php scripts/reg-release-plan.php BOOTSTRAP "$GITHUB_SHA" > "$RUNNER_TEMP/mvd-preview/release.json"
+      - name: Package exact reviewed files
+        run: |
+          php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); foreach(array_keys($a["files"]) as $f) { if (!preg_match("~^[a-zA-Z0-9._/-]+$~D",$f) || str_starts_with($f,"/") || preg_match("~(^|/)\\.{1,2}(/|$)~",$f)) exit(1); echo $f,chr(0); }' "$RUNNER_TEMP/mvd-preview/release.json" > "$RUNNER_TEMP/mvd-files"
+          tar --null -T "$RUNNER_TEMP/mvd-files" -czf "$RUNNER_TEMP/mvd-preview/bundle.tar.gz"
       - name: Read-only remote inventory
         env:
           MVD_SSH_HOST: ${{ secrets.MVD_SSH_HOST }}
@@ -51,7 +55,9 @@ jobs:
           bash scripts/reg-preflight.sh bootstrap-preview > "$RUNNER_TEMP/mvd-preview/baseline.json"
           php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if (($a["baseline"]??null)!=="BOOTSTRAP" || ($a["table_count"]??null)!==0 || ($a["backup_required"]??null)!==true) exit(1);' "$RUNNER_TEMP/mvd-preview/baseline.json"
           cd "$RUNNER_TEMP/mvd-preview"
-          sha256sum release.json baseline.json > SHA256SUMS
+          sha256sum release.json baseline.json bundle.tar.gz > SHA256SUMS
+          echo "### Approval digest" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: mvd-bootstrap-preview-${{ github.sha }}
