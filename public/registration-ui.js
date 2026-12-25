@@ -89,6 +89,8 @@ if(document.documentElement.dataset.liveRegistration==='true'){
                 histories.forEach(clear=>clear());pendingContact='';
                 for(const fields of profileForms.values()){fields.name.value='';fields.role.textContent='';fields.form.hidden=true;}
                 show('home');
+                initialized=false;
+                try{await refreshRegistration();}catch(e){status('Заявка принята. Номер: '+result.requestId+'. Для нового входа обновите страницу.');return;}
                 status('Заявка на удаление принята. Номер: '+result.requestId);
             });
         };
