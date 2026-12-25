@@ -212,13 +212,37 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     logout.removeAttribute('data-view');
     logout.onclick=()=>run(async()=>{await client.logout();histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
     const url=new URL(location.href);
-    const resetToken=url.searchParams.get('token');
+    let resetToken=url.searchParams.get('token');
     if(resetToken!==null){url.searchParams.delete('token');history.replaceState(null,'',url.pathname+url.search+url.hash);}
+    const recoveryLink=document.createElement('a');
+    recoveryLink.target='_blank';recoveryLink.rel='noopener noreferrer';
+    recoveryLink.textContent='Открыть Telegram';recoveryLink.hidden=true;
+    const recoveryConfirm=document.createElement('button');
+    recoveryConfirm.type='button';recoveryConfirm.textContent='Я подтвердил номер';recoveryConfirm.hidden=true;
+    $('recovery-form').append(recoveryLink,recoveryConfirm);
+    recoveryConfirm.onclick=()=>run(async()=>{
+        const result=await client.confirmTelegramRecovery();
+        resetToken=result.token;
+        recoveryLink.hidden=true;recoveryLink.removeAttribute('href');recoveryConfirm.hidden=true;
+        show('reset-password');status('Введите новый пароль.');
+    });
     $('recovery-form').addEventListener('submit',e=>{
         e.preventDefault();
         if(!e.currentTarget.reportValidity())return;
         run(async()=>{
-            await client.requestRecovery($('recovery-contact').value);
+            const contact=$('recovery-contact').value.trim();
+            recoveryLink.hidden=true;recoveryLink.removeAttribute('href');recoveryConfirm.hidden=true;
+            if(!contact.includes('@')){
+                const phone=contact.replace(/[\s()-]/g,'');
+                if(!/^\+[1-9][0-9]{6,14}$/.test(phone))throw new Error('Введите номер в международном формате, начиная с +.');
+                const result=await client.issueTelegramRecovery(phone);
+                const link=new URL(result.url);
+                if(link.origin!=='https://t.me')throw new Error('Некорректная ссылка Telegram');
+                recoveryLink.href=link.href;recoveryLink.hidden=false;recoveryConfirm.hidden=false;
+                status('Подтвердите свой номер в Telegram и вернитесь сюда.');
+                return;
+            }
+            await client.requestRecovery(contact);
             status('Если контакт подтверждён, мы отправим ссылку для восстановления.');
         });
     });
