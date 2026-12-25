@@ -1,0 +1,48 @@
+import {RegistrationClient} from './registration-client.js';
+const $=id=>document.getElementById(id);
+const client=new RegistrationClient();
+if(document.documentElement.dataset.liveRegistration==='true'){
+    let busy=false;
+    const status=message=>{$('status').textContent=message;};
+    const run=async task=>{
+        if(busy)return;
+        busy=true;
+        const buttons=[...document.querySelectorAll('button')].filter(b=>!b.disabled);
+        buttons.forEach(b=>b.disabled=true);
+        try{await task();}catch(e){status(e.message||'Операция недоступна');}
+        finally{busy=false;buttons.forEach(b=>b.disabled=false);}
+    };
+    $('registration-form').addEventListener('submit',e=>{
+        e.preventDefault();
+        const form=e.currentTarget;
+        if(!form.reportValidity()||!checkMatch(true))return;
+        run(async()=>{
+            const contact=$('registration-contact').value;
+            await client.initialize();
+            await client.register({displayName:$('registration-name').value,
+                password:form.querySelector('input[type=password]').value,
+                passwordRepeat:$('repeat-password').value,role:$('registration-role').value,
+                terms:$('accept-terms').checked,personalData:$('accept-personal-data').checked});
+            show('confirm-contact');
+            $('confirmation-contact').value=contact;
+            status('Предварительный аккаунт создан. Запросите код подтверждения.');
+        });
+    });
+    const issue=()=>run(async()=>{
+        if(!$('confirmation-contact').reportValidity())return;
+        await client.issue($('confirmation-contact').value);
+        status('Код отправлен. Введите его в течение 10 минут.');
+    });
+    $('send-code').addEventListener('click',issue);
+    $('resend-code').addEventListener('click',issue);
+    $('confirmation-form').addEventListener('submit',e=>{
+        e.preventDefault();
+        if(!e.currentTarget.reportValidity())return;
+        run(async()=>{
+            await client.confirm($('confirmation-code').value);
+            show('profile');
+            document.querySelector('#profile p').textContent='Контакт подтверждён. Аккаунт активирован.';
+            status('Регистрация завершена.');
+        });
+    });
+}
