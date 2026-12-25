@@ -1,0 +1,39 @@
+name: REG deployment checks
+on:
+  push:
+    paths:
+      - 'scripts/reg-*'
+      - '.github/workflows/reg-*.yml'
+  pull_request:
+    paths:
+      - 'scripts/reg-*'
+      - '.github/workflows/reg-*.yml'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: php -l scripts/reg-preflight.php
+      - run: bash -n scripts/reg-preflight.sh
+      - name: Reject unexpected working directory
+        run: |
+          set +e
+          output=$(php scripts/reg-preflight.php 2>&1)
+          status=$?
+          set -e
+          test "$status" = 1
+          test "$output" = PREFLIGHT_FAILED
+      - name: Reject missing SSH credentials
+        run: |
+          if env -i PATH="$PATH" bash scripts/reg-preflight.sh >/dev/null 2>&1; then
+            exit 1
+          fi

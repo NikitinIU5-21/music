@@ -1,0 +1,33 @@
+name: REG.RU Preflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mvd-reg-operations
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Validate scripts
+        run: |
+          php -l scripts/reg-preflight.php
+          bash -n scripts/reg-preflight.sh
+      - name: Read-only server checks
+        env:
+          MVD_SSH_HOST: ${{ secrets.MVD_SSH_HOST }}
+          MVD_SSH_PORT: ${{ secrets.MVD_SSH_PORT }}
+          MVD_SSH_USER: ${{ secrets.MVD_SSH_USER }}
+          MVD_SSH_KEY: ${{ secrets.MVD_SSH_KEY }}
+          MVD_SSH_KNOWN_HOSTS: ${{ secrets.MVD_SSH_KNOWN_HOSTS }}
+        run: bash scripts/reg-preflight.sh

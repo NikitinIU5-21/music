@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "sharedPlatformCommit": "9ab00424b1ef673dda463e00a9051fa6bfdcdf17",
+  "migrations": [
+    {
+      "id": "platform/001_sessions",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/001_sessions.sql"
+    },
+    {
+      "id": "platform/002_accounts_profiles",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/002_accounts_profiles.sql"
+    },
+    {
+      "id": "platform/007_request_security",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/007_request_security.sql"
+    },
+    {
+      "id": "platform/010_account_lifecycle",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/010_account_lifecycle.sql"
+    },
+    {
+      "id": "platform/015_auth_holds",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/015_auth_holds.sql"
+    },
+    {
+      "id": "platform/016_deletion_orchestrator",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/016_deletion_orchestrator.sql"
+    },
+    {
+      "id": "platform/018_contact_lookup_staging",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/018_contact_lookup_staging.sql"
+    },
+    {
+      "id": "platform/019_contact_lookup_active",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/019_contact_lookup_active.sql"
+    },
+    {
+      "id": "platform/020_contact_lookup_consolidation",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/020_contact_lookup_consolidation.sql"
+    },
+    {
+      "id": "platform/021_contact_lookup_repeat",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/021_contact_lookup_repeat.sql"
+    },
+    {
+      "id": "platform/034_registration_claims",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/034_registration_claims.sql"
+    },
+    {
+      "id": "platform/035_registration_onboarding_sessions",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/035_registration_onboarding_sessions.sql"
+    },
+    {
+      "id": "platform/036_consent",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/036_consent.sql"
+    },
+    {
+      "id": "platform/037_telegram_phone_proof",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/037_telegram_phone_proof.sql"
+    },
+    {
+      "id": "platform/004_telegram_links",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/004_telegram_links.sql"
+    },
+    {
+      "id": "platform/022_bot_lookup_rotation",
+      "path": "vendor/nikitiniu5-21/shared-platform/database/mysql/022_bot_lookup_rotation.sql"
+    },
+    {
+      "id": "mvd/001_registration_profile",
+      "path": "database/mysql/001_registration_profile.sql"
+    }
+  ]
+}
