@@ -24,3 +24,17 @@ function renderLegalDrafts(string $root,array $fields): array {
     }
     return $result;
 }
+
+/** Values must come from an explicitly reviewed private input, never defaults. */
+function legalPolicyFields(array $input): array {
+    $keys=['PROCESSORS_AND_LOCATIONS','RETENTION_RULES','TRANSFER_RULES','CONSENT_DURATION'];
+    $result=[];
+    foreach($keys as $key){
+        $value=$input[$key]??null;
+        if(!is_string($value)||trim($value)===''||strlen($value)>16000||!preg_match('//u',$value)||str_contains($value,'{{')||preg_match('/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]/',$value)){
+            throw new RuntimeException('Missing or invalid policy field: '.$key);
+        }
+        $result['{{'.$key.'}}']=trim($value);
+    }
+    return $result;
+}
