@@ -48,6 +48,19 @@ try{
         setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
         respond(200,['scope'=>'guest']);
     }
+    if($action==='request_recovery'||$action==='reset_password'){
+        if($scope!=='guest')respond(409,['error'=>'session_exists']);
+        $recovery=\MyVocalDiary\RegistrationBootstrap::recovery($config);
+        if($action==='request_recovery'){
+            $recovery->request($input,$request['source']);
+            respond(200,['requested'=>true]);
+        }
+        $reset=$recovery->redeem($input,$request['source']);
+        if(!$reset['reset'])respond(400,['error'=>'invalid_or_expired_reset']);
+        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+        $_SESSION=['csrf'=>bin2hex(random_bytes(32))];
+        respond(200,['reset'=>true]);
+    }
     if($action==='login'){
         if(isset($_SESSION['onboardingToken'])||isset($_SESSION['authToken']))respond(409,['error'=>'session_exists']);
         $login=\MyVocalDiary\RegistrationBootstrap::login($config)->login($input,$request['source']);
