@@ -250,10 +250,10 @@ try{
         if(!isset($published[$type]))respond(503,['error'=>'registration_unavailable']);
     $result=\MyVocalDiary\RegistrationBootstrap::service($config)->begin($request['input'],$request['source']);
     if(!$result['created'])respond(429,['error'=>'registration_not_completed']);
-    if(!isset($result['resumeCredential'],$result['resumeTtlSeconds']))throw new RuntimeException('Continuation unavailable');
     if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
     $_SESSION=['onboardingToken'=>$result['token'],'csrf'=>bin2hex(random_bytes(32))];
-    setResumeCookie($result['resumeCredential'],$result['resumeTtlSeconds']);
+    if(isset($result['resumeCredential'],$result['resumeTtlSeconds']))setResumeCookie($result['resumeCredential'],$result['resumeTtlSeconds']);
+    else clearResumeCookie();
     respond(201,['created'=>true,'scope'=>'onboarding']);
 }catch(InvalidArgumentException|JsonException $e){
     respond(400,['error'=>'invalid_registration']);
