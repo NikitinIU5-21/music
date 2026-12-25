@@ -16,6 +16,8 @@ try {
     if(strlen($raw)>65536){http_response_code(413);exit;}
     $update=json_decode($raw,true,32,JSON_THROW_ON_ERROR);
     if(!is_array($update)){http_response_code(400);exit;}
+    $token=$c['telegramBotToken']??null;
+    if(!is_string($token)||!preg_match('/\A([1-9][0-9]{0,15}):[A-Za-z0-9_-]+\z/D',$token,$bot)||!hash_equals((string)($c['telegramBotId']??''),$bot[1]))throw new RuntimeException('Bot identity mismatch');
     $route=\MyVocalDiary\TelegramStartRouter::route($update);
     if($route['channel']==='notification'){
         $m=$update['message'];
