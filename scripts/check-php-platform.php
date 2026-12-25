@@ -101,3 +101,19 @@ if($accountSessions->scope(['authToken'=>$good['token']])!=='authenticated')thro
 $unknown=$login->login(['contact'=>'unknown@example.test','password'=>$input['password']],'192.0.2.3');
 if($unknown['authenticated'])throw new RuntimeException('Unknown account authenticated');
 echo "Verified email password login passed\n";
+
+$phonePending=$product->begin($input,'synthetic-source');
+$delivered=null;
+$phoneClaim=$contacts->issue($phonePending['token'],'+12025550123','192.0.2.4');
+if(!$phoneClaim['issued']||$delivered===null)throw new RuntimeException('Phone claim failed');
+$phoneCode=null;
+foreach($delivered as $arg){
+    if(is_string($arg)&&preg_match('/^[0-9]{6}$/D',$arg))$phoneCode=$arg;
+    if(is_array($arg)&&isset($arg['code']))$phoneCode=(string)$arg['code'];
+}
+if($phoneCode===null)throw new RuntimeException('Synthetic phone code missing');
+$phoneVerified=$contacts->confirm($phonePending['token'],$phoneClaim['claimId'],$phoneClaim['credential'],$phoneCode,'192.0.2.4');
+if(!$phoneVerified['activated'])throw new RuntimeException('Phone activation failed');
+$phoneLogin=$login->login(['contact'=>'+1 (202) 555-0123','password'=>$input['password']],'192.0.2.4');
+if(!$phoneLogin['authenticated'])throw new RuntimeException('Phone login failed');
+echo "Verified phone registration and login passed\n";
