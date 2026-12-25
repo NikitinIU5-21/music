@@ -12,14 +12,15 @@ try{
     if(!$path||!is_file($path)||empty($_SERVER['HTTPS'])||$_SERVER['HTTPS']==='off')
         respond(503,['error'=>'registration_unavailable']);
     $config=require $path;
-    if(($config['registrationEnabled']??false)!==true)respond(503,['error'=>'registration_unavailable']);
+    if(($config['registrationEnabled']??false)!==true||($config['legalDocumentsPublished']??false)!==true)respond(503,['error'=>'registration_unavailable']);
     require __DIR__.'/../vendor/autoload.php';
     ini_set('session.use_strict_mode','1');
     ini_set('session.use_only_cookies','1');
     session_name('__Host-mvd');
     session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
     if(!session_start())throw new RuntimeException('Session unavailable');
-    $sessions=new \MyVocalDiary\AccountSession(\MyVocalDiary\Database::connect($config['database']),$config['applicationId']);
+    $pdo=\MyVocalDiary\Database::connect($config['database']);
+    $sessions=new \MyVocalDiary\AccountSession($pdo,$config['applicationId']);
     $scope=$sessions->scope($_SESSION);
     if($scope==='guest'&&(isset($_SESSION['authToken'])||isset($_SESSION['onboardingToken']))){
         if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
@@ -28,11 +29,10 @@ try{
     if(($_SERVER['REQUEST_METHOD']??'')==='GET'){
         $_SESSION['csrf']??=bin2hex(random_bytes(32));
         $versions=[];
-        foreach(['terms','personal_data_consent'] as $type){
-            $doc=$config['legalDocuments'][$type]??null;
-            if(!is_array($doc)||!is_string($doc['version']??null)||!is_string($doc['digest']??null))respond(503,['error'=>'registration_unavailable']);
-            $versions[$type]=$doc['version'];
+        foreach((new \SharedPlatform\Consent\DocumentRegistry($pdo,$config['applicationId']))->current() as $doc){
+            if((int)$doc['required_for_registration']===1)$versions[$doc['document_type']]=$doc['document_version'];
         }
+        foreach(['terms','personal_data_consent'] as $type)if(!isset($versions[$type]))respond(503,['error'=>'registration_unavailable']);
         respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope]);
     }
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){
