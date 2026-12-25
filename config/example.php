@@ -6,6 +6,11 @@ return [
     'registrationEnabled'=>false,
     'origin'=>'https://REPLACE_WITH_TEST_HOST',
     'rateLimitKey'=>'', // 32 random bytes encoded as hex; private configuration only
+    'contactCodeKey'=>'',
+    'contactLookupKey'=>'',
+    'contactEncryptionKey'=>'',
+    'contactKeyId'=>'',
+    'deliverContactCode'=>null, // trusted callable returning true on successful delivery
     'legalDocuments'=>[], // approved versions and SHA-256 digests only
     'database'=>[
         'dsn'=>'mysql:host=127.0.0.1;dbname=REPLACE_WITH_DEDICATED_DATABASE;charset=utf8mb4',
