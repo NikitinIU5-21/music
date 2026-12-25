@@ -24,6 +24,11 @@ final class TelegramNotificationLink
         $store=new \SharedPlatform\Notification\PdoTelegramStore(Database::connect($c['database']),$c['applicationId'],(string)$c['telegramBotId'],$id,$resolver,$keys['telegramNotificationLookupKey']);
         return new self(new TelegramLink($store,$c['applicationId'],$c['telegramBotUsername'],(int)$c['telegramBotId'],$c['telegramWebhookSecret'],$keys['telegramNotificationCodeKey']),$store);
     }
+    public function exportRecipient(string $subject):?string
+    {
+        if($this->store===null)throw new \LogicException('Store unavailable');
+        return $this->store->getDestination($subject);
+    }
     public function linked(string $subject):bool
     {
         if($this->store===null)throw new \LogicException('Store unavailable');
