@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/reg-release-plan.php';
+require __DIR__.'/reg-installed-preview.php';
 require __DIR__.'/reg-bootstrap-publish.php';
 $root = dirname(__DIR__);
 $target = str_repeat('a',40);
@@ -28,6 +29,31 @@ try {
     $public=bootstrapPublicFiles($tmp,$target);
     if (array_keys($public)!==['index.php','register.php','legal.php','telegram-webhook.php','registration-client.js','registration-ui.js']
         || !str_contains($public['index.php'],$target.'/public/index.php')) throw new RuntimeException('Public allowlist mismatch');
+    $home=realpath($tmp).'/fixture';
+    $private=$home.'/myvocaldiary-private';
+    $web=$home.'/www/myvocaldiary.ru';
+    $source=$private.'/releases/'.$target.'/public';
+    mkdir($source,0700,true);
+    mkdir($web,0700,true);
+    $hashes=[];
+    foreach ($public as $name=>$contents) {
+        file_put_contents($web.'/'.$name,$contents);
+        copy($tmp.'/public/'.$name,$source.'/'.$name);
+        $hashes[$name]=hash('sha256',$contents);
+    }
+    file_put_contents($private.'/installed-release.json',json_encode(['version'=>1,'target'=>$target,'public_files'=>$hashes]));
+    ksort($hashes);
+    if (installedFiles($home,$target)!==$hashes) throw new LogicException('Inventory mismatch');
+    mkdir($private.'/releases/'.str_repeat('b',40).'/public',0700,true);
+    try {
+        installedFiles($home,str_repeat('b',40));
+        throw new LogicException('Wrong SHA accepted');
+    } catch (RuntimeException $e) { if ($e->getMessage()!=='Unexpected release') throw $e; }
+    file_put_contents($web.'/index.php','changed');
+    try {
+        installedFiles($home,$target);
+        throw new LogicException('Public drift accepted');
+    } catch (RuntimeException $e) { if ($e->getMessage()!=='File drift') throw $e; }
     file_put_contents($tmp.'/public/registration-client.js','tampered');
     if (releasePlan($tmp,'BOOTSTRAP',$target)===$a) throw new RuntimeException('Tampered package accepted');
 } finally {

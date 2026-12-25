@@ -1,7 +1,7 @@
 # REG.RU delivery — MyVocalDiary
 
 Issue #8. Separate MyVocalDiary infrastructure; never target MySportDiary paths.
-Scope: first installation (BOOTSTRAP). Registration must remain disabled on the public server until legal and delivery gates are reviewed. Preview means **read-only deployment evidence**, not a public test registration environment.
+Apply supports BOOTSTRAP only. For read-only Preview of an existing installation, enter the candidate branch HEAD in reviewed_sha and the current installed-release.json target in baseline. The initial default is 655421611d8a1bb2af6fdc6b6da48ae9ff976c77. Verify it before each run. Preview checks the six public hashes against the marker and compares migration history with the candidate. Review pending IDs in the summary. The installed artifact cannot authorize bootstrap Apply. The original empty-schema receipt is not a current database backup. For first installation only, explicitly enter BOOTSTRAP. Registration must remain disabled on the public server until legal and delivery gates are reviewed. Preview means **read-only deployment evidence**, not a public test registration environment.
 
 ## Verified earlier milestones
 
