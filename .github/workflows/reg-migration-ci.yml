@@ -39,7 +39,9 @@ jobs:
       - run: composer validate --no-check-publish
       - run: composer install --no-dev --no-interaction --no-plugins --no-scripts --prefer-dist
       - run: |
+          set -e
           for f in scripts/reg-*.php; do php -l "$f"; done
+          for f in scripts/reg-*.sh; do bash -n "$f"; done
           php scripts/reg-backup-test.php
           php scripts/reg-release-plan-test.php
           php scripts/reg-migration-test.php
