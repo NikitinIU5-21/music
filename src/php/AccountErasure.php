@@ -27,6 +27,8 @@ final class AccountErasure
                 if(!$guard($s,$pdo))return false;
                 $q=$pdo->prepare('DELETE FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
                 $q->execute([$s['applicationId'],$s['subjectId']]);
+                $q=$pdo->prepare('DELETE FROM shared_auth_onboarding_sessions WHERE application_id=? AND subject_id=?');
+                $q->execute([$s['applicationId'],$s['subjectId']]);
                 return true;
             });
         return $final->erase($scope);
