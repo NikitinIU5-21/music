@@ -1,0 +1,38 @@
+export class RegistrationClient {
+    #csrf = null;
+    #versions = null;
+    async initialize() {
+        const response = await fetch('./register.php', {credentials:'same-origin',cache:'no-store'});
+        if (!response.ok) throw new Error('Регистрация пока недоступна');
+        const data = await response.json();
+        if (!data.csrf || !data.documentVersions) throw new Error('Регистрация пока недоступна');
+        this.#csrf = data.csrf;
+        this.#versions = data.documentVersions;
+        return {...this.#versions};
+    }
+    async #send(payload) {
+        if (!this.#csrf) throw new Error('Сначала откройте форму регистрации');
+        const response = await fetch('./register.php', {
+            method:'POST',credentials:'same-origin',cache:'no-store',
+            headers:{'Content-Type':'application/json','X-CSRF-Token':this.#csrf},
+            body:JSON.stringify(payload)
+        });
+        if (!response.ok) throw new Error('Не удалось выполнить операцию. Проверьте данные и повторите попытку.');
+        return response.json();
+    }
+    async register({displayName,password,passwordRepeat,role,terms,personalData}) {
+        if (terms !== true || personalData !== true || !this.#versions) throw new Error('Необходимо принять обязательные документы');
+        const result = await this.#send({action:'register',displayName,password,passwordRepeat,role,consents:{
+            terms:{accepted:true,version:this.#versions.terms},
+            personal_data_consent:{accepted:true,version:this.#versions.personal_data_consent}
+        }});
+        await this.initialize();
+        return result;
+    }
+    issue(contact) { return this.#send({action:'issue_contact',contact}); }
+    async confirm(code) {
+        const result = await this.#send({action:'confirm_contact',code});
+        await this.initialize();
+        return result;
+    }
+}
