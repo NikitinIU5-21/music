@@ -27,6 +27,10 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   [[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' "${MVD_TEST_ORIGIN%/}/legal.php?type=privacy&version=missing") == 404 ]]
 fi
 payload=$(jq -c '{action:"register",displayName:"Synthetic HTTP test",password:"synthetic-pass-123",passwordRepeat:"synthetic-pass-123",role:"student",consents:{terms:{accepted:true,version:.documentVersions.terms},personal_data_consent:{accepted:true,version:.documentVersions.personal_data_consent}}}' "$tmp/state")
+post 401 '{"action":"notification_link_status"}'
+post 401 '{"action":"begin_notification_link"}'
+post 401 '{"action":"confirm_notification_link"}'
+post 401 '{"action":"unlink_notification"}'
 post 401 '{"action":"consent_history"}'
 post 401 '{"action":"export_personal_data"}'
 post 401 '{"action":"request_account_deletion","confirmed":true}'
@@ -36,6 +40,10 @@ post 400 "$payload" invalid
 post 201 "$payload"
 get
 jq -e '.scope=="onboarding"' "$tmp/state" >/dev/null
+post 401 '{"action":"notification_link_status"}'
+post 401 '{"action":"begin_notification_link"}'
+post 401 '{"action":"confirm_notification_link"}'
+post 401 '{"action":"unlink_notification"}'
 post 200 '{"action":"get_profile"}'
 jq -e '.profile.displayName=="Synthetic HTTP test" and .profile.role=="student"' "$tmp/response" >/dev/null
 post 400 '{"action":"update_profile","displayName":""}'
@@ -72,6 +80,8 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   post 200 '{"action":"export_personal_data","subjectId":"other"}'
   jq -e --arg contact "$MVD_TEST_CONTACT" '.role=="student" and .auth.account.displayName=="Before activation" and (.auth.contacts|any(.value==$contact)) and (.consentHistory|length==2)' "$tmp/response" >/dev/null
   jq -e '[..|objects|keys[]]|all(.!="passwordHash" and .!="envelope" and .!="token")' "$tmp/response" >/dev/null
+  post 401 '{"action":"begin_notification_link","contact":"unknown@example.test","password":"wrong-password"}'
+  post 401 '{"action":"unlink_notification","contact":"unknown@example.test","password":"wrong-password","confirmed":true}'
   post 200 '{"action":"update_profile","displayName":"After activation"}'
   post 200 '{"action":"logout"}'
   get
