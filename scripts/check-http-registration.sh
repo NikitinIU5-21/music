@@ -14,7 +14,7 @@ post() {
   local expected=$1 payload=$2 token=${3:-$csrf}
   local actual
   actual=$(curl --silent --show-error --cookie "$tmp/cookies" --cookie-jar "$tmp/cookies" -H "Origin: $MVD_TEST_ORIGIN" -H 'Content-Type: application/json' -H "X-CSRF-Token: $token" --data "$payload" -o "$tmp/response" -w '%{http_code}' "$url")
-  [[ "$actual" == "$expected" ]] || { echo "Expected HTTP $expected, got $actual"; exit 1; }
+  [[ "$actual" == "$expected" ]] || { echo "Action $(jq -r '.action // "register"' <<<"$payload"): expected HTTP $expected, got $actual"; jq -c '{error:.error}' "$tmp/response"; exit 1; }
 }
 get
 jq -e '.scope=="guest"' "$tmp/state" >/dev/null
