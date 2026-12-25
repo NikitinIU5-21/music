@@ -6,7 +6,7 @@ function releasePlan(string $root, string $baseline, string $target): array {
         throw new RuntimeException('Invalid release identifiers');
     }
     $files = [];
-    foreach (['public','src','database','vendor','prototype/registration'] as $dir) {
+    foreach (['public','src','database','vendor','prototype/registration','scripts'] as $dir) {
         $base = $root.'/'.$dir;
         if (!is_dir($base) || is_link($base)) throw new RuntimeException('Missing release root');
         $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST);
@@ -21,7 +21,7 @@ function releasePlan(string $root, string $baseline, string $target): array {
             $files[$name] = $hash;
         }
     }
-    foreach (['composer.json','composer.lock','scripts/reg-migrations.json'] as $name) {
+    foreach (['composer.json','composer.lock'] as $name) {
         if (!is_file($root.'/'.$name) || is_link($root.'/'.$name)) throw new RuntimeException('Required release file missing');
         $files[$name] = hash_file('sha256',$root.'/'.$name);
     }
