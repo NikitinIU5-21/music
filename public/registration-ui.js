@@ -60,9 +60,32 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     });
     const logout=document.querySelector('#profile button');
     logout.onclick=()=>run(async()=>{await client.logout();show('home');});
+    const url=new URL(location.href);
+    const resetToken=url.searchParams.get('token');
+    if(resetToken!==null){url.searchParams.delete('token');history.replaceState(null,'',url.pathname+url.search+url.hash);}
+    $('recovery-form').addEventListener('submit',e=>{
+        e.preventDefault();
+        if(!e.currentTarget.reportValidity())return;
+        run(async()=>{
+            await client.requestRecovery($('recovery-contact').value);
+            status('Если контакт подтверждён, мы отправим ссылку для восстановления.');
+        });
+    });
+    $('reset-form').addEventListener('submit',e=>{
+        e.preventDefault();
+        if(!e.currentTarget.reportValidity())return;
+        const password=$('new-password').value,repeat=$('new-password-repeat').value;
+        if(password!==repeat){status('Пароли не совпадают.');return;}
+        run(async()=>{
+            await client.resetPassword(resetToken,password,repeat);
+            show('login');
+            status('Пароль изменён. Войдите с новым паролем.');
+        });
+    });
     run(async()=>{
         await client.initialize();
         if(client.scope==='authenticated')profile();
         else if(client.scope==='onboarding')show('confirm-contact');
+        else if(resetToken&&/^[a-f0-9]{64}$/.test(resetToken))show('reset-password');
     });
 }
