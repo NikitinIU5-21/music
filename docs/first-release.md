@@ -1,2 +1,6 @@
 # First release: registration and login
 Deliver a closed REG.RU test site before implementing calendar or student relationships. Scope: landing, registration, login, role selection, minimal profile, logout. Password minimum 8. Email or phone; deferred email verification remains a requirement. No CRM, billing, calendar or audio features in this release. Complete necessary auth security and persistence, build responsive UI, run CI, deploy test Preview, manually accept on phone and desktop, fix defects, then request approval for production. No real personal data until security and privacy gates pass. Do not expand Shared Platform beyond immediate consumer needs.
+
+## Контрольная точка 25.12.2026
+
+Целевой стек PHP/MySQL на REG.RU; файлы в будущем на Dell. Render отменён. Shared Platform c3a1ac9. CI #147 (51790822009) подтвердил регистрацию, Consent Core, подтверждение email/телефона с имитацией доставки, вход, отзыв сессий, восстановление пароля и лимиты входа. Ограниченный кабинет добавлен на уровне интерфейса. Не подтверждены сквозные HTTP/браузерные сценарии, редактирование профиля, утвержденные юридические тексты и соответствие их digest, реальные каналы доставки и жизненный цикл ПД. Развертывание и инфраструктура не затронуты.
