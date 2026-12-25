@@ -96,8 +96,41 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         };
         $(id).append(button);deletionButtons.push(button);
     }
+    const notificationForm=document.createElement('form');
+    const heading=document.createElement('h3');heading.textContent='Telegram-уведомления';
+    const notificationState=document.createElement('p');notificationState.textContent='Проверить подключение';
+    const contact=document.createElement('input');contact.placeholder='Подтверждённая почта или телефон';contact.autocomplete='username';
+    const password=document.createElement('input');password.type='password';password.placeholder='Текущий пароль';password.autocomplete='current-password';
+    const code=document.createElement('input');code.placeholder='Код из Telegram';code.inputMode='numeric';code.maxLength=6;code.hidden=true;
+    const link=document.createElement('a');link.textContent='Открыть Telegram';link.target='_blank';link.rel='noopener noreferrer';link.hidden=true;
+    const makeButton=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>run(fn);return b;};
+    const clearLink=()=>{link.hidden=true;link.removeAttribute('href');code.hidden=true;code.value='';};
+    const credentials=()=>{const fields={contact:contact.value.trim(),password:password.value};password.value='';return fields;};
+    const refreshLink=async()=>{const result=await client.notificationLink('notification_link_status');notificationState.textContent=result.linked?'Telegram подключён':'Telegram не подключён';};
+    const check=makeButton('Проверить статус',refreshLink);
+    const begin=makeButton('Подключить Telegram',async()=>{
+        clearLink();
+        const result=await client.notificationLink('begin_notification_link',credentials());
+        const url=new URL(result.url);if(url.origin!=='https://t.me')throw new Error('Некорректная ссылка Telegram');
+        link.href=url.href;link.hidden=false;code.hidden=false;
+        status('Откройте Telegram, получите код и повторно введите пароль для подтверждения.');
+    });
+    const confirm=makeButton('Подтвердить подключение',async()=>{
+        if(!/^[0-9]{6}$/.test(code.value))throw new Error('Введите шестизначный код.');
+        await client.notificationLink('confirm_notification_link',{...credentials(),code:code.value,confirmed:true});
+        clearLink();await refreshLink();
+    });
+    const unlink=makeButton('Отключить Telegram',async()=>{
+        if(!window.confirm('Отключить Telegram-уведомления?'))return;
+        await client.notificationLink('unlink_notification',{...credentials(),confirmed:true});
+        clearLink();await refreshLink();
+    });
+    notificationForm.addEventListener('submit',e=>e.preventDefault());
+    notificationForm.append(heading,notificationState,check,contact,password,begin,link,code,confirm,unlink);
+    $('profile').append(notificationForm);
     const loadProfile=async id=>{
         histories.forEach(clear=>clear());
+        notificationForm.reset();clearLink();notificationState.textContent='Проверить подключение';
         const fields=profileForms.get(id);
         fields.form.hidden=true;
         const data=await client.getProfile();
