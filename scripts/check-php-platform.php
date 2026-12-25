@@ -220,7 +220,7 @@ if($telegramRecovery->finish($binding,$recoveryClaim['challenge'],$phone,'192.0.
 echo "Telegram product recovery passed\n";
 
 $resetService=\MyVocalDiary\RegistrationBootstrap::recovery($config);
-$changed=$resetService->redeem(array_replace($resetInput,['token'=>$reset['token'],'newPassword'=>'new-synthetic-passphrase','repeatPassword'=>'new-synthetic-passphrase']),'192.0.2.113');
+$changed=$resetService->redeem(array_replace($resetInput,['token'=>$reset['token'],'newPassword'=>'new-synthetic-passphrase','passwordRepeat'=>'new-synthetic-passphrase']),'192.0.2.113');
 if(!$changed['reset'])throw new RuntimeException('Telegram password reset failed');
 $loginService=\MyVocalDiary\RegistrationBootstrap::login($config);
 if($loginService->login(['contact'=>$phone,'password'=>$input['password']],'192.0.2.113')['authenticated'])throw new RuntimeException('Old password accepted');
