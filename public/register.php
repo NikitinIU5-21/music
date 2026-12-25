@@ -234,6 +234,7 @@ try{
         if(!$verified['activated'])respond(400,['error'=>'contact_not_confirmed']);
         if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
         $_SESSION=['authToken'=>$verified['token'],'csrf'=>bin2hex(random_bytes(32))];
+        clearResumeCookie();
         respond(200,['activated'=>true,'scope'=>'authenticated']);
     }
     if($action!=='register')respond(400,['error'=>'invalid_action']);
