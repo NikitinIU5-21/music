@@ -117,3 +117,18 @@ if(!$phoneVerified['activated'])throw new RuntimeException('Phone activation fai
 $phoneLogin=$login->login(['contact'=>'+1 (202) 555-0123','password'=>$input['password']],'192.0.2.4');
 if(!$phoneLogin['authenticated'])throw new RuntimeException('Phone login failed');
 echo "Verified phone registration and login passed\n";
+
+$resetDelivery=null;
+$config['passwordResetUrl']='https://test.example.test/';
+$config['deliverPasswordReset']=static function(array $message)use(&$resetDelivery):bool{$resetDelivery=$message;return true;};
+$recovery=\MyVocalDiary\RegistrationBootstrap::recovery($config);
+$recovery->request(['contact'=>'synthetic@example.test'],'192.0.2.5');
+if(!is_array($resetDelivery)||!isset($resetDelivery['resetUrl']))throw new RuntimeException('Reset delivery missing');
+parse_str((string)parse_url($resetDelivery['resetUrl'],PHP_URL_QUERY),$query);
+$resetInput=['token'=>$query['token']??'','newPassword'=>'new-test-passphrase','passwordRepeat'=>'new-test-passphrase'];
+if(!$recovery->redeem($resetInput,'192.0.2.5')['reset'])throw new RuntimeException('Password reset failed');
+if($recovery->redeem($resetInput,'192.0.2.5')['reset'])throw new RuntimeException('Reset token reused');
+if($accountSessions->scope(['authToken'=>$good['token']])!=='guest')throw new RuntimeException('Old session survived reset');
+if($login->login(['contact'=>'synthetic@example.test','password'=>$input['password']],'192.0.2.5')['authenticated'])throw new RuntimeException('Old password accepted');
+if(!$login->login(['contact'=>'synthetic@example.test','password'=>$resetInput['newPassword']],'192.0.2.5')['authenticated'])throw new RuntimeException('New password rejected');
+echo "Password recovery lifecycle passed\n";
