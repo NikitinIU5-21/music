@@ -206,3 +206,15 @@ if(!$activated['activated'])throw new RuntimeException('Telegram activation fail
 if($accountSessions->scope(['authToken'=>$activated['token']])!=='authenticated')throw new RuntimeException('Telegram session missing');
 if($telegram->finish($pendingTelegram['token'],$issued['challenge'],$phone,'192.0.2.111')['activated'])throw new RuntimeException('Telegram replay accepted');
 echo "Telegram product registration passed\n";
+
+$telegramRecovery=\MyVocalDiary\RegistrationBootstrap::telegramRecovery($config);
+$binding=bin2hex(random_bytes(32));
+$recoveryClaim=$telegramRecovery->issue($binding,$phone,'192.0.2.112');
+if(!$recoveryClaim)throw new RuntimeException('Telegram recovery link missing');
+if($telegramRecovery->finish($binding,$recoveryClaim['challenge'],$phone,'192.0.2.112')!==null)throw new RuntimeException('Unproved recovery accepted');
+if(!$proof->claim($recoveryClaim['challenge'],'1234567')||!$proof->proveContact($update))throw new RuntimeException('Recovery proof failed');
+if($telegramRecovery->finish(str_repeat('0',64),$recoveryClaim['challenge'],$phone,'192.0.2.112')!==null)throw new RuntimeException('Wrong recovery binding accepted');
+$reset=$telegramRecovery->finish($binding,$recoveryClaim['challenge'],$phone,'192.0.2.112');
+if(!$reset||!isset($reset['token']))throw new RuntimeException('Telegram reset missing');
+if($telegramRecovery->finish($binding,$recoveryClaim['challenge'],$phone,'192.0.2.112')!==null)throw new RuntimeException('Recovery replay accepted');
+echo "Telegram product recovery passed\n";
