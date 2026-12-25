@@ -4,6 +4,7 @@ const client=new RegistrationClient();
 if(document.documentElement.dataset.liveRegistration==='true'){
     let busy=false;
     let pendingContact='';
+    let initialized=false;
     const status=message=>{$('status').textContent=message;};
     const run=async task=>{
         if(busy)return;
@@ -19,7 +20,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         if(!form.reportValidity()||!checkMatch(true))return;
         run(async()=>{
             const contact=$('registration-contact').value;
-            await client.initialize();
+            if(!initialized)throw new Error('Обновите страницу перед регистрацией.');
             await client.register({displayName:$('registration-name').value,
                 password:form.querySelector('input[type=password]').value,
                 passwordRepeat:$('repeat-password').value,role:$('registration-role').value,
@@ -89,6 +90,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     });
     run(async()=>{
         await client.initialize();
+        initialized=true;
         if(client.scope==='authenticated')profile();
         else if(client.scope==='onboarding')show('onboarding');
         else if(resetToken&&/^[a-f0-9]{64}$/.test(resetToken))show('reset-password');
