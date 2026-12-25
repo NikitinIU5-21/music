@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id);
 const client=new RegistrationClient();
 if(document.documentElement.dataset.liveRegistration==='true'){
     let busy=false;
+    let pendingContact='';
     const status=message=>{$('status').textContent=message;};
     const run=async task=>{
         if(busy)return;
@@ -23,11 +24,14 @@ if(document.documentElement.dataset.liveRegistration==='true'){
                 password:form.querySelector('input[type=password]').value,
                 passwordRepeat:$('repeat-password').value,role:$('registration-role').value,
                 terms:$('accept-terms').checked,personalData:$('accept-personal-data').checked});
-            show('confirm-contact');
-            $('confirmation-contact').value=contact;
+            pendingContact=contact;
+            show('onboarding');
             status('Предварительный аккаунт создан. Запросите код подтверждения.');
         });
     });
+    $('open-confirmation').onclick=()=>{show('confirm-contact');$('confirmation-contact').value=pendingContact;};
+    $('back-onboarding').onclick=()=>{pendingContact=$('confirmation-contact').value;show('onboarding');};
+    $('onboarding-logout').onclick=()=>run(async()=>{await client.logout();pendingContact='';show('home');});
     const issue=()=>run(async()=>{
         if(!$('confirmation-contact').reportValidity())return;
         await client.issue($('confirmation-contact').value);
@@ -85,7 +89,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     run(async()=>{
         await client.initialize();
         if(client.scope==='authenticated')profile();
-        else if(client.scope==='onboarding')show('confirm-contact');
+        else if(client.scope==='onboarding')show('onboarding');
         else if(resetToken&&/^[a-f0-9]{64}$/.test(resetToken))show('reset-password');
     });
 }
