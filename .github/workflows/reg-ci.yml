@@ -35,7 +35,7 @@ jobs:
           status=$?
           set -e
           test "$status" = 1
-          [[ "$output" =~ ^PREFLIGHT_FAILED\ stage=[a-z_]+$ ]]
+          [[ "$output" =~ ^PREFLIGHT_FAILED\ stage=[a-z_]+\ exception=[A-Za-z][A-Za-z0-9_]{0,63}(\ sqlstate=[A-Z0-9]{5})?$ ]]
       - name: Reject missing SSH credentials
         run: |
           if env -i PATH="$PATH" bash scripts/reg-preflight.sh >/dev/null 2>&1; then
