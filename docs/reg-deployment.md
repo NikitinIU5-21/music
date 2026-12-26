@@ -1,28 +1,26 @@
 # REG.RU delivery — MyVocalDiary
 
-> Актуальный установленный релиз: `30d9aef85a9a9f6aaddf060f6275bc98ae057be1`, Apply #51869084479. Для установленного приложения использовать только installed code-only workflow; регистрация выключена. См. [MASTER-PLAN](MASTER-PLAN.md).
+> Актуальный установленный релиз: `37abeb0318a79c3001204a0fe8eeb4bbdcec4a1a`, Installed Apply #51928070511. Регистрация backend включена; публичный UI пока выключен (`liveRegistrationUi` отсутствует). См. [MASTER-PLAN](MASTER-PLAN.md).
 
 
 MyVocalDiary has an existing installed release. Do not run BOOTSTRAP against it. Keep this app isolated from MySportDiary.
 
 ## Current rollout
 
-- Installed baseline: `655421611d8a1bb2af6fdc6b6da48ae9ff976c77`.
+- Installed baseline: `37abeb0318a79c3001204a0fe8eeb4bbdcec4a1a`.
 - Candidate: see the current head of PR #12; rerun installed Preview for that exact SHA before publication.
 - The previous read-only installed Preview #51861297425 found 27 tables and zero pending migrations. It was for an earlier candidate and is not approval to deploy a newer SHA.
-- Registration remains disabled in production until the registration release passes manual acceptance and is explicitly approved.
+- Backend registration is enabled for pending/onboarding; public registration UI is not enabled until the UI fix is installed and `liveRegistrationUi=true` is set separately.
 - The current registration release does not add database migrations. If a future Preview reports pending migrations, stop and review them separately.
 
 ## Release process
 
-1. Review PR #12 and confirm CI on its current head.
-2. Run REG.RU Deploy Preview from the feature branch with:
-   - `reviewed_sha`: exact current PR head SHA;
-   - `baseline`: `655421611d8a1bb2af6fdc6b6da48ae9ff976c77`.
-3. Confirm Preview reports the same installed baseline, six unchanged public entrypoint hashes, 27 tables, and zero pending migrations.
-4. Manually accept the registration flow and legal documents.
+1. Review the current main candidate and confirm CI.
+2. Run REG.RU Deploy Preview with `reviewed_sha` equal to the exact main SHA and `baseline=37abeb0318a79c3001204a0fe8eeb4bbdcec4a1a`.
+3. Read-only preflight must accept the live backend registration flag and report all three flag states without changing them.
+4. Confirm the installed baseline, six unchanged public entrypoint hashes, 27 tables, and zero pending migrations.
 5. Publish the exact reviewed Preview artifact only after separate explicit approval. Do not use the bootstrap Apply workflow against this installed release.
-6. Keep registration flags disabled until publication is verified. Then enable registration separately, after the manual checks.
+6. After Installed Apply, enable `liveRegistrationUi=true` separately and manually accept the public UI and all four legal links.
 
 ## Registration rollout behavior
 
