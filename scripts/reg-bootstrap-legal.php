@@ -43,6 +43,6 @@ function publishBootstrapLegalDocuments(PDO $pdo,array $config): void {
     foreach($current as $document)$byType[$document['document_type']]=$document;
     foreach(MVD_BOOTSTRAP_LEGAL_HASHES as $type=>$expected){
         $document=$byType[$type]??null;
-        if(!is_array($document)||($document['version']??null)!==MVD_BOOTSTRAP_LEGAL_VERSION||!hash_equals($expected,(string)($document['sha256']??'')))throw new RuntimeException('Legal registry verification failed: '.$type);
+        if(!is_array($document)||($document['document_version']??null)!==MVD_BOOTSTRAP_LEGAL_VERSION||!hash_equals($expected,(string)($document['document_digest']??'')))throw new RuntimeException('Legal registry verification failed: '.$type);
     }
 }
