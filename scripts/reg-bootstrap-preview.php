@@ -9,6 +9,7 @@ function bootstrapPreview(PDO $pdo, string $home): array {
     $config=$private.'/app-config.php';
     if(is_link($config)||!is_file($config)||(fileperms($config)&0777)!==0600)throw new RuntimeException('Unsafe configuration');
     if(file_exists($private.'/installed-release.json')||is_link($private.'/installed-release.json'))throw new RuntimeException('Managed release already exists');
+    if(file_exists($private.'/app-config-runtime.php')||is_link($private.'/app-config-runtime.php'))throw new RuntimeException('Runtime activation config already exists');
     if(is_dir($private.'/releases')||is_link($private.'/releases'))throw new RuntimeException('Unexpected release directory');
     if(is_dir($private.'/backups')||is_link($private.'/backups'))throw new RuntimeException('Unexpected backup directory');
     if($pdo->query('SELECT DATABASE()')->fetchColumn()!=='u3753675_myvocaldiary')throw new RuntimeException('Unexpected database');
