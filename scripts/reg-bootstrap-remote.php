@@ -1,43 +1,42 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/reg-bootstrap-legal.php';
 function bootstrapPreview(PDO $pdo, string $home): array {
-    $private = $home.'/myvocaldiary-private';
-    $public = $home.'/www/myvocaldiary.ru';
-    foreach ([$private,$public] as $dir) {
-        if (is_link($dir) || realpath($dir) !== $dir || !is_dir($dir)) throw new RuntimeException('Unexpected deployment root');
+    $private=$home.'/myvocaldiary-private';
+    $public=$home.'/www/myvocaldiary.ru';
+    foreach([$private,$public] as $dir){
+        if(is_link($dir)||realpath($dir)!==$dir||!is_dir($dir))throw new RuntimeException('Unexpected deployment root');
     }
-    if (file_exists($private.'/installed-release.json') || is_link($private.'/installed-release.json')) {
-        throw new RuntimeException('Managed release already exists');
+    $config=$private.'/app-config.php';
+    if(is_link($config)||!is_file($config)||(fileperms($config)&0777)!==0600)throw new RuntimeException('Unsafe configuration');
+    if(file_exists($private.'/installed-release.json')||is_link($private.'/installed-release.json'))throw new RuntimeException('Managed release already exists');
+    if(is_dir($private.'/releases')||is_link($private.'/releases'))throw new RuntimeException('Unexpected release directory');
+    if(is_dir($private.'/backups')||is_link($private.'/backups'))throw new RuntimeException('Unexpected backup directory');
+    if($pdo->query('SELECT DATABASE()')->fetchColumn()!=='u3753675_myvocaldiary')throw new RuntimeException('Unexpected database');
+    if($pdo->query('SHOW FULL TABLES')->fetchAll()!==[])throw new RuntimeException('Bootstrap requires empty database');
+    foreach(['ROUTINES'=>'ROUTINE_SCHEMA','EVENTS'=>'EVENT_SCHEMA','TRIGGERS'=>'TRIGGER_SCHEMA'] as $kind=>$column){
+        $stmt=$pdo->prepare("SELECT COUNT(*) FROM information_schema.$kind WHERE $column = ?");
+        $stmt->execute(['u3753675_myvocaldiary']);
+        if((int)$stmt->fetchColumn()!==0)throw new RuntimeException('Unexpected database objects');
     }
-    if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== 'u3753675_myvocaldiary') throw new RuntimeException('Unexpected database');
-    if ($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) !== []) throw new RuntimeException('Bootstrap requires empty database');
-    $files = [];
-    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($public, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST);
-    foreach ($iterator as $file) {
-        if ($file->isLink()) throw new RuntimeException('Unexpected public symlink');
-        if ($file->isDir()) continue;
-        if (!$file->isFile()) throw new RuntimeException('Unexpected public entry');
-        $hash = hash_file('sha256',$file->getPathname());
-        if ($hash === false) throw new RuntimeException('Unreadable public file');
-        $files[substr($file->getPathname(),strlen($public)+1)] = $hash;
-    }
-    if (!isset($files['index.html'])) throw new RuntimeException('Existing landing page missing');
-    ksort($files,SORT_STRING);
-    return ['baseline'=>'BOOTSTRAP','public_files'=>$files,'table_count'=>0,'backup_required'=>true];
+    $entries=array_values(array_diff(scandir($public)?:[],['.','..']));
+    if($entries!==[])throw new RuntimeException('Public directory must be empty');
+    return ['baseline'=>'BOOTSTRAP','public_files'=>[],'table_count'=>0,'backup_required'=>false];
 }
 
-try {
-    $home = realpath(getenv('HOME'));
-    if ($home !== '/var/www/u3753675/data') throw new RuntimeException('Unexpected home');
-    $private = $home.'/myvocaldiary-private';
-    $path = $private.'/app-config.php';
-    if (is_link($path) || !is_file($path) || (fileperms($path)&0777)!==0600) throw new RuntimeException('Unsafe configuration');
+try{
+    $home=realpath(getenv('HOME'));
+    if($home!=='/var/www/u3753675/data')throw new RuntimeException('Unexpected home');
+    $private=$home.'/myvocaldiary-private';
+    $path=$private.'/app-config.php';
+    if(is_link($path)||!is_file($path)||(fileperms($path)&0777)!==0600)throw new RuntimeException('Unsafe config');
     require $private.'/preview/vendor/autoload.php';
-    $config = require $path;
-    if (($config['registrationEnabled']??null)!==false) throw new RuntimeException('Registration must be disabled');
-    $pdo = \MyVocalDiary\Database::connect($config['database']);
+    $config=require $path;
+    if(($config['emailDeliveryEnabled']??null)!==false||($config['telegramEnabled']??null)!==false)throw new RuntimeException('Delivery must remain disabled');
+    assertApprovedBootstrapLegalDocuments($config);
+    $pdo=\\MyVocalDiary\\Database::connect($config['database']);
     echo json_encode(bootstrapPreview($pdo,$home),JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES).PHP_EOL;
-} catch (Throwable $e) {
+}catch(Throwable $e){
     fwrite(STDERR,"BOOTSTRAP_PREVIEW_FAILED\n");
     exit(1);
 }
