@@ -45,7 +45,7 @@ try{
         foreach(['terms','personal_data_consent','privacy','cookies'] as $type)if(!isset($versions[$type]))respond(503,['error'=>'registration_unavailable']);
         $resumeCookie=$_COOKIE['__Host-mvd-resume']??'';
         $resumeAvailable=$scope==='guest'&&is_string($resumeCookie)&&preg_match('/\Ar1_[a-f0-9]{64}\z/D',$resumeCookie)===1;
-        respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope,'resumeAvailable'=>$resumeAvailable,'accountDeletionRequestsEnabled'=>($config['accountDeletionRequestsEnabled']??false)===true]);
+        respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope,'resumeAvailable'=>$resumeAvailable,'accountDeletionRequestsEnabled'=>($config['accountDeletionRequestsEnabled']??false)===true,'emailDeliveryEnabled'=>($config['emailDeliveryEnabled']??false)===true,'telegramEnabled'=>($config['telegramEnabled']??false)===true]);
     }
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){
         header('Allow: GET, POST');respond(405,['error'=>'method_not_allowed']);

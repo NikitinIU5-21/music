@@ -4,6 +4,8 @@ export class RegistrationClient {
     scope = 'guest';
     deletionEnabled = false;
     resumeAvailable = false;
+    emailDeliveryEnabled = false;
+    telegramEnabled = false;
     async initialize() {
         const response = await fetch('./register.php', {credentials:'same-origin',cache:'no-store'});
         if (!response.ok) throw new Error('Регистрация пока недоступна');
@@ -13,6 +15,8 @@ export class RegistrationClient {
         this.scope = data.scope || 'guest';
         this.deletionEnabled = data.accountDeletionRequestsEnabled === true;
         this.resumeAvailable = data.resumeAvailable === true;
+        this.emailDeliveryEnabled = data.emailDeliveryEnabled === true;
+        this.telegramEnabled = data.telegramEnabled === true;
         this.#versions = data.documentVersions;
         return {...this.#versions};
     }
