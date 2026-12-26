@@ -48,3 +48,8 @@ This preparation is infrastructure-only. It does not install the application or 
 ## Preview archive validation fix — 26.12.2026
 
 The previous Preview run failed with exit code 141 because `tar -tzf ... | grep -q ...` caused SIGPIPE under `set -o pipefail`. The archive check now writes the complete `tar -tzf` listing to a temporary file and uses `grep -Fqx` against that file. A remote EXIT trap removes both the uploaded archive and listing. The extraction and isolated Preview target remain unchanged.
+
+
+## Preview SSH variable-scope correction — 26.12.2026
+
+Preview run `51966010155` reached the remote preparation step and failed because the uploaded archive path variable was defined only in the GitHub runner shell, but referenced inside the remote SSH shell under `set -u`. The SSH command now initializes the same SHA-scoped `/tmp/mvd-preview-vendor-$GITHUB_SHA.tar.gz` path in the remote shell before validating and extracting it. No production config, public files, database or runtime flags are touched by this change.
