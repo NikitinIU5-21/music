@@ -43,3 +43,8 @@ The Preview workflow prepares only `myvocaldiary-private/preview/` before the re
 - removes the temporary upload after extraction.
 
 This preparation is infrastructure-only. It does not install the application or apply migrations. The subsequent remote inventory remains read-only and must confirm the empty Bootstrap baseline.
+
+
+## Preview archive validation fix — 26.12.2026
+
+The previous Preview run failed with exit code 141 because `tar -tzf ... | grep -q ...` caused SIGPIPE under `set -o pipefail`. The archive check now writes the complete `tar -tzf` listing to a temporary file and uses `grep -Fqx` against that file. A remote EXIT trap removes both the uploaded archive and listing. The extraction and isolated Preview target remain unchanged.
