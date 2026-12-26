@@ -9,7 +9,8 @@ try {
     $policyPath=$private.'/legal-policy-input.json';
     if(is_link($policyPath)||!is_file($policyPath)||(fileperms($policyPath)&0777)!==0600) throw new RuntimeException('Private policy input required');
     $policy=json_decode(file_get_contents($policyPath),true,512,JSON_THROW_ON_ERROR);
-    $source=$home.'/www/mysportdairy.ru/legal/terms.html';
+    $source=$home.'/www/mysportdiary.ru/legal/terms.html';
+    if(is_link($source)||!is_file($source)||!is_readable($source)) throw new RuntimeException('Approved operator source unavailable');
     $html=file_get_contents($source);
     if($html===false) throw new RuntimeException('Operator source unavailable');
     $drafts=renderLegalDrafts(__DIR__.'/../docs/legal-drafts',operatorFields($html)+legalPolicyFields($policy));
