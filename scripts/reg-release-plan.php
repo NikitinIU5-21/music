@@ -37,8 +37,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
     try {
         echo json_encode(releasePlan(dirname(__DIR__),$argv[1]??'', $argv[2]??''),JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES).PHP_EOL;
     } catch (Throwable $e) {
-        fwrite(STDERR,"RELEASE_PLAN_FAILED
-");
+        fwrite(STDERR,"RELEASE_PLAN_FAILED\n");
         exit(1);
     }
 }
