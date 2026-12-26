@@ -198,11 +198,19 @@ try{
     if($action==='login'){
         if(isset($_SESSION['onboardingToken'])||isset($_SESSION['authToken']))respond(409,['error'=>'session_exists']);
         $login=\MyVocalDiary\RegistrationBootstrap::login($config)->login($input,$request['source']);
-        if(!$login['authenticated'])respond(401,['error'=>'invalid_credentials']);
-        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
-        $_SESSION=['authToken'=>$login['token'],'csrf'=>bin2hex(random_bytes(32))];
-        clearResumeCookie();
-        respond(200,['authenticated'=>true,'scope'=>'authenticated']);
+        if($login['authenticated']??false){
+            if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+            $_SESSION=['authToken'=>$login['token'],'csrf'=>bin2hex(random_bytes(32))];
+            clearResumeCookie();
+            respond(200,['authenticated'=>true,'scope'=>'authenticated']);
+        }
+        if($login['onboarding']??false){
+            if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+            $_SESSION=['onboardingToken'=>$login['token'],'csrf'=>bin2hex(random_bytes(32))];
+            clearResumeCookie();
+            respond(200,['authenticated'=>false,'onboarding'=>true,'scope'=>'onboarding']);
+        }
+        respond(401,['error'=>'invalid_credentials']);
     }
     if($action==='issue_telegram'||$action==='confirm_telegram'){
         $token=$_SESSION['onboardingToken']??null;
