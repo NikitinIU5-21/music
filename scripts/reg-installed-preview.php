@@ -23,3 +23,14 @@ function installedFiles(string $home, string $expected): array {
     }
     return $files;
 }
+
+/** Read-only inventory: the current registration state is not an Apply approval. */
+function installedPreviewInventory(PDO $pdo, string $home, string $expected, array $plan, array $config): array {
+    // Registration is an explicit boolean; either state is valid for Preview.
+    if (!is_bool($config['registrationEnabled']??null)) throw new RuntimeException('Invalid registration flag');
+    if ($pdo->query('SELECT DATABASE()')->fetchColumn()!=='u3753675_myvocaldiary') throw new RuntimeException('Unexpected database');
+    $files = installedFiles($home,$expected);
+    $history = inspectMigrationJournal($pdo,$plan);
+    if ($history['bootstrap']) throw new RuntimeException('Installed migration journal required');
+    return ['baseline'=>$expected,'public_files'=>$files,'table_count'=>count($pdo->query('SHOW TABLES')->fetchAll()),'pending'=>array_column($history['pending'],'id'),'backup_required'=>true];
+}
