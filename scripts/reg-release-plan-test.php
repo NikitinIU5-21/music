@@ -63,4 +63,18 @@ try {
     }
     rmdir($tmp);
 }
+$preflight = file_get_contents(__DIR__.'/reg-preflight.php');
+foreach ([
+    '$config[\'registrationEnabled\'] ?? false',
+    '$config[\'liveRegistrationUi\'] ?? false',
+    '$config[\'legalDocumentsPublished\'] ?? false',
+    'REGISTRATION_ENABLED=',
+    'LIVE_REGISTRATION_UI_ENABLED=',
+    'LEGAL_DOCUMENTS_PUBLISHED='
+] as $needle) {
+    if (!str_contains($preflight,$needle)) throw new RuntimeException('Missing live-state preflight assertion: '.$needle);
+}
+if (str_contains($preflight, "Registration must be disabled")) {
+    throw new RuntimeException('Preview still rejects enabled registration');
+}
 echo "RELEASE_PLAN_TEST_OK\n";
