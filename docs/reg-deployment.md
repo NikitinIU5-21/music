@@ -1,5 +1,8 @@
 # REG.RU delivery — MyVocalDiary
 
+> Актуальный установленный релиз: `30d9aef85a9a9f6aaddf060f6275bc98ae057be1`, Apply #51869084479. Для установленного приложения использовать только installed code-only workflow; регистрация выключена. См. [MASTER-PLAN](MASTER-PLAN.md).
+
+
 MyVocalDiary has an existing installed release. Do not run BOOTSTRAP against it. Keep this app isolated from MySportDiary.
 
 ## Current rollout
