@@ -43,3 +43,16 @@ Status: implementation prepared against merged Shared Platform commit `7ad69a47f
 - Multiple pending accounts can request proof for the same unverified destination; verified ownership is never displaced.
 - 30-day cleanup removes pending account, role profile and onboarding credentials, while preserving active and verified accounts.
 - All existing email/Telegram verification, active login, password recovery, consent history and UI behavior remain unchanged.
+
+
+## Superseding user decision — 2026-12-26
+
+The earlier continuation-cookie-only login and separate «Продолжить регистрацию» UI described above are superseded for Bootstrap #1:
+- A pending user logs in through the ordinary «Войти» form using the same email/phone and password.
+- The server issues only an onboarding-scoped session; no normal authenticated scope is granted before contact verification.
+- No separate continuation button, form or screen is shown.
+- Contact/password login for a pending account is explicitly allowed, but only to reach the restricted status/confirmation area. This supersedes the earlier sentence prohibiting contact-based password login before verification.
+- The 7-day continuation cookie is not a prerequisite for pending login and must not be presented as a separate user flow. Existing cookie internals may be retained only if they do not interfere with ordinary login; no UI exposes them.
+- For Bootstrap #1, the pending screen is limited to account/contact status and confirmation information. Profile editing, consent history, export, deletion and notification controls are not available in this scope.
+- Email/Telegram delivery and actual proof/activation are deferred to the next release.
+See [Issue #11](https://github.com/NikitinIU5-21/music/issues/11) and [first-release.md](first-release.md).
