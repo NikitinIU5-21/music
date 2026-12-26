@@ -32,8 +32,10 @@ try {
         'Missing migration',
         'Unreadable migration',
     ];
-    $reason = in_array($e->getMessage(), $known, true)
-        ? $e->getMessage()
+    $message = $e->getMessage();
+    $safeReleaseMarker = preg_match('/^Unexpected release: version=(null|[0-9]+|true|false|"[^"\\\\r\\\\n]*") target=(null|[0-9a-f]{40}|true|false|"[^"\\\\r\\\\n]*")$/D', $message) === 1;
+    $reason = in_array($message, $known, true) || $safeReleaseMarker
+        ? $message
         : 'Unexpected exception: '.get_class($e);
     fwrite(STDERR, "INSTALLED_PREVIEW_FAILED: ".$reason.PHP_EOL);
     exit(1);
