@@ -20,6 +20,19 @@ function approvedInstalledPackage(string $report,string $source,string $target,s
     if (($inventory['baseline']??null)!==$baseline || ($inventory['table_count']??null)!==27 || ($inventory['pending']??null)!==[] || ($inventory['backup_required']??null)!==true) throw new RuntimeException('Not a code-only Preview');
     return [$release,$inventory];
 }
+
+/**
+ * Code-only Apply may run with backend registration either enabled or disabled.
+ * Feature flags are configuration, not deployment inputs: validate their types
+ * and rely on the configuration hash guard to prove that Apply never changes them.
+ */
+function validateInstalledApplyConfig(array $config): void {
+    if (($config['applicationId']??null)!=='myvocaldiary') throw new RuntimeException('Invalid application config');
+    foreach (['registrationEnabled','liveRegistrationUi','legalDocumentsPublished'] as $flag) {
+        if (!is_bool($config[$flag]??null)) throw new RuntimeException('Invalid feature flag types');
+    }
+}
+
 function requireInstalledInventory(PDO $pdo,string $home,string $baseline,array $plan,array $approved): void {
     $history=inspectMigrationJournal($pdo,$plan);
     $actual=['baseline'=>$baseline,'public_files'=>installedFiles($home,$baseline),
@@ -43,7 +56,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME']??'')===__FILE__) {
         if (is_link($path)||!is_file($path)||(fileperms($path)&0777)!==0600) throw new RuntimeException('Unsafe configuration');
         $configHash=hash_file('sha256',$path);
         $config=require $path;
-        if (($config['applicationId']??null)!=='myvocaldiary' || ($config['registrationEnabled']??null)!==false) throw new RuntimeException('Registration must remain disabled');
+        validateInstalledApplyConfig($config);
         $guard=static function() use ($path,$configHash): void {
             if (!installedHash($path,$configHash) || (fileperms($path)&0777)!==0600) throw new RuntimeException('Configuration drift');
         };
