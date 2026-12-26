@@ -60,7 +60,7 @@ try{
     bootstrapEnsure(!str_contains($apply,'createBootstrapBackup')&&!str_contains($apply,'BACKUP_VERIFIED'));
     bootstrapEnsure(!str_contains($migrate,'Completed backup required')&&!str_contains($migrate,'$backupDir'));
     foreach(["'registrationEnabled'=>true","'liveRegistrationUi'=>true","'legalDocumentsPublished'=>true"] as $flag)bootstrapEnsure(str_contains($runtime,$flag));
-    bootstrapEnsure(str_contains($runtime,"'emailDeliveryEnabled']??null)!==false");
+    bootstrapEnsure(str_contains($runtime,"'emailDeliveryEnabled']??null")&&str_contains($runtime,"'telegramEnabled']??null"));
     echo "BOOTSTRAP_TEST_OK\n";
 }finally{
     $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($home,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
