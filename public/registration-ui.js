@@ -15,7 +15,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         finally{busy=false;buttons.forEach(b=>b.disabled=false);}
     };
     const profileForms=new Map();
-    for(const id of ['profile','onboarding']){
+    for(const id of ['profile']){
         const form=document.createElement('form');
         const label=document.createElement('label');
         label.textContent='Имя';
@@ -136,7 +136,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         const data=await client.getProfile();
         deletionButtons.forEach(button=>button.hidden=!client.deletionEnabled);
         fields.name.value=data.displayName||'';
-        fields.role.textContent='Роль: '+({teacher:'Педагог',student:'Ученик',both:'Педагог и ученик'}[data.role]||'');
+        fields.role.textContent='Роль: '+({teacher:'Педагог',student:'Ученик'}[data.role]||'');
         fields.form.hidden=false;
     };
     const refreshRegistration=async()=>{
@@ -145,14 +145,14 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         $('accept-personal-data').checked=false;
         const versions=await client.initialize();
         const contactDeliveryAvailable=client.emailDeliveryEnabled||client.telegramEnabled;
-        $('continue-registration').hidden=!(client.scope==='guest'&&client.resumeAvailable);
-        $('open-confirmation').hidden=!contactDeliveryAvailable;
+        $('open-confirmation').hidden=false;
+        $('confirmation-form').hidden=true;
+        $('resend-code').hidden=true;
+        $('confirmation-status').textContent='Отправка кодов и подтверждение контактов будут доступны в следующем релизе.';
         const recoveryEntry=document.querySelector('#login [data-view="recovery"]');
         if(recoveryEntry)recoveryEntry.hidden=!contactDeliveryAvailable;
         const onboardingDescription=$('#onboarding p');
-        if(onboardingDescription)onboardingDescription.textContent=contactDeliveryAvailable
-            ?'Ваш предварительный аккаунт создан. Подтвердите почту или телефон, чтобы завершить регистрацию.'
-            :'Предварительный аккаунт создан. Доставка подтверждений пока выключена; аккаунт остаётся в ограниченном режиме. Сохраните исходный пароль для продолжения регистрации в течение 7 дней.';
+        if(onboardingDescription)onboardingDescription.textContent='Предварительный аккаунт создан. Контакт не подтверждён. Доступны только состояние аккаунта и информация о подтверждении контакта.';
         for(const [type,id] of [['terms','terms-link'],['personal_data_consent','personal-data-link']]){
             const link=$(id);
             link.href='./legal.php?'+new URLSearchParams({type,version:versions[type]});
@@ -187,24 +187,11 @@ if(document.documentElement.dataset.liveRegistration==='true'){
                 terms:$('accept-terms').checked,personalData:$('accept-personal-data').checked});
             pendingContact=contact;
             show('onboarding');
-            await loadProfile('onboarding');
-            status(client.emailDeliveryEnabled||client.telegramEnabled?'Предварительный аккаунт создан. Теперь можно подтвердить контакт.':'Предварительный аккаунт создан. Доставка подтверждений пока выключена; аккаунт остаётся в ограниченном режиме. Сохраните исходный пароль для продолжения регистрации в течение 7 дней.');
+            status('Предварительный аккаунт создан. Контакт не подтверждён; доступ ограничен.');
         });
     });
-    $('continue-registration').onclick=()=>show('resume-registration');
-    $('resume-form').addEventListener('submit',e=>{
-        e.preventDefault();
-        if(!e.currentTarget.reportValidity())return;
-        run(async()=>{
-            await client.resumeRegistration($('resume-password').value);
-            $('resume-password').value='';
-            show('onboarding');
-            await loadProfile('onboarding');
-            status(client.emailDeliveryEnabled||client.telegramEnabled?'Вы вернулись в свой предварительный аккаунт. Продолжите подтверждение контакта.':'Вы вернулись в свой предварительный аккаунт. Доставка подтверждений пока выключена; доступ остаётся ограниченным.');
-        });
-    });
-    $('open-confirmation').onclick=()=>{show('confirm-contact');$('confirmation-contact').value=pendingContact;};
-    $('back-onboarding').onclick=()=>{pendingContact=$('confirmation-contact').value;show('onboarding');run(()=>loadProfile('onboarding'));};
+    $('open-confirmation').onclick=()=>show('confirm-contact');
+    $('back-onboarding').onclick=()=>show('onboarding');
     $('onboarding-logout').onclick=()=>run(async()=>{await client.logout();histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
     const telegramLink=document.createElement('a');
     telegramLink.target='_blank';telegramLink.rel='noopener noreferrer';
@@ -263,8 +250,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
             if(result.scope==='onboarding'){
                 pendingContact=loginContact;
                 show('onboarding');
-                await loadProfile('onboarding');
-                status('Вы вошли в предварительный аккаунт. Доступ остаётся ограниченным до подтверждения контакта.');
+                status('Вы вошли в предварительный аккаунт. Контакт не подтверждён; доступ ограничен.');
                 return;
             }
             await profile();
