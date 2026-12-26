@@ -53,6 +53,14 @@ jobs:
         run: |
           php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); foreach(array_keys($a["files"]) as $f) { if (!preg_match("~^[a-zA-Z0-9._/-]+$~D",$f) || str_starts_with($f,"/") || preg_match("~(^|/)\\.{1,2}(/|$)~",$f)) exit(1); echo $f,chr(0); }' "$RUNNER_TEMP/mvd-preview/release.json" > "$RUNNER_TEMP/mvd-files"
           tar --null -T "$RUNNER_TEMP/mvd-files" -czf "$RUNNER_TEMP/mvd-preview/bundle.tar.gz"
+      - name: Prepare isolated read-only Preview runtime
+        env:
+          MVD_SSH_HOST: ${{ secrets.MVD_SSH_HOST }}
+          MVD_SSH_PORT: ${{ secrets.MVD_SSH_PORT }}
+          MVD_SSH_USER: ${{ secrets.MVD_SSH_USER }}
+          MVD_SSH_KEY: ${{ secrets.MVD_SSH_KEY }}
+          MVD_SSH_KNOWN_HOSTS: ${{ secrets.MVD_SSH_KNOWN_HOSTS }}
+        run: bash scripts/reg-preview-prepare.sh
       - name: Read-only remote inventory
         env:
           MVD_SSH_HOST: ${{ secrets.MVD_SSH_HOST }}
