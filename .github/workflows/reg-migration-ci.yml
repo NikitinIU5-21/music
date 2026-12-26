@@ -44,6 +44,7 @@ jobs:
           for f in scripts/reg-*.sh; do bash -n "$f"; done
           php scripts/reg-backup-test.php
           php scripts/reg-release-plan-test.php
+          php scripts/reg-installed-preview-test.php
           php scripts/reg-installed-apply-test.php
           python3 scripts/reg-installed-artifact-test.py
           php scripts/reg-migration-test.php
