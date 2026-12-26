@@ -34,7 +34,7 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   done
   [[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' "${MVD_TEST_ORIGIN%/}/legal.php?type=privacy&version=missing") == 404 ]]
 fi
-payload=$(jq -c '{action:"register",displayName:"Synthetic HTTP test",password:"synthetic-pass-123",passwordRepeat:"synthetic-pass-123",role:"student",consents:{terms:{accepted:true,version:.documentVersions.terms},personal_data_consent:{accepted:true,version:.documentVersions.personal_data_consent}}}' "$tmp/state")
+payload=$(jq -c '{action:"register",displayName:"Synthetic HTTP test",contact:"pending-login@example.test",password:"synthetic-pass-123",passwordRepeat:"synthetic-pass-123",role:"student",consents:{terms:{accepted:true,version:.documentVersions.terms},personal_data_consent:{accepted:true,version:.documentVersions.personal_data_consent}}}' "$tmp/state")
 post 401 '{"action":"notification_link_status"}'
 post 401 '{"action":"begin_notification_link"}'
 post 401 '{"action":"confirm_notification_link"}'
@@ -102,13 +102,26 @@ post 409 "$payload"
 post 200 '{"action":"logout"}'
 get
 jq -e '.scope=="guest"' "$tmp/state" >/dev/null
+# Ordinary login resumes pending accounts with onboarding-only scope.
+pending_login=$(jq -nc '{action:"login",contact:"pending-login@example.test",password:"synthetic-pass-123"}')
+post 401 "$(jq -c '.password="wrong-synthetic-password"' <<<"$pending_login")"
+post 200 "$pending_login"
+get
+jq -e '.scope=="onboarding" and .resumeAvailable==false' "$tmp/state" >/dev/null
+post 200 '{"action":"get_profile"}'
+jq -e '.profile.displayName=="Synthetic HTTP test" and .profile.role=="student"' "$tmp/response" >/dev/null
+post 401 '{"action":"export_personal_data"}'
+post 200 '{"action":"logout"}'
+get
+jq -e '.scope=="guest"' "$tmp/state" >/dev/null
 echo 'HTTP registration, CSRF, onboarding and logout passed'
 
 # Optional synthetic delivery adapter; never use real email/SMS.
 if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   : "${MVD_TEST_CONTACT:?Synthetic contact required}"
   [[ "$MVD_TEST_CONTACT" == *@example.test ]] || exit 1
-  post 201 "$payload"
+  activated_payload=$(jq -c --arg contact "$MVD_TEST_CONTACT" '.contact=$contact' <<<"$payload")
+  post 201 "$activated_payload"
   get
   post 200 '{"action":"get_profile"}'
   jq -e '.profile.displayName=="Synthetic HTTP test"' "$tmp/response" >/dev/null
