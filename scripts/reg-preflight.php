@@ -13,7 +13,8 @@ try {
     foreach (['sodium','pdo_mysql','openssl','json'] as $extension) {
         if (!extension_loaded($extension)) throw new RuntimeException('Missing extension');
     }
-    $path = $private . '/app-config.php';
+    $runtime = $private . '/app-config-runtime.php';
+    $path = is_file($runtime) && !is_link($runtime) ? $runtime : $private . '/app-config.php';
     if (is_link($path) || !is_file($path) || (fileperms($path) & 0777) !== 0600) {
         throw new RuntimeException('Unsafe config permissions');
     }
