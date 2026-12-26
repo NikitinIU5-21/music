@@ -1,4 +1,7 @@
 # First release: registration and login
+
+> Актуальный статус 26.12.2026: объединённый код установлен, Apply #51869084479 успешен. Реальная доставка отложена, регистрация выключена, юридические документы не опубликованы. См. [MASTER-PLAN](MASTER-PLAN.md). Ниже — исторические контрольные точки.
+
 Deliver a closed REG.RU test site before implementing calendar or student relationships. Scope: landing, registration, login, role selection, minimal profile, logout. Password minimum 8. Email or phone; deferred email verification remains a requirement. No CRM, billing, calendar or audio features in this release. Complete necessary auth security and persistence, build responsive UI, run CI, deploy test Preview, manually accept on phone and desktop, fix defects, then request approval for production. No real personal data until security and privacy gates pass. Do not expand Shared Platform beyond immediate consumer needs.
 
 ## Контрольная точка 25.12.2026
