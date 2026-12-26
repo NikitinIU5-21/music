@@ -28,3 +28,11 @@ Ordinary in-app advertising/informational placements may be displayed. This does
 
 ## Publication
 These decisions support preparation of new drafts; they do not prove legal compliance or infrastructure facts. Final texts must be reviewed against actual deployed configuration and current law. No document is published and no registration flag is changed by the draft generator.
+
+
+## Production-side checks reported on 26.12.2026
+- The user's REG.RU shell check found no crontab entry for `reg-pending-cleanup.php` (0 matches). Therefore the 30-day pending-account cleanup is not scheduled; the policy must describe this as a manual/unscheduled operation until a separately approved maintenance schedule is installed and tested.
+- PHP CLI reported `session.cookie_secure=0`, `session.cookie_httponly=0`, empty `session.cookie_samesite`, `session.cookie_lifetime=0`, and `session.gc_maxlifetime=1440`. These CLI defaults do not prove the web application's effective cookie settings.
+- Reviewed application source `public/register.php` explicitly calls `session_set_cookie_params` for `__Host-mvd` with `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, no Domain and lifetime 0. It also contains a separate `__Host-mvd-resume` cookie setter with the same security attributes and a maximum seven-day expiry.
+- The effective deployed web behavior still requires HTTP response verification after Bootstrap is installed. Do not claim runtime verification based only on source inspection or PHP CLI output.
+- Session token TTLs in Shared Platform are separate from PHP cookie lifetime: pending/onboarding up to 1 hour; authenticated session default up to 24 hours. PHP garbage-collection lifetime (CLI default 1440 seconds) is not a guaranteed account or session retention period.
