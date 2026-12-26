@@ -10,6 +10,31 @@ try {
     $pdo = \MyVocalDiary\Database::connect($config['database']);
     echo json_encode(installedPreviewInventory($pdo,$home,EXPECTED_SHA,REVIEWED_PLAN,$config),JSON_THROW_ON_ERROR).PHP_EOL;
 } catch (Throwable $e) {
-    fwrite(STDERR,"INSTALLED_PREVIEW_FAILED\n");
+    $known = [
+        'Unexpected home',
+        'Unsafe configuration',
+        'Invalid SHA',
+        'Unsafe root',
+        'Missing marker',
+        'Unexpected release',
+        'Unexpected inventory',
+        'File drift',
+        'Invalid registration flag',
+        'Unexpected database',
+        'Installed migration journal required',
+        'Unmanaged existing schema; manual reconciliation required',
+        'Unexpected migration history',
+        'Migration history mismatch or incomplete migration',
+        'Unexpected platform revision',
+        'Unsupported manifest',
+        'Invalid migration ID',
+        'Invalid migration path',
+        'Missing migration',
+        'Unreadable migration',
+    ];
+    $reason = in_array($e->getMessage(), $known, true)
+        ? $e->getMessage()
+        : 'Unexpected exception: '.get_class($e);
+    fwrite(STDERR, "INSTALLED_PREVIEW_FAILED: ".$reason.PHP_EOL);
     exit(1);
 }
