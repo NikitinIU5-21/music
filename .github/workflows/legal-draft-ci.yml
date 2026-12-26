@@ -1,21 +1,19 @@
-name: Legal draft checks
+name: Legal document publication checks
 on:
   push:
     paths:
-      - 'scripts/legal-draft*.php'
-      - 'scripts/generate-legal-drafts.php'
-      - 'docs/legal-drafts/**'
+      - 'docs/legal-published/**'
+      - 'scripts/reg-bootstrap-legal.php'
       - '.github/workflows/legal-draft-ci.yml'
   pull_request:
     paths:
-      - 'scripts/legal-draft*.php'
-      - 'scripts/generate-legal-drafts.php'
-      - 'docs/legal-drafts/**'
+      - 'docs/legal-published/**'
+      - 'scripts/reg-bootstrap-legal.php'
       - '.github/workflows/legal-draft-ci.yml'
 permissions:
   contents: read
 jobs:
-  test:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,10 +21,24 @@ jobs:
         with:
           php-version: '8.4'
           coverage: none
-      - name: Lint and test synthetic legal drafts
+      - name: Validate final legal files and deployment guard
         run: |
           set -euo pipefail
-          for file in scripts/legal-draft*.php; do php -l "$file"; done
-          php -l scripts/generate-legal-drafts.php
-          php scripts/legal-draft-test.php
-          if HOME=/tmp php scripts/generate-legal-drafts.php; then exit 1; fi
+          php -l scripts/reg-bootstrap-legal.php
+          test "$(find docs/legal-published -maxdepth 1 -type f -name '*.txt' | wc -l)" -eq 4
+          for name in terms privacy personal_data_consent cookies; do
+            test -s "docs/legal-published/$name.txt"
+            ! grep -q 'НЕ ДЛЯ ПУБЛИКАЦИИ\|{{' "docs/legal-published/$name.txt"
+          done
+          grep -q "MVD_BOOTSTRAP_LEGAL_VERSION='v1_0'" scripts/reg-bootstrap-legal.php
+          php -r '
+            require "scripts/reg-bootstrap-legal.php";
+            foreach (MVD_BOOTSTRAP_LEGAL_HASHES as $type => $expected) {
+              $path = "docs/legal-published/".$type.".txt";
+              if (!is_file($path) || !hash_equals($expected, hash_file("sha256", $path))) {
+                fwrite(STDERR, "LEGAL_DIGEST_MISMATCH: ".$type.PHP_EOL);
+                exit(1);
+              }
+            }
+            echo "LEGAL_DOCUMENTS_SHA256_OK".PHP_EOL;
+          '
