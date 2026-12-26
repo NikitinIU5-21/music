@@ -80,8 +80,9 @@ $config=['applicationId'=>'myvocaldiary','registrationEnabled'=>true,
 $delivered=null;
 $config['deliverContactCode']=static function(...$args)use(&$delivered):bool{$delivered=$args;return true;};
 $contacts=\MyVocalDiary\RegistrationBootstrap::contacts($config);
-$pending=$product->begin($newRegistrationInput($input),'synthetic-source');
-$claim=$contacts->issue($pending['token'],'synthetic@example.test','192.0.2.2');
+$pendingInput=$newRegistrationInput($input);
+$pending=$product->begin($pendingInput,'synthetic-source');
+$claim=$contacts->issue($pending['token'],$pendingInput['contact'],'192.0.2.2');
 if(!$claim['issued']||$delivered===null)throw new RuntimeException('Contact issue failed');
 $code=null;
 foreach($delivered as $arg){
@@ -107,9 +108,10 @@ $unknown=$login->login(['contact'=>'unknown@example.test','password'=>$input['pa
 if($unknown['authenticated'])throw new RuntimeException('Unknown account authenticated');
 echo "Verified email password login passed\n";
 
-$phonePending=$product->begin($newRegistrationInput($input),'synthetic-source');
+$phoneInput=array_replace($input,['contact'=>'+12025550123']);
+$phonePending=$product->begin($phoneInput,'synthetic-source');
 $delivered=null;
-$phoneClaim=$contacts->issue($phonePending['token'],'+12025550123','192.0.2.4');
+$phoneClaim=$contacts->issue($phonePending['token'],$phoneInput['contact'],'192.0.2.4');
 if(!$phoneClaim['issued']||$delivered===null)throw new RuntimeException('Phone claim failed');
 $phoneCode=null;
 foreach($delivered as $arg){
@@ -142,8 +144,9 @@ for($i=0;$i<10;$i++){
     if($login->login(['contact'=>'unknown-'.$i.'@example.test','password'=>'wrong-password'],'192.0.2.90')['authenticated'])throw new RuntimeException('Unknown account authenticated');
 }
 if($login->login(['contact'=>'+12025550123','password'=>$input['password']],'192.0.2.90')['authenticated'])throw new RuntimeException('Source rate limit bypassed');
-$unverified=$product->begin($newRegistrationInput($input),'synthetic-source');
-$unverifiedClaim=$contacts->issue($unverified['token'],'pending@example.test','192.0.2.91');
+$unverifiedInput=array_replace($input,['contact'=>'pending@example.test']);
+$unverified=$product->begin($unverifiedInput,'synthetic-source');
+$unverifiedClaim=$contacts->issue($unverified['token'],$unverifiedInput['contact'],'192.0.2.91');
 if(!$unverifiedClaim['issued'])throw new RuntimeException('Pending claim failed');
 if($login->login(['contact'=>'pending@example.test','password'=>$input['password']],'192.0.2.91')['authenticated'])throw new RuntimeException('Unverified contact authenticated');
 echo "Login rate limit and unverified contact checks passed\n";
@@ -197,9 +200,10 @@ $config['telegramBotId']='123456';
 $config['telegramBotUsername']='SyntheticTestBot';
 $telegram=\MyVocalDiary\RegistrationBootstrap::telegram($config);
 $input['consents']['terms']['version']='test-v2';
-$pendingTelegram=$product->begin($newRegistrationInput($input),'synthetic-source');
 $phone='+12025550199';
-$issued=$telegram->issue($pendingTelegram['token'],$phone,'192.0.2.111');
+$telegramInput=array_replace($input,['contact'=>$phone]);
+$pendingTelegram=$product->begin($telegramInput,'synthetic-source');
+$issued=$telegram->issue($pendingTelegram['token'],$telegramInput['contact'],'192.0.2.111');
 if(!$issued||!str_starts_with($issued['url'],'https://t.me/SyntheticTestBot?start='))throw new RuntimeException('Telegram link missing');
 if($telegram->finish($pendingTelegram['token'],$issued['challenge'],$phone,'192.0.2.111')['activated'])throw new RuntimeException('Unproved phone activated');
 $proof=new \SharedPlatform\Auth\PdoTelegramPhoneProofStore($pdo,'myvocaldiary','123456',hex2bin($config['telegramProofKey']));
