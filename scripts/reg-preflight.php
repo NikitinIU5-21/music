@@ -61,6 +61,24 @@ try {
     echo 'LIVE_REGISTRATION_UI_ENABLED=' . ($liveRegistrationUi ? 'YES' : 'NO') . PHP_EOL;
     echo 'LEGAL_DOCUMENTS_PUBLISHED=' . ($legalDocumentsPublished ? 'YES' : 'NO') . PHP_EOL;
 } catch (Throwable $e) {
-    fwrite(STDERR, 'PREFLIGHT_FAILED stage=' . $stage . PHP_EOL);
+    // Emit only a safe exception class and, for PDO failures, a validated SQLSTATE.
+    // Never print exception messages, stack traces, DSNs, usernames, passwords or config values.
+    $exception = (new ReflectionClass($e))->getShortName();
+    if (!preg_match('/^[A-Za-z][A-Za-z0-9_]{0,63}$/D', $exception)) {
+        $exception = 'Throwable';
+    }
+    $diagnostic = 'PREFLIGHT_FAILED stage=' . $stage . ' exception=' . $exception;
+    if ($e instanceof PDOException) {
+        $sqlState = null;
+        if (is_array($e->errorInfo ?? null) && isset($e->errorInfo[0]) && is_string($e->errorInfo[0])) {
+            $sqlState = $e->errorInfo[0];
+        } elseif (is_string($e->getCode())) {
+            $sqlState = $e->getCode();
+        }
+        if (is_string($sqlState) && preg_match('/^[A-Z0-9]{5}$/D', $sqlState)) {
+            $diagnostic .= ' sqlstate=' . $sqlState;
+        }
+    }
+    fwrite(STDERR, $diagnostic . PHP_EOL);
     exit(1);
 }
