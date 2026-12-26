@@ -16,6 +16,16 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 printf '%s\n' "$MVD_SSH_KEY" > "$tmp/key"
 printf '%s\n' "$MVD_SSH_KNOWN_HOSTS" > "$tmp/known_hosts"
+if [[ "$source_file" == scripts/reg-bootstrap-remote.php ]]; then
+  php -r '
+    foreach (["reg-bootstrap-legal","reg-bootstrap-remote"] as $name) {
+        $code=file_get_contents("scripts/".$name.".php");
+        if (!$code) exit(1);
+        echo preg_replace("~^<\\\\?php\\\\s*(declare\\\\(strict_types=1\\\\);)?~","",$code),PHP_EOL;
+    }' > "$tmp/preview.php"
+  php -l "$tmp/preview.php" >&2
+  source_file="$tmp/preview.php"
+fi
 if [[ "$source_file" == scripts/reg-installed-preview.php ]]; then
   php -r '
     require "scripts/reg-migration-plan.php";
