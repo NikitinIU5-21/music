@@ -44,7 +44,7 @@ try {
     mkdir($public,0700,true);
     mkdir($source,0700,true);
     $files = [];
-    foreach (['index.php','legal.php','register.php','registration-client.js','registration-ui.js','telegram-webhook.php'] as $name) {
+    foreach (['index.php','legal.php','register.php','registration-client.js','registration-ui.js','registration.html','telegram-webhook.php'] as $name) {
         file_put_contents($public.'/'.$name,$name);
         file_put_contents($source.'/'.$name,$name);
         $files[$name] = hash('sha256',$name);
