@@ -1,50 +1,44 @@
-# REG.RU delivery — MyVocalDiary
+# REG.RU deployment — MyVocalDiary
 
-> Актуальный установленный релиз: `37abeb0318a79c3001204a0fe8eeb4bbdcec4a1a`, Installed Apply #51928070511. Регистрация backend включена; публичный UI пока выключен (`liveRegistrationUi` отсутствует). См. [MASTER-PLAN](MASTER-PLAN.md).
+Актуальный статус: 26.12.2026. Старое установленное Production-состояние намеренно удалено пользователем. Этот документ заменяет исторические baseline/инструкции ниже.
 
+## Clean Production baseline
+По командам SSH, выполненным пользователем:
+- Public `/var/www/u3753675/data/www/myvocaldiary.ru` пуст.
+- Private `/var/www/u3753675/data/myvocaldiary-private` содержит только `app-config.php`.
+- Выделенная БД `u3753675_myvocaldiary` существует, таблиц 0 (удалено 27 прежних таблиц).
+- Старые резервные копии не создавать: пользователь явно отказался от сохранения старого состояния.
+- `app-config.php` сохранить без раскрытия/перегенерации секретов.
+- MySportDiary не затрагивать.
 
-MyVocalDiary has an existing installed release. Do not run BOOTSTRAP against it. Keep this app isolated from MySportDiary.
+## Bootstrap #1 — approved product scope
+См. [first-release.md](first-release.md) и [MASTER-PLAN](MASTER-PLAN.md). На успешном Apply должны сразу включиться backend registration, live registration UI и публикация документов. Email/Telegram delivery и фактическое подтверждение контактов остаются отключёнными до следующего релиза. Pending account входит обычной кнопкой «Войти» и получает только состояние аккаунта/подтверждения.
 
-## Current rollout
+## Existing Bootstrap implementation — blockers to fix before Preview
+Текущий код не соответствует clean baseline:
+1. Preview требует `index.html`, хотя пользователь очистил public root.
+2. Preview/Apply требуют bootstrap backup, против прямого решения пользователя не создавать резервные копии старого состояния.
+3. Apply требует `registrationEnabled=false`, а после успешного Bootstrap должны быть включены `registrationEnabled=true`, `liveRegistrationUi=true`, `legalDocumentsPublished=true`.
+4. Publisher сравнивает и переносит старый `index.html`, а live UI строится из prototype HTML.
+5. UI содержит отдельную кнопку «Продолжить регистрацию» и роль «Педагог и ученик»; обе не соответствуют утверждённому scope.
+6. Регистрация должна открываться только после того, как в Consent Registry опубликованы четыре утверждённых документа и все четыре публичных URL проверены.
 
-- Installed baseline: `37abeb0318a79c3001204a0fe8eeb4bbdcec4a1a`.
-- Candidate: the reviewed current `main` HEAD after the installed-preview fix is merged; do not reuse an earlier SHA or Preview artifact.
-- The previous read-only installed Preview #51861297425 found 27 tables and zero pending migrations. It was for an earlier candidate and is not approval to deploy a newer SHA.
-- Backend registration is enabled for pending/onboarding; public registration UI is not enabled until the UI fix is installed and `liveRegistrationUi=true` is set separately.
-- The current registration release does not add database migrations. If a future Preview reports pending migrations, stop and review them separately.
+## Dependency pin
+Composer lock and migration manifest currently pin Shared Platform commit `b095cc0d3b7e87dd9ebd2bffb1f0f32724154cc2`. Before release verify this exact commit still matches composer.lock and `scripts/reg-migrations.json`; do not silently change the pin.
 
-## Release process
+## Approved legal documents
+Пользователь утвердил четыре документа редакции 1.0 26.12.2026, техническая версия `v1_0`. Старые production файлы удалены по его прямому указанию. Известны только SHA-256:
+- terms: `f9ba0fd466de72645f1b5fba60ec860d7f77ec4110fcfc1177d8ba6151cae263`
+- privacy: `b0df5d61926010db01e5611d59f4056282c8653c1f923652aded6f8c410be0a7`
+- personal_data_consent: `dab293b265ea0a85bd2ecee85352462f0ddac23bc0f9a72729a06c92c583e28e`
+- cookies: `919e10164d4bd97d1cb0376476b68ff79e89bd414caacc14592243df5fea1c49e`
+Do not publish `docs/legal-drafts/*.txt`; they are explicitly unapproved templates. Restore exact approved bytes and verify hashes before enabling registration.
 
-1. Review the current main candidate and confirm CI.
-2. Run REG.RU Deploy Preview with `reviewed_sha` equal to the exact main SHA and `baseline=37abeb0318a79c3001204a0fe8eeb4bbdcec4a1a`.
-3. Both preflight and installed inventory accept either boolean backend registration state; preflight reports the three flags without changing them. The current expected states are registration YES, live UI NO, legal publication YES (approved `v1_0` documents).
-4. Confirm the installed baseline, six unchanged public entrypoint hashes, 27 tables, and zero pending migrations.
-5. Preview success is not Apply authorization. Installed Apply currently still requires `registrationEnabled=false` and a disabled-registration HTTP smoke; a separately reviewed compatibility fix or approved maintenance procedure is required before publication with the active backend. Do not use bootstrap Apply or toggle flags merely to obtain Preview.
-6. After Installed Apply, enable `liveRegistrationUi=true` separately and manually accept the public UI and all four legal links.
+## Release sequence
+1. Align bootstrap preview/apply/publisher/migration scripts with empty public root, empty database and no old-state backup.
+2. Align UI with approved role and ordinary-login behavior; pending scope limited to status/confirmation.
+3. Add deterministic installation of the four exact approved legal documents and registry records; keep activation fail-closed if hashes/URLs do not match.
+4. Verify registration gates are activated within Apply only after legal registry/public route checks.
+5. CI green, read-only Preview with baseline `BOOTSTRAP`, user explicitly approves Apply, then manual desktop/mobile acceptance.
 
-## Registration rollout behavior
-
-- New users can create a pending, unverified account and enter the restricted onboarding area.
-- Email delivery and Telegram notifications are not configured in this release. Users remain unverified until the contact-confirmation delivery task is implemented.
-- The 7-day continuation cookie allows the same pending user to resume after closing the browser, with the original password.
-- Abandoned pending accounts have a 30-day cleanup command. It defaults to Preview; do not enable Cron or run destructive cleanup as part of this release.
-
-## Backup and recovery
-
-Do not implement a second backup system inside MyVocalDiary. Integrate the existing Shared Platform Backup/Recovery module in a later, separate task. Backup integration is not a prerequisite for the current registration code review or its zero-migration Preview.
-
-## Server layout
-
-- Home: `/var/www/u3753675/data`.
-- Public: `~/www/myvocaldiary.ru`.
-- Private: `~/myvocaldiary-private` (0700); `app-config.php` (0600).
-- Installed release: `~/myvocaldiary-private/releases/<sha>`.
-- Preview checkout: `~/myvocaldiary-private/preview`.
-- PHP CLI: `/opt/php/8.4/bin/php`; observed PHP 8.4.29.
-- Database: `u3753675_myvocaldiary`.
-
-Never publish private configuration, application secrets, or database credentials. Do not touch MySportDiary paths.
-
-## Preview incident 26.12.2026
-
-[Run #51935638114](https://github.com/NikitinIU5-21/music/actions/runs/51935638114) passed preflight (PHP 8.4.29, DB OK, 27 tables, flags YES/NO/YES), then failed before installed inventory because `reg-installed-run.php` still required registration disabled. No artifact was uploaded. The installed-preview fix checks the boolean flag type, database identity, exact installed marker and six public hashes, migration journal and table count without writing to production. Legal publication YES is expected: operator-approved `v1_0` documents were previously checked with HTTP OK and SHA-256 OK. See [Issue #19](https://github.com/NikitinIU5-21/music/issues/19). No Apply is authorized by this fix.
+Apply is never launched without a separate explicit user approval. Do not touch MySportDiary.
