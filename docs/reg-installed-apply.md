@@ -1,91 +1,47 @@
 # REG.RU: installed code-only Apply
 
-> Актуальный статус: Apply #51869084479 успешно установил `30d9aef85a9a9f6aaddf060f6275bc98ae057be1` из Preview #51868332174. Старый кандидат ниже исторический, не использовать его параметры повторно. Упрощение интерфейса — #15. См. [MASTER-PLAN](MASTER-PLAN.md).
+> Current reviewed Preview: run [#51936488433](https://github.com/NikitinIU5-21/music/actions/runs/51936488433), candidate `938d2d00c0ef87123fdfa8003f6c0a29428b4803`, installed baseline `37abeb0318a79c3001204a0fe8eeb4bbdcec4a1a`. Preview succeeded; no Apply was run. See [Issue #19](https://github.com/NikitinIU5-21/music/issues/19).
 
+This workflow is separate from bootstrap Apply. **Never invoke bootstrap Apply on an installed MyVocalDiary.** The installed workflow is manual, main-only, uses the existing `mvd-production` environment, `mvd-reg-operations` concurrency group, pinned SSH host key, and both existing deployment locks. No MySportDiary paths, scope or credentials are used.
 
-This is separate from the bootstrap workflow. **Never invoke bootstrap Apply on
-an installed MyVocalDiary.** The installed workflow is manual, main-only,
-uses the existing mvd-production environment, mvd-reg-operations concurrency
-group, pinned SSH host key, and both existing deployment locks. No MySportDiary
-paths, scope or credentials are used.
+## Current installed baseline and flags
 
-## First approved candidate
-
-| Field | Value |
+| Field | Verified Preview result |
 |---|---|
-| Preview run | 51865062011 |
-| Artifact ID | 17879585692 |
-| Candidate | f58d26190f35c7d1a912f6b9f37aa391d79206f0 |
-| Installed baseline | 655421611d8a1bb2af6fdc6b6da48ae9ff976c77 |
-| Artifact ZIP SHA256 | e2aba4bcef044ed385be24744a55e53fdfc4900028386e53181c48623b8db886 |
-| Approved SHA256SUMS SHA256 | c60ffe924a423945da6ff1eeba943bc4d82e33a923b81d91953a848986220467 |
-| Expected inventory | 27 tables; zero pending migrations; registration disabled |
+| Preview run | 51936488433 |
+| Artifact ID | 17907362283 |
+| Candidate | 938d2d00c0ef87123fdfa8003f6c0a29428b4803 |
+| Installed baseline | 37abeb0318a79c3001204a0fe8eeb4bbdcec4a1a |
+| Artifact ZIP SHA256 | 6b0d6c9ef163f8c82e6a96d9eb9a0ad4aa953e559a5c395d1245da5e48db89d7 |
+| Tables / pending migrations | 27 / 0 |
+| Backend registration | Enabled |
+| Live registration UI | Disabled |
+| Legal documents published | Yes; four registry documents, version 1.0 |
 
-Preview: https://github.com/NikitinIU5-21/music/actions/runs/51865062011
+The legal publication flag is expected to be true: the owner explicitly approved publication, the registry was updated, and subsequent read-only checks returned HTTP OK with matching SHA-256 for `terms`, `privacy`, `personal_data_consent`, and `cookies`. Do not reset this flag or republish the documents as part of code-only Apply. Email/Telegram delivery is a separate capability and is not enabled by this deployment.
 
-The artifact expires 2027-01-01 23:35 UTC. Do not repack or regenerate it and
-claim it is the approved artifact. After expiry obtain and review a new Preview.
-Merge the candidate and this deployment-control change into main preserving
-candidate commit ancestry (not squash/rebase). Apply intentionally deploys the
-approved ancestor rather than rebuilding the current main checkout; the
-candidate predates this workflow. The control scripts come from reviewed main,
-not from the old artifact. The workflow is not started by creating this PR.
+The Preview artifact contains exactly four report files: `SHA256SUMS`, `release.json`, `baseline.json`, and `bundle.tar.gz`. The inventory reports six public entrypoint files and their hashes:
+`index.php`, `legal.php`, `register.php`, `registration-client.js`, `registration-ui.js`, and `telegram-webhook.php`.
+The report's `pending` list is empty and `backup_required` is true. Artifact retention is seven days; obtain a fresh Preview if it expires or any candidate, baseline, or server inventory changes.
 
 ## Scope and preconditions
 
-Only installed, disabled-registration, 27-table, zero-pending code updates are
-supported. Explicit confirmation: `APPLY MYVOCALDIARY CODE ONLY`.
-The operator must separately approve any future migration or registration
-activation; this workflow cannot perform either. It does not install Composer
-dependencies anew or run application maintenance scripts.
+This is a code-only update: no database migrations, schema/data writes, config changes, registration-flag changes, legal-document publication, delivery activation, or account-deletion activation.
 
-Authenticate the successful same-repository Preview workflow run, candidate
-SHA, allowed branch, artifact identity and ZIP SHA256. Validate the approved
-SHA256SUMS, strict ZIP/tar member allowlist, and each manifest file hash before
-SSH. Remotely recheck the package, exact installation marker and six public
-hashes, config byte hash and registration-disabled flag, database identity,
-27 tables and fully applied migration journal; installed and candidate plans
-must match exactly. The database guard uses a read-only transaction; there is
-no DDL, DML, migration execution or config update.
+Backend registration may be either enabled or disabled. The Apply code validates that `registrationEnabled`, `liveRegistrationUi`, and `legalDocumentsPublished` are booleans, then captures the exact `app-config.php` SHA-256 and rechecks it throughout publication. This allows an already-enabled backend registration state without changing it; configuration drift still fails closed. It does not turn on the live registration UI or delivery.
 
-Existing Preview has backup_required=true. For this **code-only** update,
-retain the previous immutable release and use the existing private backup
-directory and verified file-copy helper for the six public bytes and previous
-marker. No database snapshot or separate backup service is created because
-this path performs no DB data/schema writes. Do not reuse this decision for
-migration deployments or enabled registration. The Shared Platform backup
-module remains a separate future integration.
+Authenticate the successful same-repository Preview workflow run, candidate SHA, allowed branch, artifact identity and ZIP SHA256. Validate the approved SHA256SUMS, strict ZIP/tar member allowlist, and each manifest file hash before SSH. Remotely recheck the package, exact installation marker and six public hashes, config byte hash, database identity, 27 tables and fully applied migration journal; installed and candidate plans must match exactly. The database guard uses a read-only transaction; there is no DDL, DML, migration execution or config update.
+
+Existing Preview has `backup_required=true`. For this code-only update, retain the previous immutable release and use the existing private backup directory and verified file-copy helper for the six public bytes and previous marker. No database snapshot or separate backup service is created because this path performs no DB data/schema writes. Do not reuse this decision for migration deployments. The Shared Platform backup module remains a separate future integration.
 
 ## Publication and recovery
 
-Stage the exact files in a new private SHA directory and rehash them before
-publication. Verify the old bytes also match the previous release. Prepare
-replacement and restoration files on the same filesystem and persist the
-previous marker and publication inventory privately before switching anything.
-Each public file is replaced by atomic rename; the entire six-file set is not
-a globally atomic transaction. Registration stays disabled. Verify exact
-HTTPS landing, JS and disabled register response, config digest, and public
-hashes; atomically replace installed-release.json last.
+Stage the exact files in a new private SHA directory and rehash them before publication. Verify the old bytes also match the previous release. Prepare replacement and restoration files on the same filesystem and persist the previous marker and publication inventory privately before switching anything. Each public file is replaced by atomic rename; the entire six-file set is not a globally atomic transaction. Verify exact HTTPS landing, JS and register response, config digest, and public hashes; atomically replace `installed-release.json` last.
 
-Recoverable errors before the marker commit restore only files still matching
-the attempted new hashes. Do not overwrite external drift. The old release and
-rollback evidence remain in the existing private deployment backup directory.
-An abrupt process death can interrupt a multi-file switch (no automatic
-recovery). The next run fails closed on public drift, existing stage or marker
-mismatch; never retry automatically. Inspect the private update receipt,
-previous marker, actual file hashes and installed marker. Manual reconciliation
-is required if publication was interrupted or external drift is found. If
-failure is reported at COMMITTED, inspect actual marker and hashes before
-deciding any recovery. No database restoration is needed for this path.
-A future fully atomic release pointer and retention policy are out of scope.
+Recoverable errors before the marker commit restore only files still matching the attempted new hashes. Do not overwrite external drift. The old release and rollback evidence remain in the existing private deployment backup directory. An abrupt process death can interrupt a multi-file switch (no automatic recovery). The next run fails closed on public drift, existing stage or marker mismatch; never retry automatically. Inspect the private update receipt, previous marker, actual file hashes and installed marker. Manual reconciliation is required if publication was interrupted or external drift is found. If failure is reported at COMMITTED, inspect actual marker and hashes before deciding any recovery. No database restoration is needed for this path.
 
 ## CI / activation
 
-Python validates synthetic archives (wrong approval, pending migrations,
-traversal, symlink, file tamper). PHP fixture tests cover successful code
-publication, HTTPS failure rollback, public drift and config guard rollback.
-Existing migration CI remains the source of migration journal tests.
-Run CI, review and merge before any manual dispatch. This PR authorizes no
-production action. Registration remains disabled until separate acceptance.
+PHP fixture tests cover successful code publication, HTTPS failure rollback, public drift, configuration drift rollback, and acceptance of both boolean backend-registration states while rejecting malformed feature flags. Python validates synthetic archives (wrong approval, pending migrations, traversal, symlink, file tamper). Existing migration CI remains the source of migration journal tests.
 
-During preparation the exact ZIP was downloaded read-only and independently validated: both digests matched, its four members and every tar manifest file passed, and the reported baseline contains 27 tables and no pending migrations.
+Run CI, review and merge before any manual dispatch. The workflow requires explicit confirmation `APPLY MYVOCALDIARY CODE ONLY` and an exact Preview artifact digest. This PR authorizes no production action; Apply still requires separate explicit approval.

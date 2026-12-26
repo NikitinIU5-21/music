@@ -6,6 +6,16 @@ function refuses(callable $fn,string $message): void {
     try { $fn(); } catch (RuntimeException $e) { ensure($e->getMessage()===$message); return; }
     throw new LogicException('Expected rejection');
 }
+
+// Installed code-only Apply must accept either backend-registration state while
+// rejecting malformed feature flags. The config hash guard preserves exact bytes.
+$validConfig=['applicationId'=>'myvocaldiary','registrationEnabled'=>false,'liveRegistrationUi'=>false,'legalDocumentsPublished'=>true];
+validateInstalledApplyConfig($validConfig);
+$validConfig['registrationEnabled']=true;
+validateInstalledApplyConfig($validConfig);
+refuses(fn()=>validateInstalledApplyConfig(['applicationId'=>'myvocaldiary','registrationEnabled'=>'yes','liveRegistrationUi'=>false,'legalDocumentsPublished'=>true]),'Invalid feature flag types');
+refuses(fn()=>validateInstalledApplyConfig(['applicationId'=>'other','registrationEnabled'=>true,'liveRegistrationUi'=>false,'legalDocumentsPublished'=>true]),'Invalid application config');
+
 $root=sys_get_temp_dir().'/mvd-installed-fixture-'.bin2hex(random_bytes(12));
 mkdir($root,0700);
 $baseline=str_repeat('a',40);
