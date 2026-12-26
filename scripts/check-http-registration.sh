@@ -109,7 +109,7 @@ post 200 "$pending_login"
 get
 jq -e '.scope=="onboarding" and .resumeAvailable==false' "$tmp/state" >/dev/null
 post 200 '{"action":"get_profile"}'
-jq -e '.profile.displayName=="Synthetic HTTP test" and .profile.role=="student"' "$tmp/response" >/dev/null
+jq -e '.profile.displayName=="Новое имя" and .profile.role=="student"' "$tmp/response" >/dev/null
 post 401 '{"action":"export_personal_data"}'
 post 200 '{"action":"logout"}'
 get
