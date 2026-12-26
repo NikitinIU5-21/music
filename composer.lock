@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "056600e0b3fe129f99bd87f7a9a5f15d",
+    "content-hash": "bbe21a4314ebe10fe419ec5a88bbc239",
     "packages": [
         {
             "name": "nikitiniu5-21/shared-platform",
