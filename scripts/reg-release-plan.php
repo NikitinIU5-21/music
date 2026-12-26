@@ -6,7 +6,7 @@ function releasePlan(string $root, string $baseline, string $target): array {
         throw new RuntimeException('Invalid release identifiers');
     }
     $files = [];
-    foreach (['public','src','database','vendor','prototype/registration','scripts'] as $dir) {
+    foreach (['public','src','database','vendor','scripts'] as $dir) {
         $base = $root.'/'.$dir;
         if (!is_dir($base) || is_link($base)) throw new RuntimeException('Missing release root');
         $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST);
@@ -20,11 +20,6 @@ function releasePlan(string $root, string $baseline, string $target): array {
             if ($hash === false) throw new RuntimeException('Unreadable file');
             $files[$name] = $hash;
         }
-    }
-    // Legal draft templates are runtime inputs for the private on-host generator.
-    foreach (['docs/legal-drafts/terms.txt','docs/legal-drafts/privacy.txt','docs/legal-drafts/personal_data_consent.txt','docs/legal-drafts/cookies.txt'] as $name) {
-        if (!is_file($root.'/'.$name) || is_link($root.'/'.$name)) throw new RuntimeException('Required legal template missing');
-        $files[$name] = hash_file('sha256',$root.'/'.$name);
     }
     foreach (['composer.json','composer.lock'] as $name) {
         if (!is_file($root.'/'.$name) || is_link($root.'/'.$name)) throw new RuntimeException('Required release file missing');
