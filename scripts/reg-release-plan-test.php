@@ -7,7 +7,7 @@ $root = dirname(__DIR__);
 $target = str_repeat('a',40);
 $a = releasePlan($root,'BOOTSTRAP',$target);
 $b = releasePlan($root,'BOOTSTRAP',$target);
-if ($a !== $b || count($a['migrations']) !== 17 || !isset($a['files']['composer.lock'],$a['files']['public/index.php'],$a['files']['scripts/reg-migrations.json'],$a['files']['prototype/registration/index.html'],$a['files']['scripts/reg-bootstrap-apply.php'])) {
+if ($a !== $b || count($a['migrations']) !== 17 || !isset($a['files']['composer.lock'],$a['files']['public/index.php'],$a['files']['scripts/reg-migrations.json'],$a['files']['prototype/registration/index.html'],$a['files']['scripts/reg-bootstrap-apply.php'],$a['files']['docs/legal-drafts/terms.txt'],$a['files']['docs/legal-drafts/privacy.txt'],$a['files']['docs/legal-drafts/personal_data_consent.txt'],$a['files']['docs/legal-drafts/cookies.txt'])) {
     throw new RuntimeException('Invalid release manifest');
 }
 try {
