@@ -39,7 +39,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         });
     }
     const histories=[];
-    for(const id of ['profile','onboarding']){
+    for(const id of ['profile']){
         const section=document.createElement('section');
         const heading=document.createElement('h3');heading.textContent='История согласий';
         const list=document.createElement('ul');
@@ -79,7 +79,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     });
     $('profile').append(exportButton);
     const deletionButtons=[];
-    for(const id of ['profile','onboarding']){
+    for(const id of ['profile']){
         const button=document.createElement('button');
         button.type='button';button.textContent='Удалить аккаунт';button.hidden=true;
         button.onclick=()=>{
@@ -308,7 +308,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     run(async()=>{
         await refreshRegistration();
         if(client.scope==='authenticated')await profile();
-        else if(client.scope==='onboarding'){show('onboarding');await loadProfile('onboarding');}
+        else if(client.scope==='onboarding'){show('onboarding');}
         else if(resetToken&&/^[a-f0-9]{64}$/.test(resetToken))show('reset-password');
         else if(client.scope==='guest'&&client.resumeAvailable)show('home');
     });
