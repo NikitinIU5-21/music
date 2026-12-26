@@ -38,10 +38,12 @@ function bootstrapHttpCheck(array $files): void {
     if(!preg_match('~^HTTP/\\S+ 200(?: |$)~',$status)||!is_string($body))throw new RuntimeException('Registration API unavailable');
     $payload=json_decode($body,true);
     if(!is_array($payload)||($payload['scope']??null)!=='guest'
-        ||($payload['documentVersions']??null)!==array_fill_keys(['terms','privacy','personal_data_consent','cookies'],MVD_BOOTSTRAP_LEGAL_VERSION)
         ||($payload['emailDeliveryEnabled']??null)!==false
         ||($payload['telegramEnabled']??null)!==false
         ||($payload['accountDeletionRequestsEnabled']??null)!==false)throw new RuntimeException('Registration API feature state mismatch');
+    foreach(MVD_BOOTSTRAP_LEGAL_HASHES as $type=>$expected){
+        if(($payload['documentVersions'][$type]??null)!==MVD_BOOTSTRAP_LEGAL_VERSION)throw new RuntimeException('Registration API legal version mismatch: '.$type);
+    }
     foreach(MVD_BOOTSTRAP_LEGAL_HASHES as $type=>$expected){
         [$status,$bytes]=$get($base.'legal.php?'.http_build_query(['type'=>$type,'version'=>MVD_BOOTSTRAP_LEGAL_VERSION]).'&bootstrap_check='.bin2hex(random_bytes(8)));
         if(!preg_match('~^HTTP/\\S+ 200(?: |$)~',$status)||!is_string($bytes)||!hash_equals($expected,hash('sha256',$bytes)))throw new RuntimeException('Public legal document verification failed: '.$type);
