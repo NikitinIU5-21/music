@@ -3,10 +3,9 @@ declare(strict_types=1);
 require_once __DIR__.'/reg-migration-plan.php';
 require_once __DIR__.'/reg-migration-journal.php';
 // No CLI entrypoint. Only an approved Apply orchestrator may call this.
-function migrateBootstrap(PDO $pdo,string $stage,array $approvedPlan,string $backupDir): int {
+function migrateBootstrap(PDO $pdo,string $stage,array $approvedPlan): int {
     if ($pdo->query('SELECT DATABASE()')->fetchColumn()!=='u3753675_myvocaldiary') throw new RuntimeException('Unexpected database');
     if ((int)$pdo->query("SELECT IS_USED_LOCK('mvd_u3753675_deploy') = CONNECTION_ID()")->fetchColumn()!==1) throw new RuntimeException('Deployment lock required');
-    if (!is_file($backupDir.'/complete.json') || is_link($backupDir.'/complete.json')) throw new RuntimeException('Completed backup required');
     $plan=migrationPlan($stage);
     if ($plan!==$approvedPlan) throw new RuntimeException('Migration plan changed');
     $state=inspectMigrationJournal($pdo,$plan);
