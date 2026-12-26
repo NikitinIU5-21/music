@@ -14,14 +14,16 @@
 ## Bootstrap #1 — approved product scope
 См. [first-release.md](first-release.md) и [MASTER-PLAN](MASTER-PLAN.md). На успешном Apply должны сразу включиться backend registration, live registration UI и публикация документов. Email/Telegram delivery и фактическое подтверждение контактов остаются отключёнными до следующего релиза. Pending account входит обычной кнопкой «Войти» и получает только состояние аккаунта/подтверждения.
 
-## Existing Bootstrap implementation — blockers to fix before Preview
-Текущий код не соответствует clean baseline:
-1. Preview требует `index.html`, хотя пользователь очистил public root.
-2. Preview/Apply требуют bootstrap backup, против прямого решения пользователя не создавать резервные копии старого состояния.
-3. Apply требует `registrationEnabled=false`, а после успешного Bootstrap должны быть включены `registrationEnabled=true`, `liveRegistrationUi=true`, `legalDocumentsPublished=true`.
-4. Publisher сравнивает и переносит старый `index.html`, а live UI строится из prototype HTML.
-5. UI содержит отдельную кнопку «Продолжить регистрацию» и роль «Педагог и ученик»; обе не соответствуют утверждённому scope.
-6. Регистрация должна открываться только после того, как в Consent Registry опубликованы четыре утверждённых документа и все четыре публичных URL проверены.
+## Bootstrap implementation state
+Items 1–5 from the earlier blocker list have been addressed in current main:
+- Preview accepts the empty public root and empty dedicated database; no old `index.html` is required.
+- Bootstrap Apply does not create or require old-state backups.
+- Apply creates a private runtime config overlay with all three release gates enabled only after legal-document publication.
+- Production homepage is `public/registration.html`, not the prototype directory.
+- Separate «Продолжить регистрацию» UI and the combined role were removed; ordinary pending login and the two approved roles are used.
+- Remaining gate: exact approved legal files must be restored and their four public URLs verified before Apply can succeed.
+
+The code baseline and green CI runs are recorded below. No Preview or Apply has yet been run against REG.RU.
 
 ## Dependency pin
 Composer lock and migration manifest currently pin Shared Platform commit `b095cc0d3b7e87dd9ebd2bffb1f0f32724154cc2`. Before release verify this exact commit still matches composer.lock and `scripts/reg-migrations.json`; do not silently change the pin.
@@ -35,11 +37,11 @@ Composer lock and migration manifest currently pin Shared Platform commit `b095c
 Do not publish `docs/legal-drafts/*.txt`; they are explicitly unapproved templates. Restore exact approved bytes and verify hashes before enabling registration.
 
 ## Release sequence
-1. Align bootstrap preview/apply/publisher/migration scripts with empty public root, empty database and no old-state backup.
-2. Align UI with approved role and ordinary-login behavior; pending scope limited to status/confirmation.
-3. Add deterministic installation of the four exact approved legal documents and registry records; keep activation fail-closed if hashes/URLs do not match.
-4. Verify registration gates are activated within Apply only after legal registry/public route checks.
-5. CI green, read-only Preview with baseline `BOOTSTRAP`, user explicitly approves Apply, then manual desktop/mobile acceptance.
+1. Restore the exact four approved legal v1_0 files and verify their recorded SHA-256 values.
+2. Run read-only Preview with baseline `BOOTSTRAP`; verify empty DB/public root, migration plan, legal digests and release manifest.
+3. Obtain explicit user approval, then Apply once using the matching reviewed SHA and successful Preview.
+4. Verify all three registration/UI/legal gates are enabled as part of Apply and all four legal URLs return the approved bytes.
+5. Complete manual desktop/mobile acceptance for registration, ordinary pending login and restricted onboarding.
 
 Apply is never launched without a separate explicit user approval. Do not touch MySportDiary.
 
