@@ -64,13 +64,21 @@ PHP 8.4 / MySQL на REG.RU, HTML/CSS/JS, PWA. Shared Platform через Compos
 
 
 ## Bootstrap implementation progress — 26.12.2026
-Current code alignment is in progress on `main` (see current GitHub commit/checks). Implemented in code, not yet deployed:
-- Production page source moved to `public/registration.html`; `public/index.php` now serves this page only when all three private gates are enabled, and no longer renders the prototype file.
-- Removed the separate «Продолжить регистрацию» UI; pending account returns through the ordinary login form and existing pending-login Auth Core path.
-- Pending screen is limited to account/contact status and a contact-confirmation information screen; delivery controls are hidden while email/Telegram delivery is disabled.
-- Initial role is restricted to `teacher` or `student` in UI, application service and new database enum.
-- Bootstrap preflight no longer requires a pre-existing `index.html`; it requires an empty public directory and empty dedicated database.
-- Bootstrap Apply/migration/publisher path no longer creates or requires an old-state backup. It installs a private runtime config overlay after publishing and verifying the approved legal documents; that overlay enables registration backend, live UI and legal documents together.
-- Preview checks the four exact approved v1_0 legal-document SHA-256 values before mutation; Apply publishes them to Consent Registry and checks all four public HTTP routes.
+Current code baseline: `6fdb74d62f60bc7b96d70802c71d7d10c06d063f`. Shared Platform is pinned consistently in `composer.lock` and `scripts/reg-migrations.json` to `b095cc0d3b7e87dd9ebd2bffb1f0f32724154cc2`.
 
-Not yet verified: CI after the latest code changes is still running; no Bootstrap Preview or Apply has been run. The four approved legal text files are not currently present on REG.RU because the user intentionally removed the old private legal directory; only their previously verified SHA-256 values are known. They must be restored byte-for-byte before Preview can pass. Do not substitute GitHub draft templates.
+Implemented in code, not deployed:
+- Production page source moved to `public/registration.html`; `public/index.php` serves it only when all three private gates are enabled, and no longer renders the prototype file.
+- Removed the separate «Продолжить регистрацию» UI; pending account returns through ordinary login and the existing pending-login Auth Core path.
+- Pending screen is limited to account/contact status and confirmation information; delivery controls are hidden while email/Telegram delivery is disabled.
+- Initial role is restricted to `teacher` or `student` in UI, application service and new database enum.
+- Bootstrap preflight requires empty public directory and empty dedicated database; no pre-existing `index.html` is required.
+- Bootstrap Apply/migration/publisher no longer creates or requires an old-state backup. It installs a private runtime config overlay after publishing and verifying the approved legal documents; that overlay enables registration backend, live UI and legal documents together.
+- Preview checks the four exact approved v1_0 legal-document SHA-256 values before mutation; Apply publishes them to Consent Registry and checks all four public HTTP routes.
+- Added clean Bootstrap tests; updated installed inventory tests for `public/registration.html`.
+
+CI for the current code baseline is green:
+- PHP MySQL smoke: [51955155853](https://github.com/NikitinIU5-21/music/actions/runs/51955155853)
+- REG migration integration: [51955155857](https://github.com/NikitinIU5-21/music/actions/runs/51955155857)
+- REG deployment checks: [51955155939](https://github.com/NikitinIU5-21/music/actions/runs/51955155939)
+
+Not yet completed: clean REG.RU Preview, Apply and manual browser acceptance. The four approved legal text files are not currently present on REG.RU because the user intentionally removed the old private legal directory; only their previously verified SHA-256 values remain. They must be restored byte-for-byte before Preview can pass. Do not substitute GitHub draft templates.
