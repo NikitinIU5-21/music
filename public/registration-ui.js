@@ -144,7 +144,11 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         $('accept-terms').checked=false;
         $('accept-personal-data').checked=false;
         const versions=await client.initialize();
+        const contactDeliveryAvailable=client.emailDeliveryEnabled||client.telegramEnabled;
         $('continue-registration').hidden=!(client.scope==='guest'&&client.resumeAvailable);
+        $('open-confirmation').hidden=!contactDeliveryAvailable;
+        const recoveryEntry=document.querySelector('#login [data-view="recovery"]');
+        if(recoveryEntry)recoveryEntry.hidden=!contactDeliveryAvailable;
         for(const [type,id] of [['terms','terms-link'],['personal_data_consent','personal-data-link']]){
             const link=$(id);
             link.href='./legal.php?'+new URLSearchParams({type,version:versions[type]});
@@ -180,7 +184,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
             pendingContact=contact;
             show('onboarding');
             await loadProfile('onboarding');
-            status('Предварительный аккаунт создан. Запросите код подтверждения.');
+            status(client.emailDeliveryEnabled||client.telegramEnabled?'Предварительный аккаунт создан. Теперь можно подтвердить контакт.':'Предварительный аккаунт создан. Доставка подтверждений пока выключена; аккаунт остаётся в ограниченном режиме. Сохраните исходный пароль для продолжения регистрации в течение 7 дней.');
         });
     });
     $('continue-registration').onclick=()=>show('resume-registration');
@@ -192,7 +196,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
             $('resume-password').value='';
             show('onboarding');
             await loadProfile('onboarding');
-            status('Вы вернулись в свой предварительный аккаунт. Продолжите подтверждение контакта.');
+            status(client.emailDeliveryEnabled||client.telegramEnabled?'Вы вернулись в свой предварительный аккаунт. Продолжите подтверждение контакта.':'Вы вернулись в свой предварительный аккаунт. Доставка подтверждений пока выключена; доступ остаётся ограниченным.');
         });
     });
     $('open-confirmation').onclick=()=>{show('confirm-contact');$('confirmation-contact').value=pendingContact;};
