@@ -53,7 +53,7 @@ function publishBootstrapLegalDocuments(PDO $pdo,array $config): void {
             throw new RuntimeException('Cannot publish legal document: '.$type);
         }
     }
-    $registry=new \\SharedPlatform\\Consent\\DocumentRegistry($pdo,'myvocaldiary');
+    $registry=new \SharedPlatform\Consent\DocumentRegistry($pdo,'myvocaldiary');
     $required=['terms'=>true,'privacy'=>false,'personal_data_consent'=>true,'cookies'=>false];
     foreach($files as $type=>$file)$registry->publish($type,MVD_BOOTSTRAP_LEGAL_VERSION,$file['sha256'],$required[$type]);
     $current=$registry->current();
