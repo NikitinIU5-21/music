@@ -53,11 +53,6 @@ try{
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
     $input=$request['input'];
     $action=$input['action']??'register';
-    // Delivery stays off unless explicitly enabled after provider acceptance.
-    if(($config['emailDeliveryEnabled']??false)!==true && in_array($action,['issue_contact','request_recovery'],true))
-        respond(503,['error'=>'delivery_unavailable']);
-    if(($config['telegramEnabled']??false)!==true && in_array($action,['issue_telegram','issue_telegram_recovery','begin_notification_link'],true))
-        respond(503,['error'=>'delivery_unavailable']);
     if($action==='resume_registration'){
         if($scope!=='guest'||isset($_SESSION['authToken'])||isset($_SESSION['onboardingToken']))respond(409,['error'=>'session_exists']);
         $credential=$_COOKIE['__Host-mvd-resume']??'';
@@ -85,6 +80,7 @@ try{
         try{$verifiedSubject=$sessions->subject($temporary);}
         finally{$sessions->revoke($temporary);}
         if($verifiedSubject!==$subject)respond(401,['error'=>'invalid_credentials']);
+        if($action==='begin_notification_link'&&($config['telegramEnabled']??false)!==true)respond(503,['error'=>'delivery_unavailable']);
         $context=['subjectId'=>$subject,'sessionVerified'=>true,'reauthenticated'=>true,'sessionBinding'=>hash('sha256',$_SESSION['authToken'])];
         $link=\MyVocalDiary\TelegramNotificationLink::fromConfig($config);
         if($action==='unlink_notification'){
@@ -166,6 +162,7 @@ try{
     }
     if($action==='issue_telegram_recovery'||$action==='confirm_telegram_recovery'){
         if($scope!=='guest')respond(409,['error'=>'session_exists']);
+        if($action==='issue_telegram_recovery'&&($config['telegramEnabled']??false)!==true)respond(503,['error'=>'delivery_unavailable']);
         $recovery=\MyVocalDiary\RegistrationBootstrap::telegramRecovery($config);
         if($action==='issue_telegram_recovery'){
             $phone=$input['phone']??null;
@@ -185,6 +182,7 @@ try{
     }
     if($action==='request_recovery'||$action==='reset_password'){
         if($scope!=='guest')respond(409,['error'=>'session_exists']);
+        if($action==='request_recovery'&&($config['emailDeliveryEnabled']??false)!==true)respond(503,['error'=>'delivery_unavailable']);
         $recovery=\MyVocalDiary\RegistrationBootstrap::recovery($config);
         if($action==='request_recovery'){
             if(!is_string($input['contact']??null)||!filter_var(trim($input['contact']),FILTER_VALIDATE_EMAIL))respond(400,['error'=>'invalid_contact']);
@@ -209,6 +207,7 @@ try{
     if($action==='issue_telegram'||$action==='confirm_telegram'){
         $token=$_SESSION['onboardingToken']??null;
         if($scope!=='onboarding'||!is_string($token))respond(401,['error'=>'onboarding_required']);
+        if($action==='issue_telegram'&&($config['telegramEnabled']??false)!==true)respond(503,['error'=>'delivery_unavailable']);
         $telegram=\MyVocalDiary\RegistrationBootstrap::telegram($config);
         if($action==='issue_telegram'){
             $phone=$input['phone']??null;
@@ -230,6 +229,7 @@ try{
     if($action==='issue_contact'||$action==='confirm_contact'){
         $token=$_SESSION['onboardingToken']??null;
         if(!is_string($token))respond(401,['error'=>'onboarding_required']);
+        if($action==='issue_contact'&&($config['emailDeliveryEnabled']??false)!==true)respond(503,['error'=>'delivery_unavailable']);
         $contacts=\MyVocalDiary\RegistrationBootstrap::contacts($config);
         if($action==='issue_contact'){
             if(!is_string($input['contact']??null)||!filter_var(trim($input['contact']),FILTER_VALIDATE_EMAIL))respond(400,['error'=>'invalid_contact']);
