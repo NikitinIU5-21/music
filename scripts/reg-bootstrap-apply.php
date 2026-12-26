@@ -32,7 +32,7 @@ try{
         ||($config['accountDeletionRequestsEnabled']??null)!==false)throw new RuntimeException('Unexpected Bootstrap feature configuration');
     assertApprovedBootstrapLegalDocuments($config);
     require $source.'/vendor/autoload.php';
-    $pdo=\\MyVocalDiary\\Database::connect($config['database']);
+    $pdo=\MyVocalDiary\Database::connect($config['database']);
     withDeploymentLock($pdo,$home,function()use($pdo,$home,$private,$source,$target,$report,$digest,$config){
         $baseline=verifyApprovedBootstrap($pdo,$home,$source,$target,$report,$digest);
         $approved=json_decode(file_get_contents($report.'/release.json'),true,512,JSON_THROW_ON_ERROR);
