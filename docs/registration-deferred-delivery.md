@@ -1,5 +1,29 @@
-# Deferred delivery release
+# Отложенная доставка и подтверждение контактов
 
-User decision: registration by email or phone and password, password sign-in and cabinet access before contact confirmation. Preserve confirmation UI and proof mechanisms. Email and Telegram delivery are temporarily unavailable; never simulate delivery or verification. Recovery via unverified contact is unavailable.
+Статус: согласованное решение для Bootstrap №1 от 26.12.2026.
 
-Implementation must preserve verified ownership: pending credentials must not steal or reserve verified contacts, ambiguous contact login must not select an arbitrary account, and later proof must be bound to the same intent. Define a safe pending login identity and limited cabinet scope before implementation; do not bypass Auth Core proof checks. Test concurrent claims, existing verified ownership, disabled delivery, later confirmation and recovery rejection. Legal acceptance remains mandatory. Production activation requires reviewed legal documents and successful acceptance tests. No production flags changed by this decision.
+## Bootstrap №1
+- Пользователь регистрируется по email ИЛИ телефону и паролю; одного контакта достаточно.
+- При регистрации выбирается роль «Педагог» или «Ученик».
+- Один аккаунт может впоследствии содержать и email, и телефон.
+- Создаётся предварительный (pending) аккаунт. Контакт не считается подтверждённым.
+- Предварительный аккаунт может повторно войти через обычную форму и кнопку «Войти» с тем же контактом и паролем. Отдельный UI-контрол «Продолжить регистрацию» запрещён.
+- После pending login доступен только экран состояния аккаунта и состояние/раздел подтверждения контактов; остальные возможности и обычная авторизованная область закрыты.
+- Реальная отправка кодов email/Telegram, обработка proof и активация контакта не реализуются в этом релизе.
+- UI не должен симулировать отправку, показывать несуществующий код или помечать контакт подтверждённым. Отображать честное сообщение, что подтверждение появится в следующем обновлении.
+- Нельзя обходить Auth Core, назначать verified-флаги или выдавать обычную сессию неподтверждённому аккаунту.
+
+## Следующий релиз
+- Email delivery и подтверждение владения email.
+- Телефон через Telegram Bot API с проверкой реального владения контактом.
+- Короткоживущие одноразовые proof, привязанные к аккаунту, контакту и сессии.
+- Атомарное потребление proof и перевод pending contact в verified через Shared Platform Auth Core.
+- После успешного подтверждения — полноценная активация и соответствующий доступ.
+- Восстановление доступа по контакту только после подтверждения владения; до этого не предоставлять recovery через неподтверждённый адрес/номер.
+
+## Общие ограничения
+- Не использовать платные SMS.
+- Не логировать plaintext контакты, коды и токены.
+- Не принимать forwarded или вручную введённый Telegram contact как доказательство владения.
+- Проверять rate limits, expiry, replay, CSRF/origin, session rotation и изоляцию приложений.
+- Не показывать статус «отправлено» или «подтверждено», если операция не состоялась.
