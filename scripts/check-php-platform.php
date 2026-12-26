@@ -27,9 +27,14 @@ $choices=['terms'=>['accepted'=>true,'version'=>'test-v1'],'personal_data_consen
 
 $registry=new \SharedPlatform\Consent\DocumentRegistry($pdo,'myvocaldiary');
 foreach($documents as $type=>$doc)$registry->publish($type,$doc['version'],$doc['digest'],true);
-$product=new \MyVocalDiary\RegistrationService($service);
-$input=['displayName'=>'Synthetic teacher','password'=>'test-passphrase','passwordRepeat'=>'test-passphrase','role'=>'teacher','consents'=>$choices];
-$registered=$product->begin($input,'synthetic-source');
+$testRateLimitKey=bin2hex(random_bytes(32));
+$testContactLookupKey=bin2hex(random_bytes(32));
+$testContactEncryptionKey=bin2hex(random_bytes(32));
+$testContactKeyId='test-key';
+$product=new \MyVocalDiary\RegistrationService($service,$testContactKeyId,hex2bin($testContactEncryptionKey),hex2bin($testContactLookupKey));
+$input=['displayName'=>'Synthetic teacher','contact'=>'seed-'.bin2hex(random_bytes(6)).'@example.test','password'=>'test-passphrase','passwordRepeat'=>'test-passphrase','role'=>'teacher','consents'=>$choices];
+$newRegistrationInput=static function(array $input):array{$input['contact']='synthetic-'.bin2hex(random_bytes(8)).'@example.test';return $input;};
+$registered=$product->begin($newRegistrationInput($input),'synthetic-source');
 if(!$registered['created'])throw new RuntimeException('Product registration failed');
 $check=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
 $check->execute(['myvocaldiary',$registered['subjectId']]);
@@ -69,13 +74,13 @@ echo "Onboarding session lifecycle passed\n";
 
 $config=['applicationId'=>'myvocaldiary','registrationEnabled'=>true,
 'database'=>['dsn'=>getenv('TEST_MYSQL_DSN'),'user'=>getenv('TEST_MYSQL_USER'),'password'=>getenv('TEST_MYSQL_PASSWORD')],
-'rateLimitKey'=>bin2hex(random_bytes(32)),'contactCodeKey'=>bin2hex(random_bytes(32)),
-'contactLookupKey'=>bin2hex(random_bytes(32)),'contactEncryptionKey'=>bin2hex(random_bytes(32)),
-'contactKeyId'=>'test-key','dummyPasswordHash'=>password_hash('synthetic-dummy',PASSWORD_ARGON2ID,['memory_cost'=>65536,'time_cost'=>3,'threads'=>1])];
+'rateLimitKey'=>$testRateLimitKey,'contactCodeKey'=>bin2hex(random_bytes(32)),
+'contactLookupKey'=>$testContactLookupKey,'contactEncryptionKey'=>$testContactEncryptionKey,
+'contactKeyId'=>$testContactKeyId,'dummyPasswordHash'=>password_hash('synthetic-dummy',PASSWORD_ARGON2ID,['memory_cost'=>65536,'time_cost'=>3,'threads'=>1])];
 $delivered=null;
 $config['deliverContactCode']=static function(...$args)use(&$delivered):bool{$delivered=$args;return true;};
 $contacts=\MyVocalDiary\RegistrationBootstrap::contacts($config);
-$pending=$product->begin($input,'synthetic-source');
+$pending=$product->begin($newRegistrationInput($input),'synthetic-source');
 $claim=$contacts->issue($pending['token'],'synthetic@example.test','192.0.2.2');
 if(!$claim['issued']||$delivered===null)throw new RuntimeException('Contact issue failed');
 $code=null;
@@ -102,7 +107,7 @@ $unknown=$login->login(['contact'=>'unknown@example.test','password'=>$input['pa
 if($unknown['authenticated'])throw new RuntimeException('Unknown account authenticated');
 echo "Verified email password login passed\n";
 
-$phonePending=$product->begin($input,'synthetic-source');
+$phonePending=$product->begin($newRegistrationInput($input),'synthetic-source');
 $delivered=null;
 $phoneClaim=$contacts->issue($phonePending['token'],'+12025550123','192.0.2.4');
 if(!$phoneClaim['issued']||$delivered===null)throw new RuntimeException('Phone claim failed');
@@ -137,7 +142,7 @@ for($i=0;$i<10;$i++){
     if($login->login(['contact'=>'unknown-'.$i.'@example.test','password'=>'wrong-password'],'192.0.2.90')['authenticated'])throw new RuntimeException('Unknown account authenticated');
 }
 if($login->login(['contact'=>'+12025550123','password'=>$input['password']],'192.0.2.90')['authenticated'])throw new RuntimeException('Source rate limit bypassed');
-$unverified=$product->begin($input,'synthetic-source');
+$unverified=$product->begin($newRegistrationInput($input),'synthetic-source');
 $unverifiedClaim=$contacts->issue($unverified['token'],'pending@example.test','192.0.2.91');
 if(!$unverifiedClaim['issued'])throw new RuntimeException('Pending claim failed');
 if($login->login(['contact'=>'pending@example.test','password'=>$input['password']],'192.0.2.91')['authenticated'])throw new RuntimeException('Unverified contact authenticated');
@@ -162,7 +167,7 @@ try{
 }
 $registry->publish('terms','test-v2',hash('sha256','synthetic terms v2'),true);
 $before=(int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn();
-try{$product->begin($input,'synthetic-source');throw new LogicException('Stale consent accepted');}catch(InvalidArgumentException $expected){}
+try{$product->begin($newRegistrationInput($input),'synthetic-source');throw new LogicException('Stale consent accepted');}catch(InvalidArgumentException $expected){}
 if((int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn()!==$before)throw new RuntimeException('Stale consent created account');
 echo "Legal document integrity and stale consent rollback passed\n";
 
@@ -192,7 +197,7 @@ $config['telegramBotId']='123456';
 $config['telegramBotUsername']='SyntheticTestBot';
 $telegram=\MyVocalDiary\RegistrationBootstrap::telegram($config);
 $input['consents']['terms']['version']='test-v2';
-$pendingTelegram=$product->begin($input,'synthetic-source');
+$pendingTelegram=$product->begin($newRegistrationInput($input),'synthetic-source');
 $phone='+12025550199';
 $issued=$telegram->issue($pendingTelegram['token'],$phone,'192.0.2.111');
 if(!$issued||!str_starts_with($issued['url'],'https://t.me/SyntheticTestBot?start='))throw new RuntimeException('Telegram link missing');
