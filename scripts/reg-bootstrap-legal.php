@@ -33,7 +33,7 @@ function assertApprovedBootstrapLegalDocuments(array $config): void {
 
 function publishBootstrapLegalDocuments(PDO $pdo,array $config): void {
     $files=approvedBootstrapLegalFiles($config);
-    $registry=new \\SharedPlatform\\Consent\\DocumentRegistry($pdo,'myvocaldiary');
+    $registry=new \SharedPlatform\Consent\DocumentRegistry($pdo,'myvocaldiary');
     $required=['terms'=>true,'privacy'=>false,'personal_data_consent'=>true,'cookies'=>false];
     foreach($files as $type=>$file){
         $registry->publish($type,MVD_BOOTSTRAP_LEGAL_VERSION,$file['sha256'],$required[$type]);
