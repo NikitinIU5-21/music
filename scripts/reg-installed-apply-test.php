@@ -7,14 +7,20 @@ function refuses(callable $fn,string $message): void {
     throw new LogicException('Expected rejection');
 }
 
-// Installed code-only Apply must accept either backend-registration state while
-// rejecting malformed feature flags. The config hash guard preserves exact bytes.
-$validConfig=['applicationId'=>'myvocaldiary','registrationEnabled'=>false,'liveRegistrationUi'=>false,'legalDocumentsPublished'=>true];
-validateInstalledApplyConfig($validConfig);
-$validConfig['registrationEnabled']=true;
-validateInstalledApplyConfig($validConfig);
-refuses(fn()=>validateInstalledApplyConfig(['applicationId'=>'myvocaldiary','registrationEnabled'=>'yes','liveRegistrationUi'=>false,'legalDocumentsPublished'=>true]),'Invalid feature flag types');
-refuses(fn()=>validateInstalledApplyConfig(['applicationId'=>'other','registrationEnabled'=>true,'liveRegistrationUi'=>false,'legalDocumentsPublished'=>true]),'Invalid application config');
+$base=['applicationId'=>'myvocaldiary','registrationEnabled'=>true,'legalDocumentsPublished'=>true];
+// Existing installations may predate the optional live UI gate. Missing means
+// false in the renderer; Apply must preserve the exact config bytes.
+validateInstalledApplyConfig($base);
+$withUi=$base+['liveRegistrationUi'=>false];
+validateInstalledApplyConfig($withUi);
+$withUi['liveRegistrationUi']=true;
+validateInstalledApplyConfig($withUi);
+$disabled=$base;
+$disabled['registrationEnabled']=false;
+validateInstalledApplyConfig($disabled);
+refuses(fn()=>validateInstalledApplyConfig($base+['liveRegistrationUi'=>'yes']),'Invalid optional live UI flag type');
+refuses(fn()=>validateInstalledApplyConfig(['applicationId'=>'myvocaldiary','registrationEnabled'=>'yes','legalDocumentsPublished'=>true]),'Invalid required feature flag types');
+refuses(fn()=>validateInstalledApplyConfig(['applicationId'=>'other','registrationEnabled'=>true,'legalDocumentsPublished'=>true]),'Invalid application config');
 
 $root=sys_get_temp_dir().'/mvd-installed-fixture-'.bin2hex(random_bytes(12));
 mkdir($root,0700);
