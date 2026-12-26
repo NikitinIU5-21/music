@@ -21,6 +21,13 @@ function releasePlan(string $root, string $baseline, string $target): array {
             $files[$name] = $hash;
         }
     }
+    $legalRoot=$root.'/docs/legal-published';
+    if (!is_dir($legalRoot) || is_link($legalRoot)) throw new RuntimeException('Missing legal publication source');
+    foreach (['terms.txt','privacy.txt','personal_data_consent.txt','cookies.txt'] as $name) {
+        $path=$legalRoot.'/'.$name;
+        if (!is_file($path) || is_link($path)) throw new RuntimeException('Required legal document missing');
+        $files['docs/legal-published/'.$name]=hash_file('sha256',$path);
+    }
     foreach (['composer.json','composer.lock'] as $name) {
         if (!is_file($root.'/'.$name) || is_link($root.'/'.$name)) throw new RuntimeException('Required release file missing');
         $files[$name] = hash_file('sha256',$root.'/'.$name);
