@@ -17,15 +17,37 @@ function bootstrapHttpCheck(string $stage,array $files): void {
     $ctx=stream_context_create(['http'=>['timeout'=>15,'ignore_errors'=>true,'follow_location'=>0,'header'=>"Cache-Control: no-cache\r\n"],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
     $expected=file_get_contents($stage.'/prototype/registration/index.html');
     $checks=[''=>[200,$expected],'index.php'=>[200,$expected],
-        'register.php'=>[503,'{"error":"registration_unavailable"}'],
         'registration-client.js'=>[200,$files['registration-client.js']],
         'registration-ui.js'=>[200,$files['registration-ui.js']]];
     foreach ($checks as $path=>[$status,$body]) {
         $url=$base.$path.'?deploy_check='.bin2hex(random_bytes(8));
         $response=@file_get_contents($url,false,$ctx,0,2*1024*1024);
-        if (!isset($http_response_header[0]) || !preg_match('~^HTTP/\S+ '.(int)$status.'(?: |$)~',$http_response_header[0]) || $response===false || $response!==$body) {
+        if (!isset($http_response_header[0]) || !preg_match('~^HTTP/\\S+ '.(int)$status.'(?: |$)~',$http_response_header[0]) || $response===false || $response!==$body) {
             throw new RuntimeException('HTTPS check failed: '.$path);
         }
+    }
+    // register.php is stateful: CSRF is random and the response depends on
+    // installed feature flags. Accept only the documented closed response
+    // or a structurally valid guest bootstrap; never perform a registration.
+    $url=$base.'register.php?deploy_check='.bin2hex(random_bytes(8));
+    $response=@file_get_contents($url,false,$ctx,0,2*1024*1024);
+    $statusLine=$http_response_header[0]??'';
+    if ($response===false) throw new RuntimeException('HTTPS check failed: register.php');
+    if (preg_match('~^HTTP/\\S+ 503(?: |$)~',$statusLine)) {
+        if (json_decode($response,true)!==['error'=>'registration_unavailable']) throw new RuntimeException('HTTPS closed-state check failed: register.php');
+    } elseif (preg_match('~^HTTP/\\S+ 200(?: |$)~',$statusLine)) {
+        $payload=json_decode($response,true);
+        if (!is_array($payload)
+            || !is_string($payload['csrf']??null) || !preg_match('/^[a-f0-9]{64}$/D',$payload['csrf'])
+            || ($payload['scope']??null)!=='guest'
+            || !is_array($payload['documentVersions']??null)
+            || !isset($payload['documentVersions']['terms'],$payload['documentVersions']['personal_data_consent'],$payload['documentVersions']['privacy'],$payload['documentVersions']['cookies'])
+            || !is_bool($payload['resumeAvailable']??null)
+            || !is_bool($payload['accountDeletionRequestsEnabled']??null)) {
+            throw new RuntimeException('HTTPS guest-state check failed: register.php');
+        }
+    } else {
+        throw new RuntimeException('HTTPS status check failed: register.php');
     }
 }
 function publishBootstrap(string $home,string $stage,string $target,string $backup,array $baseline): void {
