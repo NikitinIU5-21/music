@@ -1,5 +1,8 @@
 # REG.RU: installed code-only Apply
 
+> Актуальный статус: Apply #51869084479 успешно установил `30d9aef85a9a9f6aaddf060f6275bc98ae057be1` из Preview #51868332174. Старый кандидат ниже исторический, не использовать его параметры повторно. Упрощение интерфейса — #15. См. [MASTER-PLAN](MASTER-PLAN.md).
+
+
 This is separate from the bootstrap workflow. **Never invoke bootstrap Apply on
 an installed MyVocalDiary.** The installed workflow is manual, main-only,
 uses the existing mvd-production environment, mvd-reg-operations concurrency
