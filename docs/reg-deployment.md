@@ -58,3 +58,8 @@ Preview run `51966010155` reached the remote preparation step and failed because
 ## Safe diagnostics for read-only preflight — 26.12.2026
 
 The read-only `scripts/reg-preflight.php` now tracks a fixed stage identifier and prints only `PREFLIGHT_FAILED stage=<identifier>` on failure. It does not expose exception messages, stack traces, config values, database credentials, or personal data. Stages distinguish filesystem roots, PHP runtime/extensions, config permissions/loading, Composer autoload, feature flag types, database connection/identity, and database inventory. Successful output remains unchanged. This is diagnostic-only; the preflight remains read-only.
+
+
+## Safe preflight exception diagnostics — 27.12.2026
+
+The read-only `scripts/reg-preflight.php` failure line now includes the exception class. For `PDOException` during `database_connection`, it additionally includes SQLSTATE only when it matches the five-character SQLSTATE format. Exception messages, stack traces, DSNs, usernames, passwords and configuration values remain suppressed. This makes database connection failures diagnosable without exposing credentials or personal data. The check remains read-only; it does not change configuration, database contents, runtime flags or deployment state.
