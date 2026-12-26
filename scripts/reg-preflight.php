@@ -44,7 +44,7 @@ try {
     }
 
     $stage = 'database_connection';
-    $pdo = \\MyVocalDiary\\Database::connect($config['database']);
+    $pdo = \MyVocalDiary\Database::connect($config['database']);
 
     $stage = 'database_identity';
     if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== 'u3753675_myvocaldiary') {
