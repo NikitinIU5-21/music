@@ -99,9 +99,9 @@ if($accountSessions->scope($activeSession)!=='guest')throw new RuntimeException(
 echo "Contact confirmation and authenticated logout passed\n";
 
 $login=\MyVocalDiary\RegistrationBootstrap::login($config);
-$bad=$login->login(['contact'=>'synthetic@example.test','password'=>'wrong-password'],'192.0.2.3');
+$bad=$login->login(['contact'=>$pendingInput['contact'],'password'=>'wrong-password'],'192.0.2.3');
 if($bad['authenticated'])throw new RuntimeException('Invalid password accepted');
-$good=$login->login(['contact'=>' SYNTHETIC@example.test ','password'=>$input['password']],'192.0.2.3');
+$good=$login->login(['contact'=>' '.strtoupper($pendingInput['contact']).' ','password'=>$input['password']],'192.0.2.3');
 if(!$good['authenticated'])throw new RuntimeException('Verified email login failed');
 if($accountSessions->scope(['authToken'=>$good['token']])!=='authenticated')throw new RuntimeException('Login session invalid');
 $unknown=$login->login(['contact'=>'unknown@example.test','password'=>$input['password']],'192.0.2.3');
@@ -132,15 +132,15 @@ $resetDelivery=null;
 $config['passwordResetUrl']='https://test.example.test/';
 $config['deliverPasswordReset']=static function(array $message)use(&$resetDelivery):bool{$resetDelivery=$message;return true;};
 $recovery=\MyVocalDiary\RegistrationBootstrap::recovery($config);
-$recovery->request(['contact'=>'synthetic@example.test'],'192.0.2.5');
+$recovery->request(['contact'=>$pendingInput['contact']],'192.0.2.5');
 if(!is_array($resetDelivery)||!isset($resetDelivery['resetUrl']))throw new RuntimeException('Reset delivery missing');
 parse_str((string)parse_url($resetDelivery['resetUrl'],PHP_URL_QUERY),$query);
 $resetInput=['token'=>$query['token']??'','newPassword'=>'new-test-passphrase','passwordRepeat'=>'new-test-passphrase'];
 if(!$recovery->redeem($resetInput,'192.0.2.5')['reset'])throw new RuntimeException('Password reset failed');
 if($recovery->redeem($resetInput,'192.0.2.5')['reset'])throw new RuntimeException('Reset token reused');
 if($accountSessions->scope(['authToken'=>$good['token']])!=='guest')throw new RuntimeException('Old session survived reset');
-if($login->login(['contact'=>'synthetic@example.test','password'=>$input['password']],'192.0.2.5')['authenticated'])throw new RuntimeException('Old password accepted');
-if(!$login->login(['contact'=>'synthetic@example.test','password'=>$resetInput['newPassword']],'192.0.2.5')['authenticated'])throw new RuntimeException('New password rejected');
+if($login->login(['contact'=>$pendingInput['contact'],'password'=>$input['password']],'192.0.2.5')['authenticated'])throw new RuntimeException('Old password accepted');
+if(!$login->login(['contact'=>$pendingInput['contact'],'password'=>$resetInput['newPassword']],'192.0.2.5')['authenticated'])throw new RuntimeException('New password rejected');
 echo "Password recovery lifecycle passed\n";
 
 for($i=0;$i<10;$i++){
