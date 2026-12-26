@@ -110,6 +110,9 @@ echo "Verified email password login passed\n";
 
 $phoneInput=array_replace($input,['contact'=>'+12025550123']);
 $phonePending=$product->begin($phoneInput,'synthetic-source');
+$pendingPhoneLogin=$login->login(['contact'=>$phoneInput['contact'],'password'=>$input['password']],'192.0.2.4');
+if(!($pendingPhoneLogin['onboarding']??false)||($pendingPhoneLogin['scope']??null)!=='onboarding')throw new RuntimeException('Pending phone login failed');
+if($accountSessions->scope(['onboardingToken'=>$pendingPhoneLogin['token']])!=='onboarding')throw new RuntimeException('Pending phone session invalid');
 $delivered=null;
 $phoneClaim=$contacts->issue($phonePending['token'],$phoneInput['contact'],'192.0.2.4');
 if(!$phoneClaim['issued']||$delivered===null)throw new RuntimeException('Phone claim failed');
