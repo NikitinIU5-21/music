@@ -149,6 +149,10 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         $('open-confirmation').hidden=!contactDeliveryAvailable;
         const recoveryEntry=document.querySelector('#login [data-view="recovery"]');
         if(recoveryEntry)recoveryEntry.hidden=!contactDeliveryAvailable;
+        const onboardingDescription=$('#onboarding p');
+        if(onboardingDescription)onboardingDescription.textContent=contactDeliveryAvailable
+            ?'Ваш предварительный аккаунт создан. Подтвердите почту или телефон, чтобы завершить регистрацию.'
+            :'Предварительный аккаунт создан. Доставка подтверждений пока выключена; аккаунт остаётся в ограниченном режиме. Сохраните исходный пароль для продолжения регистрации в течение 7 дней.';
         for(const [type,id] of [['terms','terms-link'],['personal_data_consent','personal-data-link']]){
             const link=$(id);
             link.href='./legal.php?'+new URLSearchParams({type,version:versions[type]});
