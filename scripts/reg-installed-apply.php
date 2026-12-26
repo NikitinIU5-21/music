@@ -22,14 +22,18 @@ function approvedInstalledPackage(string $report,string $source,string $target,s
 }
 
 /**
- * Code-only Apply may run with backend registration either enabled or disabled.
- * Feature flags are configuration, not deployment inputs: validate their types
- * and rely on the configuration hash guard to prove that Apply never changes them.
+ * Code-only Apply preserves the production configuration byte-for-byte.
+ * The live UI gate was introduced after some installations were configured;
+ * an absent key has the same safe meaning as false. Required backend/legal
+ * gates remain strict booleans. If the optional UI key exists, it must be bool.
  */
 function validateInstalledApplyConfig(array $config): void {
     if (($config['applicationId']??null)!=='myvocaldiary') throw new RuntimeException('Invalid application config');
-    foreach (['registrationEnabled','liveRegistrationUi','legalDocumentsPublished'] as $flag) {
-        if (!is_bool($config[$flag]??null)) throw new RuntimeException('Invalid feature flag types');
+    foreach (['registrationEnabled','legalDocumentsPublished'] as $flag) {
+        if (!is_bool($config[$flag]??null)) throw new RuntimeException('Invalid required feature flag types');
+    }
+    if (array_key_exists('liveRegistrationUi',$config) && !is_bool($config['liveRegistrationUi'])) {
+        throw new RuntimeException('Invalid optional live UI flag type');
     }
 }
 
@@ -85,7 +89,6 @@ if (realpath($_SERVER['SCRIPT_FILENAME']??'')===__FILE__) {
         });
         echo "INSTALLED_CODE_APPLIED ".$target.PHP_EOL;
     } catch (Throwable $e) {
-        // Do not leak SQL, config, or stack traces to CI.
         $message=$e->getMessage();
         $detail=in_array($message,['PUBLICATION_ROLLED_BACK','PUBLICATION_RECOVERY_REQUIRED'],true)?' '.$message:'';
         fwrite(STDERR,"INSTALLED_APPLY_FAILED ".$phase.$detail."; inspect marker and public hashes; do not retry automatically\n");
