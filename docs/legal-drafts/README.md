@@ -1,15 +1,42 @@
-# Legal draft preparation
+# MyVocalDiary legal documents — preparation and release
 
-Drafts are not approved legal documents. Never remove the draft marker automatically.
-Run only the reviewed revision using PHP 8.4 CLI on REG.RU.
-Create ~/myvocaldiary-private/legal-drafts with mode 0700, separate from the publication directory.
-Create ~/myvocaldiary-private/legal-policy-input.json with mode 0600, containing reviewed nonempty string values for PROCESSORS_AND_LOCATIONS, RETENTION_RULES, TRANSFER_RULES, CONSENT_DURATION.
-Do not commit this file or actual operator details.
-Run /opt/php/8.4/bin/php scripts/generate-legal-drafts.php from the reviewed checkout.
-The script reads only the approved public-terms source at `~/www/mysportdiary.ru/legal/terms.html` to reuse the previously approved operator identity, postal address and contact email. It does not write to MySportDiary. The path must exist as a readable regular file (not a symlink); otherwise generation fails closed. Public drafts omit INN and telephone as previously agreed. It outputs the private draft directory and SHA256 hashes, not document contents.
-Review all four drafts privately, including advertising wording, minors, actual session cookie attributes, recipients, transfer and retention. A successful test does not establish legal compliance.
-Publication requires separately approved final texts and version, registry publication and verification of HTTPS endpoints. Registration activation is separate and requires operational data protection checks and verification that deferred delivery is disabled; real delivery is a later release.
-No configuration flags are changed by the generator.
-Test: php scripts/legal-draft-test.php.
+The four files in this directory are draft source texts for:
+- `terms.txt` — User Agreement;
+- `privacy.txt` — Personal Data Processing Policy;
+- `personal_data_consent.txt` — separate personal-data consent;
+- `cookies.txt` — Cookie Policy.
 
-Current installed release after code-only Installed Apply [#51928070511](https://github.com/NikitinIU5-21/music/actions/runs/51928070511): `37abeb0318a79c3001204a0fe8eeb4bbdcec4a1a`. Preview [#51927547119](https://github.com/NikitinIU5-21/music/actions/runs/51927547119) verified the bundle, with no pending migrations. On 26 December 2026 the operator ran the installed generator and reported successful generation of all four private drafts, with SHA-256 receipts. The private policy input still contains explicitly unresolved policy items; these outputs are not approved for publication. Browser GET checks returned HTTP 503 for registration and all four legal document types (using a test version); no forms were submitted. Review the seven-day `__Host-mvd-resume` cookie, 30-day pending-account cleanup policy (CLI only; scheduling not active), and the terms wording for in-service advertising. See [MASTER-PLAN](../MASTER-PLAN.md). Subsequently, the operator approved edition 1.0 and publication completed on REG.RU. All four public document routes returned successfully and their SHA-256 digests matched the approved server bytes. The current URL identifier is `v1_0`; the earlier `1.0` registry identifier is immutable history and incompatible with the installed reader (see [#18](https://github.com/NikitinIU5-21/music/issues/18)). The public legal flag is enabled; a subsequent separate activation on 26 December enabled pending registration and passed authentication preflight and the Registration API check. Real delivery remains disabled. External providers are described conditionally; activation requires verifying the corresponding data-processing conditions.
+The user approved preparing the four documents and confirmed reuse of the same operator details as the approved MySportDiary legal documents. The operator is **Никитин Кирилл Игоревич**, an individual applying the professional income tax (НПД), without individual-entrepreneur status. Public documents use the approved correspondence address and contact email from `~/www/mysportdairy.ru/legal/terms.html`; do not include INN or personal telephone. Do not copy private operator details into this public repository.
+
+## Generation
+Run only on REG.RU with PHP 8.4 CLI. The generator reads the operator name, address and email from the existing approved MySportDiary public legal terms. It fails closed if the source is missing, unreadable or a symlink.
+
+Create `~/myvocaldiary-private/legal-policy-input.json` with mode 0600. The proposed first-release policy values are documented in `policy-input.example.json`; these are project decisions, not a substitute for checking actual infrastructure and the live retention configuration.
+
+Create the private draft directory with mode 0700, then run:
+`/opt/php/8.4/bin/php scripts/generate-legal-drafts.php`
+
+The generator writes four files marked `НЕ ДЛЯ ПУБЛИКАЦИИ` under `~/myvocaldiary-private/legal-drafts/draft-...` with mode 0600 and SHA-256 receipts. It does not publish documents and does not change application flags.
+
+## Approved first-release scope
+- Registration by email OR phone; one contact is sufficient.
+- Initial role is exactly one of `teacher` or `student`.
+- One account may later contain both email and phone.
+- Pending accounts re-enter through the ordinary login form; no separate continuation button or flow.
+- Pending account access is limited to account/contact status and confirmation information.
+- Email/Telegram code delivery and contact activation are disabled in this release.
+- Google/Apple login, Telegram delivery, MVSEP audio processing and Dell media storage are not active as part of this registration Bootstrap. Do not describe planned integrations as active processors.
+- Ordinary in-app advertising may be displayed. Direct advertising messages and optional advertising profiling are not included.
+- Minors participate with a legal representative wherever required by law.
+
+## Publication blockers
+Before publication, verify:
+1. REG.RU contract and actual data-processing location/terms.
+2. Actual Dell storage location and activation state before any user files are stored there.
+3. Actual cleanup schedule and retention of pending accounts and security logs; the 30-day pending-account cleanup is currently a manual policy and its automatic schedule is not active.
+4. Actual session-cookie attributes and session expiration against the deployed PHP configuration.
+5. The final legal wording against the current Russian-law requirements, including minors and the user's role as a self-employed individual.
+
+Do not remove the draft marker automatically. Do not reuse the previous v1_0 digests: the old source texts were deleted during the user's clean Production reset. These new texts require a new version and new hashes after review. Publication requires explicit user approval, exact-byte verification, Consent Registry publication, and successful checks of all four HTTPS routes. Registration activation is a separate guarded Apply and must occur only after legal publication and operational checks.
+
+Test: `php scripts/legal-draft-test.php`.
