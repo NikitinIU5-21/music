@@ -31,3 +31,15 @@
 6. Проверка трёх runtime-флагов, четырёх публичных URL и сценариев регистрации/повторного входа.
 
 Apply не запускается без отдельного подтверждения пользователя. Не затрагивать MySportDiary.
+
+
+## Isolated Preview runtime preparation
+
+The Preview workflow prepares only `myvocaldiary-private/preview/` before the read-only inventory:
+- packages the exact Composer `vendor/` tree built from the reviewed checkout;
+- uploads it to a temporary path and installs it under the private Preview directory;
+- verifies the private root and rejects symlinks for Preview paths;
+- does not modify `app-config.php`, runtime flags, public web root, database, installed marker, releases or backups;
+- removes the temporary upload after extraction.
+
+This preparation is infrastructure-only. It does not install the application or apply migrations. The subsequent remote inventory remains read-only and must confirm the empty Bootstrap baseline.
