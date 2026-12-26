@@ -30,3 +30,8 @@ assert.ok(ui.includes("recoveryEntry.hidden=!contactDeliveryAvailable"));
 assert.ok(ui.includes("$('open-confirmation').hidden=!contactDeliveryAvailable"));
 assert.ok(ui.includes('Доставка подтверждений пока выключена'));
 console.log('LIVE_REGISTRATION_UI_CHECKS_OK');
+
+assert.ok(client.includes("this.#send({action:'register',displayName,contact,password,passwordRepeat,role,consents:{"), 'registration client must submit the contact');
+assert.ok(ui.includes("displayName:$('registration-name').value,contact"), 'registration UI must pass the contact');
+assert.ok(endpoint.includes("['onboardingToken'=>$login['token']"), 'pending login must create onboarding-only session');
+assert.ok(ui.includes("result.scope==='onboarding'"), 'login UI must route pending accounts to onboarding');

@@ -13,13 +13,18 @@ final class RegistrationBootstrap
             throw new \RuntimeException('Registration disabled');
         $app=$config['applicationId']??null;
         $key=$config['rateLimitKey']??null;
-        if($app!=='myvocaldiary'||!is_string($key)||!preg_match('/\A[a-f0-9]{64}\z/D',$key))
+        $keyId=$config['contactKeyId']??null;
+        $encryption=$config['contactEncryptionKey']??null;
+        $lookup=$config['contactLookupKey']??null;
+        if($app!=='myvocaldiary'||!is_string($key)||!preg_match('/\A[a-f0-9]{64}\z/D',$key)||
+            !is_string($keyId)||$keyId===''||!is_string($encryption)||!preg_match('/\A[a-f0-9]{64}\z/D',$encryption)||
+            !is_string($lookup)||!preg_match('/\A[a-f0-9]{64}\z/D',$lookup)||count(array_unique([$key,$encryption,$lookup]))!==3)
             throw new \RuntimeException('Invalid private registration configuration');
         $pdo=Database::connect($config['database']);
         $limiter=new RateLimiter(new PdoRateLimitStore($pdo,$app),$app,hex2bin($key));
         $guard=new RegistrationRateGuard($limiter);
         $auth=new DeferredRegistration(new PdoAccountStore($pdo),$app,['mode'=>'open','allowAdminCreation'=>false],8,3600,$guard,604800);
-        return new RegistrationService($auth);
+        return new RegistrationService($auth,$keyId,hex2bin($encryption),hex2bin($lookup));
     }
     public static function resume(array $config):\SharedPlatform\Auth\OnboardingResume
     {
@@ -80,7 +85,14 @@ final class RegistrationBootstrap
         $app=$config['applicationId'];
         $pdo=Database::connect($config['database']);
         $limiter=new RateLimiter(new PdoRateLimitStore($pdo,$app),$app,$keys['rateLimitKey']);
-        return new LoginService(new \SharedPlatform\Auth\ContactPasswordLogin(new PdoAccountStore($pdo),$app,$keyId,$resolver,$keys['contactLookupKey'],$dummy),$limiter);
+        $store=new PdoAccountStore($pdo);
+        $guard=new RegistrationRateGuard($limiter);
+        $verified=new \SharedPlatform\Auth\ContactPasswordLogin($store,$app,$keyId,$resolver,$keys['contactLookupKey'],$dummy);
+        $pending=new \SharedPlatform\Auth\PendingContactPasswordLogin(
+            $store,new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo),$app,$keyId,$resolver,
+            $keys['contactLookupKey'],$dummy,$guard,3600
+        );
+        return new LoginService($verified,$pending,$limiter);
     }
     public static function recovery(array $config):RecoveryService
     {

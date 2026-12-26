@@ -35,9 +35,9 @@ export class RegistrationClient {
         }
         return response.json();
     }
-    async register({displayName,password,passwordRepeat,role,terms,personalData}) {
+    async register({displayName,contact,password,passwordRepeat,role,terms,personalData}) {
         if (terms !== true || personalData !== true || !this.#versions) throw new Error('Необходимо принять обязательные документы');
-        const result = await this.#send({action:'register',displayName,password,passwordRepeat,role,consents:{
+        const result = await this.#send({action:'register',displayName,contact,password,passwordRepeat,role,consents:{
             terms:{accepted:true,version:this.#versions.terms},
             personal_data_consent:{accepted:true,version:this.#versions.personal_data_consent}
         }});
@@ -74,7 +74,7 @@ export class RegistrationClient {
         if (!this.#csrf) await this.initialize();
         const result=await this.#send({action:'login',contact,password});
         this.#csrf=null;
-        this.scope='authenticated';
+        this.scope=result.scope||'authenticated';
         return result;
     }
     async requestAccountDeletion() {

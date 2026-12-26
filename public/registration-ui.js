@@ -181,7 +181,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         run(async()=>{
             const contact=$('registration-contact').value;
             if(!initialized)throw new Error('Обновите страницу перед регистрацией.');
-            await client.register({displayName:$('registration-name').value,
+            await client.register({displayName:$('registration-name').value,contact,
                 password:form.querySelector('input[type=password]').value,
                 passwordRepeat:$('repeat-password').value,role:$('registration-role').value,
                 terms:$('accept-terms').checked,personalData:$('accept-personal-data').checked});
@@ -258,7 +258,15 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         const form=e.currentTarget;
         if(!form.reportValidity())return;
         run(async()=>{
-            await client.login(form.querySelector('input[autocomplete=username]').value,form.querySelector('input[type=password]').value);
+            const loginContact=form.querySelector('input[autocomplete=username]').value;
+            const result=await client.login(loginContact,form.querySelector('input[type=password]').value);
+            if(result.scope==='onboarding'){
+                pendingContact=loginContact;
+                show('onboarding');
+                await loadProfile('onboarding');
+                status('Вы вошли в предварительный аккаунт. Доступ остаётся ограниченным до подтверждения контакта.');
+                return;
+            }
             await profile();
         });
     });
