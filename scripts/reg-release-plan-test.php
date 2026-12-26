@@ -77,4 +77,4 @@ foreach ([
 if (str_contains($preflight, "Registration must be disabled")) {
     throw new RuntimeException('Preview still rejects enabled registration');
 }
-echo "RELEASE_PLAN_TEST_OK\\n";
+echo "RELEASE_PLAN_TEST_OK\n";
