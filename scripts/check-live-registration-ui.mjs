@@ -27,8 +27,14 @@ for (const flag of ['emailDeliveryEnabled', 'telegramEnabled']) {
   assert.ok(client.includes('this.' + flag), `client must retain delivery flag: ${flag}`);
 }
 assert.ok(ui.includes("recoveryEntry.hidden=!contactDeliveryAvailable"));
-assert.ok(ui.includes("$('open-confirmation').hidden=!contactDeliveryAvailable"));
-assert.ok(ui.includes('Доставка подтверждений пока выключена'));
+assert.ok(ui.includes("$('open-confirmation').hidden=false"));
+assert.ok(ui.includes("$('confirmation-form').hidden=true"));
+assert.ok(ui.includes("Отправка кодов и подтверждение контактов будут доступны в следующем релизе."));
+assert.ok(!prototype.includes('continue-registration') && !prototype.includes('Продолжить регистрацию'), 'pending accounts must use ordinary login');
+assert.ok(!ui.includes('resume-form') && !ui.includes('continue-registration'), 'no separate continuation UI');
+assert.ok(prototype.includes('value="teacher"') && prototype.includes('value="student"') && !prototype.includes('value="both"'), 'registration must offer only teacher or student');
+assert.ok(!ui.includes("loadProfile('onboarding')"), 'pending screen must not load profile features');
+assert.ok(ui.includes("status('Вы вошли в предварительный аккаунт. Контакт не подтверждён; доступ ограничен.')"), 'pending login must show restricted status');
 console.log('LIVE_REGISTRATION_UI_CHECKS_OK');
 
 assert.ok(client.includes("this.#send({action:'register',displayName,contact,password,passwordRepeat,role,consents:{"), 'registration client must submit the contact');
