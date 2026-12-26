@@ -3,7 +3,7 @@
 Актуальность: 26.12.2026. Этот документ — источник текущего статуса; датированные записи профильных документов сохраняются как история.
 
 ## Архитектура
-PHP 8.4 / MySQL на REG.RU, HTML/CSS/JS, PWA. Shared Platform через Composer, закреплённый коммит `7ad69a47f80a7757040b93b2673864a6773f3d9a` (перед Bootstrap сверить актуальный утверждённый pin и lock-файл). Медиа на домашнем Dell/Debian — план, не введено в эксплуатацию. Render исключён. MySportDiary не изменяем.
+PHP 8.4 / MySQL на REG.RU, HTML/CSS/JS, PWA. Shared Platform через Composer, закреплённый коммит `b095cc0d3b7e87dd9ebd2bffb1f0f32724154cc2` (перед Bootstrap сверить актуальный утверждённый pin и lock-файл). Медиа на домашнем Dell/Debian — план, не введено в эксплуатацию. Render исключён. MySportDiary не изменяем.
 
 ## Bootstrap №1 — регистрация и вход
 
