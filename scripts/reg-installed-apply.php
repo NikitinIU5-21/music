@@ -78,7 +78,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME']??'')===__FILE__) {
                 $stage=stageVerifiedRelease($source,$home,$approved,$baseline);
                 requireInstalledInventory($pdo,$home,$baseline,$approved['migrations'],$inventory);
                 $phase='PUBLICATION';
-                publishInstalled($home,$stage,$target,$baseline,$inventory['public_files'],'bootstrapHttpCheck',$guard);
+                publishInstalled($home,$stage,$target,$baseline,$inventory['public_files'],static function(string $stage,array $files): void { bootstrapHttpCheck($files); },$guard);
                 $phase='COMMITTED';
                 $guard();
                 $published=bootstrapPublicFiles($stage,$target);
