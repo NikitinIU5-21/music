@@ -43,6 +43,7 @@ jobs:
           for f in scripts/reg-*.php; do php -l "$f"; done
           for f in scripts/reg-*.sh; do bash -n "$f"; done
           php scripts/reg-backup-test.php
+          php scripts/reg-bootstrap-test.php
           php scripts/reg-release-plan-test.php
           php scripts/reg-installed-preview-test.php
           php scripts/reg-installed-apply-test.php
