@@ -5,10 +5,12 @@ require __DIR__.'/reg-bootstrap-publish.php';
 
 final class BootstrapFixtureStatement extends PDOStatement {
     public function __construct(private mixed $value) {}
+    public function execute(?array $params=null): bool { return true; }
     public function fetchColumn(int $column=0): mixed { return $this->value; }
     public function fetchAll(int $mode=PDO::FETCH_DEFAULT,mixed ...$args): array { return $this->value; }
 }
 final class BootstrapFixturePDO extends PDO {
+    public function __construct() {}
     public string $database='u3753675_myvocaldiary';
     public array $tables=[];
     public int $objects=0;
@@ -51,7 +53,7 @@ try{
     foreach(['registration-client.js','registration-ui.js','registration.html'] as $name)file_put_contents($stage.'/public/'.$name,'asset-'.$name);
     $files=bootstrapPublicFiles($stage,str_repeat('a',40));
     bootstrapEnsure(isset($files['registration.html'],$files['registration-client.js'],$files['registration-ui.js']));
-    bootstrapEnsure(!isset($files['index.html'])&&!str_contains($files['index.php'],'app-config.php'));
+    bootstrapEnsure(!isset($files['index.html'])&&str_contains($files['index.php'],'app-config-runtime.php')&&!str_contains($files['index.php'],"/app-config.php'"));
     $apply=file_get_contents(__DIR__.'/reg-bootstrap-apply.php');
     $migrate=file_get_contents(__DIR__.'/reg-bootstrap-migrate.php');
     $runtime=file_get_contents(__DIR__.'/reg-bootstrap-runtime-config.php');
