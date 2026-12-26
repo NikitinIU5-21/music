@@ -31,7 +31,7 @@ Composer lock and migration manifest currently pin Shared Platform commit `b095c
 - terms: `f9ba0fd466de72645f1b5fba60ec860d7f77ec4110fcfc1177d8ba6151cae263`
 - privacy: `b0df5d61926010db01e5611d59f4056282c8653c1f923652aded6f8c410be0a7`
 - personal_data_consent: `dab293b265ea0a85bd2ecee85352462f0ddac23bc0f9a72729a06c92c583e28e`
-- cookies: `919e10164d4bd97d1cb0376476b68ff79e89bd414caacc14592243df5fea1c49e`
+- cookies: `919e10164d4bd97d1cb0376476b68ff79e89bd414caacc14592243df5ea1c49e`
 Do not publish `docs/legal-drafts/*.txt`; they are explicitly unapproved templates. Restore exact approved bytes and verify hashes before enabling registration.
 
 ## Release sequence
