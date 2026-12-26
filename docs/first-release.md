@@ -61,3 +61,16 @@
 - personal_data_consent: `dab293b265ea0a85bd2ecee85352462f0ddac23bc0f9a72729a06c92c583e28e`
 - cookies: `919e10164d4bd97d1cb0376476b68ff79e89bd414caacc14592243df5ea1c49e`
 Не использовать `docs/legal-drafts/*.txt`: там шаблоны с маркерами «НЕ ДЛЯ ПУБЛИКАЦИИ» и незаполненными полями. Не генерировать замену. Для Bootstrap необходимо восстановить именно утверждённые байты и проверить их совпадение с этими хешами; без них нельзя честно заявить, что документы доступны после релиза.
+
+
+## Bootstrap implementation progress — 26.12.2026
+Current code alignment is in progress on `main` (see current GitHub commit/checks). Implemented in code, not yet deployed:
+- Production page source moved to `public/registration.html`; `public/index.php` now serves this page only when all three private gates are enabled, and no longer renders the prototype file.
+- Removed the separate «Продолжить регистрацию» UI; pending account returns through the ordinary login form and existing pending-login Auth Core path.
+- Pending screen is limited to account/contact status and a contact-confirmation information screen; delivery controls are hidden while email/Telegram delivery is disabled.
+- Initial role is restricted to `teacher` or `student` in UI, application service and new database enum.
+- Bootstrap preflight no longer requires a pre-existing `index.html`; it requires an empty public directory and empty dedicated database.
+- Bootstrap Apply/migration/publisher path no longer creates or requires an old-state backup. It installs a private runtime config overlay after publishing and verifying the approved legal documents; that overlay enables registration backend, live UI and legal documents together.
+- Preview checks the four exact approved v1_0 legal-document SHA-256 values before mutation; Apply publishes them to Consent Registry and checks all four public HTTP routes.
+
+Not yet verified: CI after the latest code changes is still running; no Bootstrap Preview or Apply has been run. The four approved legal text files are not currently present on REG.RU because the user intentionally removed the old private legal directory; only their previously verified SHA-256 values are known. They must be restored byte-for-byte before Preview can pass. Do not substitute GitHub draft templates.
