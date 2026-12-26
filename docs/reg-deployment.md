@@ -28,14 +28,13 @@ The code baseline and green CI runs are recorded below. No Preview or Apply has 
 ## Dependency pin
 Composer lock and migration manifest currently pin Shared Platform commit `b095cc0d3b7e87dd9ebd2bffb1f0f32724154cc2`. Before release verify this exact commit still matches composer.lock and `scripts/reg-migrations.json`; do not silently change the pin.
 
-## Approved legal documents
-Пользователь утвердил четыре документа редакции 1.0 26.12.2026, техническая версия `v1_0`. Старые production файлы удалены по его прямому указанию. Известны только SHA-256:
-- terms: `f9ba0fd466de72645f1b5fba60ec860d7f77ec4110fcfc1177d8ba6151cae263`
-- privacy: `b0df5d61926010db01e5611d59f4056282c8653c1f923652aded6f8c410be0a7`
-- personal_data_consent: `dab293b265ea0a85bd2ecee85352462f0ddac23bc0f9a72729a06c92c583e28e`
-- cookies: `919e10164d4bd97d1cb0376476b68ff79e89bd414caacc14592243df5ea1c49e`
-Do not publish `docs/legal-drafts/*.txt`; they are explicitly unapproved templates. Restore exact approved bytes and verify hashes before enabling registration.
+## New approved legal drafts
+On 26.12.2026 the user approved reusing the operator details from MySportDiary and agreed to the four new MyVocalDiary draft documents in `docs/legal-drafts/`. Operator identity: Никитин Кирилл Игоревич, individual applying НПД without IP status. The exact previously approved address and contact email are read privately from `~/www/mysportdairy.ru/legal/terms.html` on REG.RU; INN and personal telephone remain excluded from public documents.
 
+The new source texts are still marked `НЕ ДЛЯ ПУБЛИКАЦИИ`. Legal Draft CI passed [#51958689493](https://github.com/NikitinIU5-21/music/actions/runs/51958689493). Before publication: generate private copies on REG.RU, verify actual processor/location and Dell storage state, verify pending-account cleanup and cookie/session configuration, finalize the text/version, calculate new SHA-256 values and update `scripts/reg-bootstrap-legal.php`. The previous v1_0 hashes refer to deleted texts and must not be reused.
+
+No legal document has been published and no registration flag has been enabled by this draft update.
+ 
 ## Release sequence
 1. Restore the exact four approved legal v1_0 files and verify their recorded SHA-256 values.
 2. Run read-only Preview with baseline `BOOTSTRAP`; verify empty DB/public root, migration plan, legal digests and release manifest.
