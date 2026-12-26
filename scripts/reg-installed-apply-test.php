@@ -35,7 +35,7 @@ function fixture(string $home,string $old,string $new): array {
     foreach ([$old,$new] as $sha) {
         mkdir($release.$sha.'/public',0700,true);
         foreach (array_keys(publicEntrypoints($sha)) as $name) file_put_contents($release.$sha.'/public/'.$name,'fixture');
-        foreach (['registration-client.js','registration-ui.js'] as $name) file_put_contents($release.$sha.'/public/'.$name,$sha);
+        foreach (['registration-client.js','registration-ui.js','registration.html'] as $name) file_put_contents($release.$sha.'/public/'.$name,$sha);
     }
     $bytes=bootstrapPublicFiles($release.$old,$old);
     foreach ($bytes as $name=>$raw) file_put_contents($web.'/'.$name,$raw);
