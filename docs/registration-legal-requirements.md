@@ -1,16 +1,33 @@
-# Registration legal requirements
-First release scope includes public versioned legal documents: personal data processing policy, separate personal data consent where applicable, terms of service, cookie disclosures as applicable, and separate optional marketing consent only if marketing is offered.
-Registration must require explicit acceptance of applicable terms and consent, with unchecked controls and accessible documents before submission. Server must enforce required versions, record account/application, purpose, document version and timestamp; use Shared Platform consent records where appropriate. Deferred verification does not bypass legal gates. Marketing is optional and withdrawal must be supported. No real personal data until legal review and production gates.
-Operator identity, contacts, lawful bases, retention, actual processors and storage locations (REG.RU and Dell), minors/representatives, cross-border transfers, and applicable Russian law must be confirmed before publishing final texts. Do not copy MySportDiary operator details without confirmation. Paid-service offer and payment terms are deferred until billing is introduced. Draft documents must be clearly marked and not treated as legal approval.
+# Registration legal requirements — MyVocalDiary
 
-## Advertising policy
-Include ordinary in-app advertising and informational placements in the default terms of service, without a separate acceptance checkbox for ordinary in-app placements. This does not constitute consent to direct advertising via email, SMS or messengers, or to personalized advertising data processing where separate consent is required. Direct marketing consent remains separate, optional and unchecked by default if such messaging is introduced. Confirm applicable advertising disclosure and labeling obligations before launch.
+The first release publishes four versioned public documents: User Agreement, Personal Data Processing Policy, separate personal-data consent, and Cookie Policy. A separate optional marketing consent is required only if direct marketing is introduced.
 
-## Operator decision — 2026-12-25
-The user confirmed the same personal-data operator and public disclosure policy as MySportDiary. Reuse its approved operator identity, postal address and contact email; omit INN and telephone from public documents. Do not copy private operator details into the public development repository. Adapt terms and data processing purposes to MyVocalDiary, REG.RU and Dell architecture. Final legal texts and publication remain subject to review; no production activation.
+Registration must require explicit, unchecked-by-default acceptance of the applicable terms and separate personal-data consent, with accessible document links before submission. The server must enforce required document versions and record account/application, purpose, document version and timestamp through Shared Platform Consent Core.
 
-## Implementation checkpoint — 2026-12-25
-Four draft texts are in `docs/legal-drafts/`; they are not approved or published. `scripts/publish-legal-documents.php VERSION --approved` validates all four private files and registers SHA-256 versions through Consent Core. Publication is per document, not atomic across the set; keep registration disabled during publication and verify all four versions before enabling. The registration UI links privacy and cookies without extra mandatory checkboxes. HTTPS tests cover informational document versions, bytes and missing versions (commit 266f3fe; run 51797506269 pending at this checkpoint). Remaining: legal review, private operator details, retention and processors, actual delivery, browser acceptance and lifecycle. No infrastructure changes or production activation.
+## Approved operator details
+On 26 December 2026 the user explicitly confirmed reuse of the same public operator details as MySportDiary:
+- Никитин Кирилл Игоревич;
+- individual applying НПД, without IP status;
+- same approved correspondence address and contact email;
+- omit INN and personal telephone from public documents.
 
-### Implementation checkpoint
-Cabinet exposes own consent history and authenticated personal data JSON export. Deletion request UI and freeze endpoint gated off by default. AccountErasure requires trusted host policy; no public final erase route or automatic schedule. HTTP tests green at d49d6b8; full erasure test pending at 8493f7a. Legal drafts still require operator details and approval; retention and backup policy remain unresolved.
+The exact address and email are obtained at generation time from the approved MySportDiary public legal terms on REG.RU. Do not commit these private details to this repository.
+
+## Approved first-release scope
+- Registration by email OR phone; one contact is sufficient.
+- Initial role is exactly one of teacher or student.
+- Both contacts may be linked to one account later.
+- Pending accounts use ordinary login and have onboarding-only status/confirmation access.
+- Email/Telegram code delivery and contact verification are deferred to a later release and remain disabled.
+- Google/Apple authentication, Telegram Bot API, MVSEP audio processing and Dell media storage are not active in Bootstrap #1.
+- In-app advertising may be displayed; direct marketing messages and optional advertising profiling are excluded.
+- Minors participate with a legal representative where required by law.
+
+## Facts to verify before publication
+1. REG.RU contract, processor terms and exact data-processing location.
+2. Whether Dell media storage is active, its physical location, access model and retention.
+3. Actual cleanup schedule for 30-day pending accounts; the policy is currently manual and automatic cleanup is not activated.
+4. Actual security-log retention and deployed cookie/session attributes.
+5. Current Russian-law requirements for an individual applying НПД, minors and the specific consent text.
+
+Do not describe planned integrations as active recipients. Do not assert cross-border transfer is absent after a foreign integration is enabled. Drafts must remain marked as drafts until review. Publication requires separate explicit approval, exact-byte verification, Consent Registry publication and successful HTTPS checks. Registration activation is a separate guarded Apply.
