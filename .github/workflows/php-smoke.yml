@@ -21,6 +21,11 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: php -v && php -m && composer --version
+      - name: Live registration UI checks
+        run: |
+          node scripts/check-live-registration-ui.mjs
+          node --input-type=module --check < public/registration-client.js
+          node --input-type=module --check < public/registration-ui.js
       - run: composer install --no-interaction --no-plugins --no-scripts --prefer-dist
       - run: find src/php public config -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: php scripts/check-php-platform.php
