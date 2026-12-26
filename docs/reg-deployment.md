@@ -53,3 +53,8 @@ The previous Preview run failed with exit code 141 because `tar -tzf ... | grep 
 ## Preview SSH variable-scope correction — 26.12.2026
 
 Preview run `51966010155` reached the remote preparation step and failed because the uploaded archive path variable was defined only in the GitHub runner shell, but referenced inside the remote SSH shell under `set -u`. The SSH command now initializes the same SHA-scoped `/tmp/mvd-preview-vendor-$GITHUB_SHA.tar.gz` path in the remote shell before validating and extracting it. No production config, public files, database or runtime flags are touched by this change.
+
+
+## Safe diagnostics for read-only preflight — 26.12.2026
+
+The read-only `scripts/reg-preflight.php` now tracks a fixed stage identifier and prints only `PREFLIGHT_FAILED stage=<identifier>` on failure. It does not expose exception messages, stack traces, config values, database credentials, or personal data. Stages distinguish filesystem roots, PHP runtime/extensions, config permissions/loading, Composer autoload, feature flag types, database connection/identity, and database inventory. Successful output remains unchanged. This is diagnostic-only; the preflight remains read-only.
