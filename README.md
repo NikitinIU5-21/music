@@ -1,5 +1,18 @@
 # MyVocalDiary
 
+Вокальный дневник и CRM педагога. PHP/MySQL на REG.RU, PWA; Shared Platform через Composer.
+
+**Текущий статус и дорожная карта:** [MASTER-PLAN](docs/MASTER-PLAN.md). Код регистрации установлен, публичная регистрация выключена до публикации документов и отдельной активации.
+
+## Документация
+- [Первый релиз](docs/first-release.md)
+- [Деплой](docs/reg-deployment.md)
+- [Installed Apply](docs/reg-installed-apply.md)
+- [Продолжение регистрации](docs/registration-continuation-retention.md)
+- [Юридические шаблоны](docs/legal-drafts/README.md)
+
+## История прототипа
+
 Репозиторий проекта вокального дневника и инструментов для занятий вокалом.
 
 ## Первый прототип: виртуальное фортепиано
