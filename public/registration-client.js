@@ -23,7 +23,12 @@ export class RegistrationClient {
             headers:{'Content-Type':'application/json','X-CSRF-Token':this.#csrf},
             body:JSON.stringify(payload)
         });
-        if (!response.ok) throw new Error('Не удалось выполнить операцию. Проверьте данные и повторите попытку.');
+        if (!response.ok) {
+            const error = await response.json().catch(()=>null);
+            if (response.status === 503 && error?.error === 'delivery_unavailable')
+                throw new Error('Отправка сообщений временно недоступна. Попробуйте позже.');
+            throw new Error('Не удалось выполнить операцию. Проверьте данные и повторите попытку.');
+        }
         return response.json();
     }
     async register({displayName,password,passwordRepeat,role,terms,personalData}) {

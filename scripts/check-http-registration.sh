@@ -78,6 +78,15 @@ post 401 '{"action":"notification_link_status"}'
 post 401 '{"action":"begin_notification_link"}'
 post 401 '{"action":"confirm_notification_link"}'
 post 401 '{"action":"unlink_notification"}'
+if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
+  touch "$MVD_TEST_DELIVERY_DIR/disable-delivery"
+  post 503 '{"action":"issue_contact","contact":"disabled@example.test"}'
+  jq -e '.error=="delivery_unavailable"' "$tmp/response" >/dev/null
+  post 503 '{"action":"issue_telegram","phone":"+12025550123"}'
+  jq -e '.error=="delivery_unavailable"' "$tmp/response" >/dev/null
+  post 401 '{"action":"begin_notification_link"}'
+  rm "$MVD_TEST_DELIVERY_DIR/disable-delivery"
+fi
 post 200 '{"action":"get_profile"}'
 jq -e '.profile.displayName=="Synthetic HTTP test" and .profile.role=="student"' "$tmp/response" >/dev/null
 post 400 '{"action":"update_profile","displayName":""}'
@@ -127,6 +136,12 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   jq -e '.profile.displayName=="After activation" and .profile.role=="student"' "$tmp/response" >/dev/null
   post 200 '{"action":"logout"}'
   get
+  touch "$MVD_TEST_DELIVERY_DIR/disable-delivery"
+  post 503 '{"action":"request_recovery","contact":"disabled@example.test"}'
+  jq -e '.error=="delivery_unavailable"' "$tmp/response" >/dev/null
+  post 503 '{"action":"issue_telegram_recovery","phone":"+12025550123"}'
+  jq -e '.error=="delivery_unavailable"' "$tmp/response" >/dev/null
+  rm "$MVD_TEST_DELIVERY_DIR/disable-delivery"
   post 200 "$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{action:"request_recovery",contact:$contact}')"
   token=$(jq -er '.token | select(test("^[a-f0-9]{64}$"))' "$MVD_TEST_DELIVERY_DIR/reset.json")
   post 200 "$(jq -nc --arg token "$token" '{action:"reset_password",token:$token,newPassword:"synthetic-new-pass-456",passwordRepeat:"synthetic-new-pass-456"}')"

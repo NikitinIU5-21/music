@@ -7,7 +7,7 @@ try {
     $path=getenv('MVD_PRIVATE_CONFIG');
     if(!$path||!is_file($path)||empty($_SERVER['HTTPS'])||$_SERVER['HTTPS']==='off'){http_response_code(503);exit;}
     $c=require $path;
-    if(($c['registrationEnabled']??false)!==true||($c['legalDocumentsPublished']??false)!==true||($c['telegramEnabled']??true)!==true||($c['applicationId']??null)!=='myvocaldiary'){http_response_code(503);exit;}
+    if(($c['registrationEnabled']??false)!==true||($c['legalDocumentsPublished']??false)!==true||($c['telegramEnabled']??false)!==true||($c['applicationId']??null)!=='myvocaldiary'){http_response_code(503);exit;}
     require __DIR__.'/../vendor/autoload.php';
     $secret=$c['telegramWebhookSecret']??'';
     $provided=$_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN']??'';

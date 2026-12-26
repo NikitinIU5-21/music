@@ -1,0 +1,32 @@
+name: Legal draft checks
+on:
+  push:
+    paths:
+      - 'scripts/legal-draft*.php'
+      - 'scripts/generate-legal-drafts.php'
+      - 'docs/legal-drafts/**'
+      - '.github/workflows/legal-draft-ci.yml'
+  pull_request:
+    paths:
+      - 'scripts/legal-draft*.php'
+      - 'scripts/generate-legal-drafts.php'
+      - 'docs/legal-drafts/**'
+      - '.github/workflows/legal-draft-ci.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Lint and test synthetic legal drafts
+        run: |
+          set -euo pipefail
+          for file in scripts/legal-draft*.php; do php -l "$file"; done
+          php -l scripts/generate-legal-drafts.php
+          php scripts/legal-draft-test.php
+          if HOME=/tmp php scripts/generate-legal-drafts.php; then exit 1; fi
