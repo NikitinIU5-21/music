@@ -33,7 +33,7 @@ try {
         'Unreadable migration',
     ];
     $message = $e->getMessage();
-    $safeReleaseMarker = preg_match('/^Unexpected release: version=(null|[0-9]+|true|false|"[^"\\\\r\\\\n]*") target=(null|[0-9a-f]{40}|true|false|"[^"\\\\r\\\\n]*")$/D', $message) === 1;
+    $safeReleaseMarker = preg_match('/^Unexpected release: version=(null|[0-9]+) target=(null|[a-f0-9]{40})$/D', $message) === 1;
     $reason = in_array($message, $known, true) || $safeReleaseMarker
         ? $message
         : 'Unexpected exception: '.get_class($e);
