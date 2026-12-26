@@ -7,7 +7,7 @@ $root = dirname(__DIR__);
 $target = str_repeat('a',40);
 $a = releasePlan($root,'BOOTSTRAP',$target);
 $b = releasePlan($root,'BOOTSTRAP',$target);
-if ($a !== $b || count($a['migrations']) !== 17 || !isset($a['files']['composer.lock'],$a['files']['public/index.php'],$a['files']['scripts/reg-migrations.json'],$a['files']['prototype/registration/index.html'],$a['files']['scripts/reg-bootstrap-apply.php'],$a['files']['docs/legal-drafts/terms.txt'],$a['files']['docs/legal-drafts/privacy.txt'],$a['files']['docs/legal-drafts/personal_data_consent.txt'],$a['files']['docs/legal-drafts/cookies.txt'])) {
+if ($a !== $b || count($a['migrations']) !== 17 || !isset($a['files']['composer.lock'],$a['files']['public/index.php'],$a['files']['public/registration.html'],$a['files']['scripts/reg-migrations.json'],$a['files']['scripts/reg-bootstrap-apply.php']) || isset($a['files']['prototype/registration/index.html'],$a['files']['docs/legal-drafts/terms.txt'],$a['files']['docs/legal-drafts/privacy.txt'],$a['files']['docs/legal-drafts/personal_data_consent.txt'],$a['files']['docs/legal-drafts/cookies.txt'])) {
     throw new RuntimeException('Invalid release manifest');
 }
 try {
@@ -27,7 +27,7 @@ try {
     }
     if (releasePlan($tmp,'BOOTSTRAP',$target)!==$a) throw new RuntimeException('Packaged release not reproducible');
     $public=bootstrapPublicFiles($tmp,$target);
-    if (array_keys($public)!==['index.php','register.php','legal.php','telegram-webhook.php','registration-client.js','registration-ui.js']
+    if (array_keys($public)!==['index.php','register.php','legal.php','telegram-webhook.php','registration-client.js','registration-ui.js','registration.html']
         || !str_contains($public['index.php'],$target.'/public/index.php')) throw new RuntimeException('Public allowlist mismatch');
     $home=realpath($tmp).'/fixture';
     $private=$home.'/myvocaldiary-private';
