@@ -18,7 +18,7 @@ final class RegistrationService
     public function begin(array $input,string $source):array
     {
         $role=$input['role']??null;
-        if(!in_array($role,['teacher','student','both'],true))
+        if(!in_array($role,['teacher','student'],true))
             throw new \InvalidArgumentException('Invalid role');
         if(!is_string($input['password']??null)||($input['passwordRepeat']??null)!==$input['password'])
             throw new \InvalidArgumentException('Passwords must match');
