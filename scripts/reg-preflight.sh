@@ -21,7 +21,7 @@ if [[ "$source_file" == scripts/reg-bootstrap-remote.php ]]; then
     foreach (["reg-bootstrap-legal","reg-bootstrap-remote"] as $name) {
         $code=file_get_contents("scripts/".$name.".php");
         if (!$code) exit(1);
-        echo preg_replace("~^<\\\\?php\\\\s*(declare\\\\(strict_types=1\\\\);)?~","",$code),PHP_EOL;
+        echo preg_replace("~^<\\?php\\s*(declare\\(strict_types=1\\);)?~","",$code),PHP_EOL;
     }' > "$tmp/preview.php"
   php -l "$tmp/preview.php" >&2
   source_file="$tmp/preview.php"
