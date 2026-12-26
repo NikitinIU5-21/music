@@ -1,6 +1,5 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__.'/reg-bootstrap-legal.php';
 function bootstrapPreview(PDO $pdo, string $home): array {
     $private=$home.'/myvocaldiary-private';
     $public=$home.'/www/myvocaldiary.ru';
