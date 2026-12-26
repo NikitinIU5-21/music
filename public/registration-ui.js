@@ -258,8 +258,10 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         const form=e.currentTarget;
         if(!form.reportValidity())return;
         run(async()=>{
-            const result=await client.login(form.querySelector('input[autocomplete=username]').value,form.querySelector('input[type=password]').value);
+            const loginContact=form.querySelector('input[autocomplete=username]').value;
+            const result=await client.login(loginContact,form.querySelector('input[type=password]').value);
             if(result.scope==='onboarding'){
+                pendingContact=loginContact;
                 show('onboarding');
                 await loadProfile('onboarding');
                 status('Вы вошли в предварительный аккаунт. Доступ остаётся ограниченным до подтверждения контакта.');
