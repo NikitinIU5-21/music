@@ -11,7 +11,7 @@ function installedFiles(string $home, string $expected): array {
     $marker = $private.'/installed-release.json';
     if (is_link($marker) || !is_file($marker)) throw new RuntimeException('Missing marker');
     $data = json_decode(file_get_contents($marker),true,32,JSON_THROW_ON_ERROR);
-    if (($data['version']??null)!==1 || ($data['target']??null)!==$expected) throw new RuntimeException('Unexpected release');
+    if (($data['version']??null)!==1 || ($data['target']??null)!==$expected) throw new RuntimeException('Unexpected release: version='.json_encode($data['version']??null,JSON_UNESCAPED_SLASHES).' target='.json_encode($data['target']??null,JSON_UNESCAPED_SLASHES));
     $names = ['index.php','legal.php','register.php','registration-client.js','registration-ui.js','telegram-webhook.php'];
     $files = $data['public_files'];
     ksort($files);
