@@ -48,7 +48,7 @@ try {
     try {
         installedFiles($home,str_repeat('b',40));
         throw new LogicException('Wrong SHA accepted');
-    } catch (RuntimeException $e) { if ($e->getMessage()!=='Unexpected release') throw $e; }
+    } catch (RuntimeException $e) { if ($e->getMessage()!=='Unexpected release: version=1 target="'.str_repeat('a',40).'"') throw $e; }
     file_put_contents($web.'/index.php','changed');
     try {
         installedFiles($home,$target);
