@@ -18,7 +18,7 @@ printf '%s\n' "$MVD_SSH_KEY" > "$tmp/key"
 printf '%s\n' "$MVD_SSH_KNOWN_HOSTS" > "$tmp/known_hosts"
 if [[ "$source_file" == scripts/reg-bootstrap-remote.php ]]; then
   php -r '
-    foreach (["reg-bootstrap-legal","reg-bootstrap-remote"] as $name) {
+    foreach (["reg-bootstrap-legal","reg-bootstrap-remote","reg-bootstrap-gate"] as $name) {
         $code=file_get_contents("scripts/".$name.".php");
         if (!$code) exit(1);
         echo preg_replace("~^<\\?php\\s*(declare\\(strict_types=1\\);)?~","",$code),PHP_EOL;
