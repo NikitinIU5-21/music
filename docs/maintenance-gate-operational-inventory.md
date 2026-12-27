@@ -40,3 +40,12 @@ Audit of `test/shared-platform-maintenance-integration` at `6c498ef7552e944f09e8
 ## Decision
 
 The synthetic Gate and migration CI passing does not authorize deployment. Keep the test branch and production untouched until Bootstrap Apply, Preview admission, host locking and authorization are integrated and verified. Do not merge this test branch as-is.
+
+
+## Follow-up implementation status (2026-12-27)
+
+The Bootstrap Apply row above is superseded for the test branch: the actual Apply entrypoint now acquires the application-wide exclusive Gate before the deployment filesystem lock and MySQL advisory lock. It performs the approved DDL, journal, legal publication and file publication under that exclusive lease. It reopens only after local DB/schema, legal registry/files, runtime configuration, installed marker and public file hashes pass verification; DB-backed HTTP smoke runs after reopening. If HTTP smoke fails, the Apply attempts a separate approved close operation and leaves admission closed. The runtime config now points to the private gate root.
+
+Isolated evidence on candidate commit a132ad6baf059298553410295c276ce013ea8910: REG deployment checks, PHP MySQL smoke and REG migration integration passed. The migration job installed Shared Platform PR #171 at exact commit 67269dcad1e7e0131aa0db08d836425306ec63f0 only in its temporary CI workspace and reported BOOTSTRAP_MAINTENANCE_GATE_TEST_OK plus MIGRATION_TEST_OK.
+
+Still open: Bootstrap Preview and Installed Preview shared admission; an operator-facing explicit recovery workflow; real REG.RU cross-process filesystem/lock validation; promotion of the dependency after the platform PR is accepted and released; and any real restore/cutover path. The current branch is not production-ready and has not been deployed.
