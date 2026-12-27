@@ -21,6 +21,8 @@ $path=getenv('MVD_PRIVATE_CONFIG');
 if(!$path||!is_file($path)){fwrite(STDERR,"Private config unavailable\n");exit(2);}
 $config=require $path;
 if(($config['applicationId']??null)!=='myvocaldiary'){fwrite(STDERR,"Unexpected application scope\n");exit(2);}
+try {
+    \MyVocalDiary\RuntimeAdmission::withRuntime($config, static function() use ($config,$apply,$batch): void {
 $pdo=\MyVocalDiary\Database::connect($config['database']);
 $cutoff=2592000;
 $q=$pdo->prepare("SELECT COUNT(*) FROM shared_auth_accounts a WHERE a.application_id=? AND a.status='pending' AND a.created_at<=UNIX_TIMESTAMP()-? AND NOT EXISTS (SELECT 1 FROM shared_auth_contacts c WHERE c.application_id=a.application_id AND c.subject_id=a.subject_id AND c.verified_at IS NOT NULL)");
@@ -36,3 +38,7 @@ $pending=$cleanup->purgeAbandonedPending($config['applicationId'],$cutoff,$batch
     return true;
 });
 echo 'expired_claims='.($expired['claims']??0).' expired_onboarding='.($expired['onboarding']??0).' pending_accounts='.$pending['accounts'].PHP_EOL;
+    });
+} catch (Throwable $e) {
+    fwrite(STDERR,"Runtime operation unavailable\n"); exit(1);
+}

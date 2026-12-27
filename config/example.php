@@ -7,6 +7,7 @@ return [
     'telegramNotificationEncryptionKey'=>'',
     'telegramNotificationKeyId'=>'',
     'applicationId'=>'myvocaldiary',
+    'maintenanceGateRoot'=>'', // mandatory after activation; stable private 0700 directory, explicitly provisioned
     'registrationEnabled'=>false,
     'emailDeliveryEnabled'=>false, // enable after actual delivery is configured and tested
     'telegramEnabled'=>false, // enable after bot delivery is configured and tested

@@ -20,6 +20,8 @@ foreach($documents as $type=>$required){
     if($bytes===false||trim($bytes)===''||!preg_match('//u',$bytes)||str_contains($bytes,'{{')||str_contains($bytes,'НЕ ДЛЯ ПУБЛИКАЦИИ'))throw new RuntimeException('Unapproved document: '.$type);
     $digests[$type]=hash('sha256',$bytes);
 }
+try {
+    \MyVocalDiary\RuntimeAdmission::withRuntime($config, static function() use ($config,$documents,$version,$digests): void {
 $pdo=\MyVocalDiary\Database::connect($config['database']);
 $registry=new \SharedPlatform\Consent\DocumentRegistry($pdo,$config['applicationId']);
 foreach($documents as $type=>$required){
@@ -27,3 +29,7 @@ foreach($documents as $type=>$required){
     echo $type.' '.$version.' '.$digests[$type].PHP_EOL;
 }
 echo "Registry updated. Registration flags unchanged.\n";
+    });
+} catch (Throwable $e) {
+    fwrite(STDERR,"Runtime operation unavailable\n"); exit(1);
+}
