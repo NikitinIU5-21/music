@@ -45,7 +45,7 @@ try {
 
     $inventory = static function() use ($config,&$stage,$registrationEnabled,$liveRegistrationUi,$legalDocumentsPublished): void {
         $stage = 'database_connection';
-        $pdo = \\MyVocalDiary\\Database::connect($config['database']);
+        $pdo = \MyVocalDiary\Database::connect($config['database']);
 
         $stage = 'database_identity';
         if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== 'u3753675_myvocaldiary') {
@@ -68,7 +68,7 @@ try {
         $inventory();
     } else {
         $stage = 'maintenance_admission';
-        $gate = new \\SharedPlatform\\MaintenanceBarrier\\FilesystemMaintenanceGate(
+        $gate = new \SharedPlatform\MaintenanceBarrier\\FilesystemMaintenanceGate(
             $gateRoot,
             'myvocaldiary',
             static fn(array $request): bool => false
