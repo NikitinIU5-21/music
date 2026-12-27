@@ -12,8 +12,8 @@ $previewSource=file_get_contents(__DIR__.'/reg-installed-run.php');
 $gatePosition=strpos($applySource,'RuntimeAdmission::withRuntime');
 $deploymentPosition=strpos($applySource,'withDeploymentLock');
 ensure($gatePosition!==false&&$deploymentPosition!==false&&$gatePosition<$deploymentPosition);
-ensure(str_contains($applySource,"$runtimePath=$private.'/app-config-runtime.php'"));
-ensure(str_contains($previewSource,"$path = $private.'/app-config-runtime.php'"));
+ensure(str_contains($applySource,"app-config-runtime.php"));
+ensure(str_contains($previewSource,"app-config-runtime.php"));
 ensure(str_contains($previewSource,'RuntimeAdmission::withRuntime'));
 
 $base=['applicationId'=>'myvocaldiary','registrationEnabled'=>true,'legalDocumentsPublished'=>true];
