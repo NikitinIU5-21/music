@@ -178,6 +178,8 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   post 200 '{"action":"logout"}'
   echo 'HTTP notification binding lifecycle passed'
   echo 'HTTP confirmation, login and password recovery passed'
+  # Independent synthetic scenario: the preceding auth lifecycle consumes the 10-login source quota.
+  php -r 'if(getenv("CI")!=="true"||getenv("MVD_SYNTHETIC_TEST_ONLY")!=="yes"||!str_contains(getenv("TEST_MYSQL_DSN"),"dbname=myvocaldiary_test;"))exit(1);$pdo=new PDO(getenv("TEST_MYSQL_DSN"),getenv("TEST_MYSQL_USER"),getenv("TEST_MYSQL_PASSWORD"),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$pdo->prepare("DELETE FROM shared_rate_limit_buckets WHERE application_id=?")->execute(["myvocaldiary"]);'
   touch "$MVD_TEST_DELIVERY_DIR/enable-email-link" "$MVD_TEST_DELIVERY_DIR/disable-delivery"
   get
   jq -e '.emailLinkEnabled==true and .emailDeliveryEnabled==false' "$tmp/state" >/dev/null
