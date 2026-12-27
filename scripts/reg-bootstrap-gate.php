@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use SharedPlatform\\MaintenanceBarrier\\FilesystemMaintenanceGate;
+use SharedPlatform\MaintenanceBarrier\FilesystemMaintenanceGate;
 
 /**
  * Creates the first-install gate only when both control files are absent.
@@ -91,7 +91,7 @@ function verifyBootstrapPublishedState(PDO $pdo,string $home,string $stage,strin
         if(is_link($path)||!is_file($path)||!hash_equals($digest,(string)hash_file('sha256',$path)))return false;
     }
 
-    $documents=(new \\SharedPlatform\\Consent\\DocumentRegistry($pdo,'myvocaldiary'))->current();
+    $documents=(new \SharedPlatform\Consent\DocumentRegistry($pdo,'myvocaldiary'))->current();
     $byType=[];
     foreach($documents as $document)$byType[$document['document_type']]=$document;
     $legalRoot=$config['legalDocumentDirectory']??null;
