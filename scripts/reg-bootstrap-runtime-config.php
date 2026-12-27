@@ -12,4 +12,5 @@ return array_replace($config,[
     'registrationEnabled'=>true,
     'liveRegistrationUi'=>true,
     'legalDocumentsPublished'=>true,
+    'maintenanceGateRoot'=>__DIR__.'/maintenance-gate',
 ]);
