@@ -52,6 +52,9 @@ jobs:
           CI: 'true'
           MVD_SYNTHETIC_TEST_ONLY: 'yes'
       - name: Install exact maintenance candidate and verify unchanged migration plan (test branch only)
+        env:
+          CI: 'true'
+          MVD_SYNTHETIC_TEST_ONLY: 'yes'
         run: |
           set -e
           php scripts/reg-migration-plan.php > /tmp/mvd-locked-plan.json
