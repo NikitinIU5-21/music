@@ -96,6 +96,11 @@ export class RegistrationClient {
         if (!['notification_link_status','begin_notification_link','confirm_notification_link','unlink_notification'].includes(action)) throw new Error('Недопустимая операция');
         return this.#send({...fields,action});
     }
+    async students(action='students_list',fields={}) {
+        if (!this.#csrf) await this.initialize();
+        if (!['students_list','students_create','students_disable','students_restore'].includes(action)) throw new Error('Недопустимая операция');
+        return (await this.#send({...fields,action})).students;
+    }
     async getProfile() {
         if (!this.#csrf) await this.initialize();
         return (await this.#send({action:'get_profile'})).profile;
@@ -130,3 +135,4 @@ export class RegistrationClient {
         return result;
     }
 }
+

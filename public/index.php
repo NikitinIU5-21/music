@@ -21,6 +21,27 @@ try{
         &&($config['liveRegistrationUi']??false)===true
         &&($config['legalDocumentsPublished']??false)===true;
     if(!$live)throw new RuntimeException('Registration gates are closed');
+    if(($_GET['view']??null)==='students'){
+        require __DIR__.'/../vendor/autoload.php';
+        ini_set('session.use_strict_mode','1');
+        ini_set('session.use_only_cookies','1');
+        session_name('__Host-mvd');
+        session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+        if(!session_start())throw new RuntimeException('Session unavailable');
+        $pdo=\MyVocalDiary\Database::connect($config['database']);
+        $sessions=new \MyVocalDiary\AccountSession($pdo,$config['applicationId']);
+        $subject=$sessions->subject($_SESSION);
+        if($sessions->scope($_SESSION)!=='authenticated'||$subject===null||
+            !(new \MyVocalDiary\TeacherStudents($pdo,$config['applicationId'],$subject))->isTeacher()){
+            header('Location: ./',true,302);
+            exit;
+        }
+        session_write_close();
+        $html=file_get_contents(__DIR__.'/students.html');
+        if(!is_string($html)||$html==='')throw new RuntimeException('Students page unavailable');
+        if($method==='GET')echo $html;
+        exit;
+    }
     $html=file_get_contents(__DIR__.'/registration.html');
     if(!is_string($html)||$html==='')throw new RuntimeException('Registration page unavailable');
     $html=str_replace('<html lang="ru">','<html lang="ru" data-live-registration="true">',$html);
@@ -30,3 +51,4 @@ try{
     http_response_code(503);
     echo 'Сервис временно недоступен.';
 }
+

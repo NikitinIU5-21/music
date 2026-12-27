@@ -69,6 +69,10 @@
     {
       "id": "mvd/001_registration_profile",
       "path": "database/mysql/001_registration_profile.sql"
+    },
+    {
+      "id": "mvd/002_teacher_students",
+      "path": "database/mysql/002_teacher_students.sql"
     }
   ]
 }

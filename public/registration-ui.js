@@ -128,12 +128,17 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     notificationForm.addEventListener('submit',e=>e.preventDefault());
     notificationForm.append(heading,notificationState,check,contact,password,begin,link,code,confirm,unlink);
     $('profile').append(notificationForm);
+    const studentsLink=document.createElement('a');
+    studentsLink.href='./?view=students';studentsLink.textContent='Ученики';studentsLink.hidden=true;
+    $('profile').append(studentsLink);
     const loadProfile=async id=>{
         histories.forEach(clear=>clear());
         notificationForm.reset();clearLink();notificationState.textContent='Проверить подключение';
         const fields=profileForms.get(id);
         fields.form.hidden=true;
+        studentsLink.hidden=true;
         const data=await client.getProfile();
+        studentsLink.hidden=data.role!=='teacher'||client.scope!=='authenticated';
         deletionButtons.forEach(button=>button.hidden=!client.deletionEnabled);
         fields.name.value=data.displayName||'';
         fields.role.textContent='Роль: '+({teacher:'Педагог',student:'Ученик'}[data.role]||'');
@@ -313,3 +318,4 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         else if(client.scope==='guest'&&client.resumeAvailable)show('home');
     });
 }
+

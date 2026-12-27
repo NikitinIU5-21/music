@@ -42,6 +42,7 @@ post 401 '{"action":"unlink_notification"}'
 post 401 '{"action":"consent_history"}'
 post 401 '{"action":"export_personal_data"}'
 post 401 '{"action":"request_account_deletion","confirmed":true}'
+post 401 '{"action":"students_list"}'
 post 401 '{"action":"get_profile"}'
 post 401 '{"action":"update_profile","displayName":"Forbidden"}'
 post 400 "$payload" invalid
@@ -131,6 +132,7 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   post 200 "$(jq -nc --arg code "$code" '{action:"confirm_contact",code:$code}')"
   get
   jq -e '.scope=="authenticated"' "$tmp/state" >/dev/null
+  post 403 '{"action":"students_list"}'
   post 200 '{"action":"get_profile"}'
   jq -e '.profile.displayName=="Before activation"' "$tmp/response" >/dev/null
   post 200 '{"action":"export_personal_data","subjectId":"other"}'
@@ -177,3 +179,4 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   echo 'HTTP notification binding lifecycle passed'
   echo 'HTTP confirmation, login and password recovery passed'
 fi
+
