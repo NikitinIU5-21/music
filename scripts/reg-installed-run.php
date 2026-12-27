@@ -7,8 +7,8 @@ try {
     if (is_link($path) || !is_file($path) || (fileperms($path)&0777)!==0600) throw new RuntimeException('Unsafe runtime configuration');
     require $private.'/preview/vendor/autoload.php';
     $config = require $path;
-    \\MyVocalDiary\\RuntimeAdmission::withRuntime($config,static function()use($home,$config):void{
-        $pdo = \\MyVocalDiary\\Database::connect($config['database']);
+    \MyVocalDiary\RuntimeAdmission::withRuntime($config,static function()use($home,$config):void{
+        $pdo = \MyVocalDiary\Database::connect($config['database']);
         echo json_encode(installedPreviewInventory($pdo,$home,EXPECTED_SHA,REVIEWED_PLAN,$config),JSON_THROW_ON_ERROR).PHP_EOL;
     });
     } catch (Throwable $e) {
