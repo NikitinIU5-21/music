@@ -41,7 +41,7 @@ $pdo=new BootstrapGateFixturePDO();
 $target=str_repeat('a',40);
 $digest=hash('sha256','synthetic exact Bootstrap Preview approval');
 try{
-    $clean=withBootstrapPreviewAdmission($pdo,$home,$private,static fn():array=>bootstrapPreview($pdo,$home));
+    $clean=withBootstrapPreviewAdmission($home,$private,static fn():array=>bootstrapPreview($pdo,$home));
     gateCheck(($clean['baseline']??null)==='BOOTSTRAP','Pre-install Preview without a gate failed');
     $context=bootstrapMaintenanceGate($pdo,$home,$private,$target,$digest);
     $gate=$context['gate'];
@@ -49,13 +49,13 @@ try{
     gateCheck(is_dir($root)&&(fileperms($root)&0777)===0700,'Private gate root not provisioned');
     $runtime=['applicationId'=>'myvocaldiary','maintenanceGateRoot'=>$root];
     gateCheck(\MyVocalDiary\RuntimeAdmission::withRuntime($runtime,static fn()=>true)===true,'Initial runtime admission failed');
-    gateCheck(withBootstrapPreviewAdmission($pdo,$home,$private,static fn():array=>bootstrapPreview($pdo,$home))===$clean,'Open-gate Bootstrap Preview failed');
+    gateCheck(withBootstrapPreviewAdmission($home,$private,static fn():array=>bootstrapPreview($pdo,$home))===$clean,'Open-gate Bootstrap Preview failed');
 
     gateReject(fn()=>$gate->withMaintenance($context['operationId'],'ddl',$digest,static function():void{
         throw new RuntimeException('synthetic interrupted Bootstrap DDL');
     }),'synthetic interrupted Bootstrap DDL');
     gateReject(fn()=>\MyVocalDiary\RuntimeAdmission::withRuntime($runtime,static fn()=>true),'Maintenance gate closed');
-    gateReject(fn()=>withBootstrapPreviewAdmission($pdo,$home,$private,static fn()=>bootstrapPreview($pdo,$home)),'Maintenance gate closed');
+    gateReject(fn()=>withBootstrapPreviewAdmission($home,$private,static fn()=>bootstrapPreview($pdo,$home)),'Maintenance gate closed');
 
     // Re-entering Bootstrap Apply must not silently reopen a gate left closed by a crash.
     $again=bootstrapMaintenanceGate($pdo,$home,$private,$target,$digest);
@@ -65,7 +65,7 @@ try{
     $gate->withRecovery($context['operationId'],$digest,static fn()=>true);
     $gate->reopen($context['operationId'],$digest,static fn(array $state):bool=>($state['purpose']??null)==='ddl');
     gateCheck(\MyVocalDiary\RuntimeAdmission::withRuntime($runtime,static fn()=>true)===true,'Explicit recovery did not restore runtime');
-    gateCheck(withBootstrapPreviewAdmission($pdo,$home,$private,static fn():array=>bootstrapPreview($pdo,$home))===$clean,'Recovered-gate Bootstrap Preview failed');
+    gateCheck(withBootstrapPreviewAdmission($home,$private,static fn():array=>bootstrapPreview($pdo,$home))===$clean,'Recovered-gate Bootstrap Preview failed');
 
     // Missing state is corruption, not permission to re-provision or open admission.
     $prefix=$root.'/maintenance-'.hash('sha256','myvocaldiary');
