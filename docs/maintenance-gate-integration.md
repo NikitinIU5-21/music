@@ -9,3 +9,26 @@ CI explicitly provisions a synthetic gate and verifies opening; verifies missing
 The isolated migration executor now requires an explicit approved plan digest and a Maintenance Gate operation. CI verifies the exact candidate has the same 17 migration hashes as the committed dependency before using it. Ordering: shared/exclusive filesystem gate first, then MySQL advisory lock; contention rejects without DDL. Each completed, failed or no-op operation stays closed until a separate verification. The fixture checks the 27-table inventory and exact applied journal, with explicit recovery of corrupted synthetic journal entries. This is not a production migration or restore implementation; the installed Code-only Apply stays unchanged.
 
 Still required before any deployment: inventory all operational DB entrypoints (backup, legal bootstrap, installed preview/apply, initial migration and restore), approval binding and order with existing deployment lock, private REG.RU gate root and filesystem/permissions/concurrency validation, final dependency lock and normal CI installation after platform merge. Do not deploy this test branch or merge it as-is. Related: Shared Platform #170 / #171.
+
+
+## Bootstrap Apply integration checkpoint (2026-12-27)
+
+The test branch now wraps the actual Bootstrap Apply path in the filesystem Gate:
+- The private maintenance-gate directory is created under the canonical mode-0700 application-private root, outside release and web roots. The runtime config receives this exact root.
+- First installation explicitly provisions a closed gate and reopens the initialization operation only after the clean Bootstrap baseline is rechecked. An incomplete existing gate is rejected; an interrupted closed operation is never auto-recovered.
+- The approved Bootstrap operation ID is deterministically bound to the reviewed target SHA and Preview digest. The authorizer is scoped to the exact initialization/apply/recovery/reopen actions for that operation. HTTP/worker runtime has no maintenance authorization.
+- Lock order is now application Gate (exclusive) → filesystem deployment lock → MySQL GET_LOCK. The complete DDL, migration journal, legal registry/files, runtime configuration and public publication execute while admission is closed.
+- The Apply no longer runs DB-backed HTTP smoke checks while the Gate is closed. It verifies the local schema/journal, legal registry/files, runtime flags, installed marker and public file hashes before reopening. HTTP smoke checks run only after reopening; if they fail, a separate approved operation closes the Gate again and the Apply fails.
+- reg-bootstrap-gate-test.php tests initial provisioning, runtime admission, interrupted DDL, refusal to auto-reopen on re-entry, explicit recovery, verified reopening and fail-closed behavior when the state file is missing.
+
+CI evidence: PHP syntax and deployment checks passed on the candidate. The migration integration job is being extended to run the new bootstrap-gate lifecycle test after installing the exact Shared Platform PR #171 commit in the isolated CI workspace. This is not a production dependency lock update.
+
+### Remaining before any deployment
+
+- Bootstrap Preview and Installed Preview still need shared Gate leases when a Gate already exists, so their read-only inventory cannot observe an in-progress DDL window.
+- Define and test the operator-facing explicit recovery workflow for an interrupted Bootstrap Apply; no automatic recovery is permitted.
+- Verify shared/exclusive filesystem locking, file identity, permissions and process-crash behavior on REG.RU across PHP-FPM and CLI. Synthetic CI does not establish host behavior.
+- Merge/release the platform dependency only after PR #171 and Issue #170 gates are accepted; then update the normal Composer lock and run the complete release CI against that immutable release.
+- There is still no production restore/cutover path. Do not describe the isolated Shared Platform restore test as REG.RU restore support.
+
+The branch remains test-only. No REG.RU SSH, live database, production filesystem, Apply, migration or deployment was performed.
