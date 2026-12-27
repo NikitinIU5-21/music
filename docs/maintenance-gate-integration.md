@@ -42,3 +42,10 @@ The branch remains test-only. No REG.RU SSH, live database, production filesyste
 - CI regression tests assert Installed Preview/Apply use the runtime configuration and acquire the Gate before the deployment lock. The Bootstrap Gate fixture also verifies pre-install Preview, open-gate Preview, closed-gate denial and explicit-recovery admission.
 
 CI evidence on branch head 7fc2ab73dfa0b55a4d53285adb2d477b5d8339cd: REG deployment checks, REG migration integration and PHP MySQL smoke all passed. The migration integration log includes BOOTSTRAP_MAINTENANCE_GATE_TEST_OK and MIGRATION_TEST_OK. The exact platform PR #171 commit is installed only in the isolated CI workspace; the normal Composer lock remains unchanged.
+
+
+## Final read-only preflight admission checkpoint (2026-12-27)
+
+The remote REG preflight now also takes a shared Gate lease around its database identity and table-count inventory whenever the private Gate root exists. Before first-install provisioning, the absent root preserves the existing read-only preflight behavior. The Gate is acquired before the PDO connection; unsafe, incomplete or closed roots fail closed.
+
+Passing CI on candidate commit 24ffb996802af4d502741292d05ee5df0bd08dac: REG deployment checks, REG migration integration and PHP MySQL smoke. Logs show PHP syntax validation for reg-preflight.php and both BOOTSTRAP_MAINTENANCE_GATE_TEST_OK and MIGRATION_TEST_OK.
