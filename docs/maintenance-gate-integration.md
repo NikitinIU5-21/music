@@ -32,3 +32,13 @@ CI evidence on candidate commit a132ad6baf059298553410295c276ce013ea8910: REG de
 - There is still no production restore/cutover path. Do not describe the isolated Shared Platform restore test as REG.RU restore support.
 
 The branch remains test-only. No REG.RU SSH, live database, production filesystem, Apply, migration or deployment was performed.
+
+
+## Preview and code-only Apply admission checkpoint (2026-12-27)
+
+- Bootstrap Preview now runs without a Gate only for the pre-install state where the private gate root does not yet exist. If the root exists, it acquires a shared lease before opening the database connection; a closed, incomplete or unsafe gate denies Preview.
+- Installed Preview now loads the generated runtime configuration and acquires RuntimeAdmission's shared lease before opening its database connection and reading schema/journal inventory.
+- Installed Code-only Apply now also acquires a shared lease before the existing filesystem deployment lock and MySQL advisory lock. It remains code-only, rejects pending migrations, and never provisions, recovers or reopens the Gate. Both deployment paths use the same lock order: Gate first, then deployment lock, then MySQL lock.
+- CI regression tests assert Installed Preview/Apply use the runtime configuration and acquire the Gate before the deployment lock. The Bootstrap Gate fixture also verifies pre-install Preview, open-gate Preview, closed-gate denial and explicit-recovery admission.
+
+CI evidence on branch head 7fc2ab73dfa0b55a4d53285adb2d477b5d8339cd: REG deployment checks, REG migration integration and PHP MySQL smoke all passed. The migration integration log includes BOOTSTRAP_MAINTENANCE_GATE_TEST_OK and MIGRATION_TEST_OK. The exact platform PR #171 commit is installed only in the isolated CI workspace; the normal Composer lock remains unchanged.
