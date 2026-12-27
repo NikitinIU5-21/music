@@ -49,3 +49,10 @@ The Bootstrap Apply row above is superseded for the test branch: the actual Appl
 Isolated evidence on candidate commit a132ad6baf059298553410295c276ce013ea8910: REG deployment checks, PHP MySQL smoke and REG migration integration passed. The migration job installed Shared Platform PR #171 at exact commit 67269dcad1e7e0131aa0db08d836425306ec63f0 only in its temporary CI workspace and reported BOOTSTRAP_MAINTENANCE_GATE_TEST_OK plus MIGRATION_TEST_OK.
 
 Still open: Bootstrap Preview and Installed Preview shared admission; an operator-facing explicit recovery workflow; real REG.RU cross-process filesystem/lock validation; promotion of the dependency after the platform PR is accepted and released; and any real restore/cutover path. The current branch is not production-ready and has not been deployed.
+
+
+### Preview / code-only deployment follow-up
+
+Bootstrap Preview now takes a shared lease before connecting to MySQL whenever the private Gate root exists; before first provisioning only, it may perform the read-only empty-schema Preview without a Gate. Installed Preview reads app-config-runtime.php and holds the shared lease for its entire inventory. Installed Code-only Apply likewise holds a shared lease before acquiring the existing deployment locks, so it cannot overlap an exclusive Bootstrap DDL operation. It still cannot run migrations or reopen the Gate.
+
+The CI test branch verifies these call paths and the Bootstrap Preview open/closed behavior. Current passing candidate head: 7fc2ab73dfa0b55a4d53285adb2d477b5d8339cd (REG deployment checks, REG migration integration and PHP MySQL smoke). No production deployment has been run.
