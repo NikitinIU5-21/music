@@ -221,7 +221,8 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         if(!$('confirmation-contact').reportValidity())return;
         const contact=$('confirmation-contact').value.trim();
         telegramLink.hidden=true;telegramLink.removeAttribute('href');
-        if(client.emailLinkEnabled&&contact.includes('@')){
+        if(client.emailLinkEnabled){
+            if(!contact.includes('@'))throw new Error('Укажите электронную почту, с которой зарегистрировались.');
             await client.issueEmailLink(contact);
             status('Письмо отправлено. Ссылка действует 24 часа.');
             return;
