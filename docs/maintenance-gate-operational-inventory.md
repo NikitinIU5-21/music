@@ -56,3 +56,10 @@ Still open: Bootstrap Preview and Installed Preview shared admission; an operato
 Bootstrap Preview now takes a shared lease before connecting to MySQL whenever the private Gate root exists; before first provisioning only, it may perform the read-only empty-schema Preview without a Gate. Installed Preview reads app-config-runtime.php and holds the shared lease for its entire inventory. Installed Code-only Apply likewise holds a shared lease before acquiring the existing deployment locks, so it cannot overlap an exclusive Bootstrap DDL operation. It still cannot run migrations or reopen the Gate.
 
 The CI test branch verifies these call paths and the Bootstrap Preview open/closed behavior. Current passing candidate head: 7fc2ab73dfa0b55a4d53285adb2d477b5d8339cd (REG deployment checks, REG migration integration and PHP MySQL smoke). No production deployment has been run.
+
+
+### REG preflight follow-up
+
+The remote preflight's database identity/table-count read now uses a shared Gate lease whenever the private Gate root exists, and obtains that lease before opening the PDO connection. The no-Gate path is retained only for first-install preflight before Bootstrap provisions the Gate. Unsafe/incomplete/closed Gate state denies the inventory.
+
+Latest code candidate with passing REG deployment checks, REG migration integration and PHP MySQL smoke: 24ffb996802af4d502741292d05ee5df0bd08dac. The branch remains test-only and dependency-blocked on Shared Platform PR #171.
