@@ -21,7 +21,7 @@ The test branch now wraps the actual Bootstrap Apply path in the filesystem Gate
 - The Apply no longer runs DB-backed HTTP smoke checks while the Gate is closed. It verifies the local schema/journal, legal registry/files, runtime flags, installed marker and public file hashes before reopening. HTTP smoke checks run only after reopening; if they fail, a separate approved operation closes the Gate again and the Apply fails.
 - reg-bootstrap-gate-test.php tests initial provisioning, runtime admission, interrupted DDL, refusal to auto-reopen on re-entry, explicit recovery, verified reopening and fail-closed behavior when the state file is missing.
 
-CI evidence: PHP syntax and deployment checks passed on the candidate. The migration integration job is being extended to run the new bootstrap-gate lifecycle test after installing the exact Shared Platform PR #171 commit in the isolated CI workspace. This is not a production dependency lock update.
+CI evidence on candidate commit a132ad6baf059298553410295c276ce013ea8910: REG deployment checks passed, PHP MySQL smoke passed, and REG migration integration passed. Logs explicitly show BOOTSTRAP_MAINTENANCE_GATE_TEST_OK and MIGRATION_TEST_OK after installing exact Shared Platform PR #171 commit 67269dc in the isolated CI workspace. The normal Composer dependency lock is unchanged; this is not a production dependency release.
 
 ### Remaining before any deployment
 
