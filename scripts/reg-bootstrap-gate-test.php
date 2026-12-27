@@ -41,6 +41,8 @@ $pdo=new BootstrapGateFixturePDO();
 $target=str_repeat('a',40);
 $digest=hash('sha256','synthetic exact Bootstrap Preview approval');
 try{
+    $clean=withBootstrapPreviewAdmission($pdo,$home,$private,static fn():array=>bootstrapPreview($pdo,$home));
+    gateCheck(($clean['baseline']??null)==='BOOTSTRAP','Pre-install Preview without a gate failed');
     $context=bootstrapMaintenanceGate($pdo,$home,$private,$target,$digest);
     $gate=$context['gate'];
     $root=$context['root'];
