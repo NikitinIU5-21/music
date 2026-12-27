@@ -108,3 +108,15 @@ function verifyBootstrapPublishedState(PDO $pdo,string $home,string $stage,strin
     }
     return true;
 }
+
+
+/** First-install Preview may run before provisioning; once the root exists, admission is mandatory. */
+function withBootstrapPreviewAdmission(PDO $pdo,string $home,string $private,Closure $work): mixed {
+    $root=$private.'/maintenance-gate';
+    if(!file_exists($root)&&!is_link($root))return $work();
+    if(is_link($root)||realpath($private)!==$private||realpath($root)!==$root||(fileperms($private)&0777)!==0700) {
+        throw new RuntimeException('Unsafe Bootstrap Preview maintenance root');
+    }
+    $gate=new FilesystemMaintenanceGate($root,'myvocaldiary',static fn(array $request):bool=>false);
+    return $gate->withRuntime($work);
+}
