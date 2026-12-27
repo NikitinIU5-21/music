@@ -8,6 +8,8 @@ return [
     'telegramNotificationKeyId'=>'',
     'applicationId'=>'myvocaldiary',
     'registrationEnabled'=>false,
+    'emailLinkEnabled'=>false, // registration links only, independent of password recovery
+    'registrationSmtpPassword'=>'', // private password for no-reply@myvocaldiary.ru
     'emailDeliveryEnabled'=>false, // enable after actual delivery is configured and tested
     'telegramEnabled'=>false, // enable after bot delivery is configured and tested
     'telegramProofKey'=>'',
