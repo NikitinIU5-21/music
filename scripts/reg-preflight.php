@@ -43,23 +43,38 @@ try {
         throw new RuntimeException('Invalid feature flag types');
     }
 
-    $stage = 'database_connection';
-    $pdo = \MyVocalDiary\Database::connect($config['database']);
+    $inventory = static function() use ($config,&$stage): void {
+        $stage = 'database_connection';
+        $pdo = \\MyVocalDiary\\Database::connect($config['database']);
 
-    $stage = 'database_identity';
-    if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== 'u3753675_myvocaldiary') {
-        throw new RuntimeException('Unexpected database');
+        $stage = 'database_identity';
+        if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== 'u3753675_myvocaldiary') {
+            throw new RuntimeException('Unexpected database');
+        }
+
+        $stage = 'database_inventory';
+        $tableCount = count($pdo->query('SHOW TABLES')->fetchAll());
+
+        echo 'PHP_OK=' . PHP_VERSION . PHP_EOL;
+        echo 'DATABASE_OK' . PHP_EOL;
+        echo 'TABLE_COUNT=' . $tableCount . PHP_EOL;
+        echo 'REGISTRATION_ENABLED=' . ($registrationEnabled ? 'YES' : 'NO') . PHP_EOL;
+        echo 'LIVE_REGISTRATION_UI_ENABLED=' . ($liveRegistrationUi ? 'YES' : 'NO') . PHP_EOL;
+        echo 'LEGAL_DOCUMENTS_PUBLISHED=' . ($legalDocumentsPublished ? 'YES' : 'NO') . PHP_EOL;
+    };
+
+    $gateRoot = $private . '/maintenance-gate';
+    if (!file_exists($gateRoot) && !is_link($gateRoot)) {
+        $inventory();
+    } else {
+        $stage = 'maintenance_admission';
+        $gate = new \\SharedPlatform\\MaintenanceBarrier\\FilesystemMaintenanceGate(
+            $gateRoot,
+            'myvocaldiary',
+            static fn(array $request): bool => false
+        );
+        $gate->withRuntime($inventory);
     }
-
-    $stage = 'database_inventory';
-    $tableCount = count($pdo->query('SHOW TABLES')->fetchAll());
-
-    echo 'PHP_OK=' . PHP_VERSION . PHP_EOL;
-    echo 'DATABASE_OK' . PHP_EOL;
-    echo 'TABLE_COUNT=' . $tableCount . PHP_EOL;
-    echo 'REGISTRATION_ENABLED=' . ($registrationEnabled ? 'YES' : 'NO') . PHP_EOL;
-    echo 'LIVE_REGISTRATION_UI_ENABLED=' . ($liveRegistrationUi ? 'YES' : 'NO') . PHP_EOL;
-    echo 'LEGAL_DOCUMENTS_PUBLISHED=' . ($legalDocumentsPublished ? 'YES' : 'NO') . PHP_EOL;
 } catch (Throwable $e) {
     // Emit only a safe exception class and, for PDO failures, a validated SQLSTATE.
     // Never print exception messages, stack traces, DSNs, usernames, passwords or config values.
