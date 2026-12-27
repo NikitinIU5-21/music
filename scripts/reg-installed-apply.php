@@ -72,7 +72,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME']??'')===__FILE__) {
         $db=$config['database'];
         if(!is_string($db['dsn']??null)||!str_starts_with($db['dsn'],'mysql:'))throw new RuntimeException('Invalid database config');
         $phase='LOCK_OR_INVENTORY';
-        \\MyVocalDiary\\RuntimeAdmission::withRuntime($config,static function()use($db,$home,$private,$source,$target,$baseline,$approved,$inventory,$guard,&$phase):void{
+        \MyVocalDiary\RuntimeAdmission::withRuntime($config,static function()use($db,$home,$private,$source,$target,$baseline,$approved,$inventory,$guard,&$phase):void{
             $pdo=new PDO($db['dsn'],$db['user'],$db['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
             withDeploymentLock($pdo,$home,function()use($pdo,$home,$private,$source,$target,$baseline,$approved,$inventory,$guard,&$phase){
                 $pdo->exec('START TRANSACTION READ ONLY');
