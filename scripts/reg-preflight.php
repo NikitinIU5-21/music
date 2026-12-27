@@ -43,7 +43,7 @@ try {
         throw new RuntimeException('Invalid feature flag types');
     }
 
-    $inventory = static function() use ($config,&$stage): void {
+    $inventory = static function() use ($config,&$stage,$registrationEnabled,$liveRegistrationUi,$legalDocumentsPublished): void {
         $stage = 'database_connection';
         $pdo = \\MyVocalDiary\\Database::connect($config['database']);
 
