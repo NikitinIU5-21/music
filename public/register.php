@@ -14,6 +14,7 @@ function setResumeCookie(string $credential,int $ttl):void{
 function clearResumeCookie():void{
     setcookie('__Host-mvd-resume','',['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
 }
+$stage='initialization';
 try{
     $path=getenv('MVD_PRIVATE_CONFIG');
     if(!$path||!is_file($path)||empty($_SERVER['HTTPS'])||$_SERVER['HTTPS']==='off')
@@ -50,9 +51,11 @@ try{
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){
         header('Allow: GET, POST');respond(405,['error'=>'method_not_allowed']);
     }
+    $stage='request';
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
     $input=$request['input'];
     $action=$input['action']??'register';
+    $stage='action';
     if(in_array($action,['students_list','students_create','students_disable','students_restore'],true)){
         $subject=$sessions->subject($_SESSION);
         if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
@@ -299,8 +302,10 @@ try{
     }
     foreach(['terms','personal_data_consent','privacy','cookies'] as $type)
         if(!isset($published[$type]))respond(503,['error'=>'registration_unavailable']);
+    $stage='registration';
     $result=\MyVocalDiary\RegistrationBootstrap::service($config)->begin($request['input'],$request['source']);
     if(!$result['created'])respond(429,['error'=>'registration_not_completed']);
+    $stage='post_registration';
     if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
     $_SESSION=['onboardingToken'=>$result['token'],'csrf'=>bin2hex(random_bytes(32))];
     if(isset($result['resumeCredential'],$result['resumeTtlSeconds']))setResumeCookie($result['resumeCredential'],$result['resumeTtlSeconds']);
@@ -316,9 +321,35 @@ try{
     }
     respond(201,['created'=>true,'scope'=>'onboarding','emailLinkSent'=>$emailLinkSent]);
 }catch(InvalidArgumentException|JsonException $e){
-    respond(400,['error'=>'invalid_registration']);
+    // Only fixed codes leave this boundary. Never return/log exception text, input or credentials.
+    $code='invalid_registration';
+    if($stage==='request'){
+        $code=match($e->getMessage()){
+            'Invalid request token'=>'session_expired',
+            'Invalid request origin or method','Invalid request body','Invalid source','Invalid registration payload'=>'invalid_request',
+            default=>$e instanceof JsonException?'invalid_request':'invalid_registration',
+        };
+    }elseif($stage==='registration'){
+        $code=match($e->getMessage()){
+            'Invalid role'=>'invalid_role',
+            'Invalid registration contact','Phone must use international format'=>'invalid_contact',
+            'Passwords must match'=>'password_mismatch',
+            'Invalid password'=>'invalid_password',
+            'Display name required','Invalid display name'=>'invalid_name',
+            'Invalid consents','Required consent missing'=>'consent_required',
+            'Document version changed'=>'consent_version_changed',
+            default=>'invalid_registration',
+        };
+    }
+    error_log('MyVocalDiary request rejected stage='.$stage.' code='.$code);
+    respond(400,['error'=>$code]);
 }catch(Throwable $e){
-    error_log('MyVocalDiary registration unavailable');
+    if($stage==='registration'&&$e instanceof RuntimeException&&$e->getMessage()==='Pending contact already claimed'){
+        // Neutral guidance; do not identify the account or its status.
+        error_log('MyVocalDiary request rejected stage=registration code=registration_not_completed');
+        respond(409,['error'=>'registration_not_completed']);
+    }
+    error_log('MyVocalDiary registration unavailable stage='.$stage.' class='.get_class($e));
     respond(503,['error'=>'registration_unavailable']);
 }
 
