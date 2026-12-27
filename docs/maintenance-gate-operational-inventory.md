@@ -1,0 +1,42 @@
+# Maintenance Gate operational entrypoint inventory
+
+Audit of `test/shared-platform-maintenance-integration` at `6c498ef7552e944f09e8ef56a0db3dde508e0bf7`. This is a source inventory only; no REG.RU SSH session, filesystem probe, database connection, deployment or restore was performed.
+
+## Current database entrypoints
+
+| Entry point | Database effect | Existing protection | Gate status |
+|---|---|---|---|
+| `register.php` | Registration, login, account/session and profile operations | `RuntimeAdmission::withRuntime` in the test branch | Shared runtime lease covered by CI |
+| `legal.php` | Reads published legal documents from DB | `RuntimeAdmission::withRuntime` in the test branch | Shared runtime lease covered by CI |
+| `telegram-webhook.php` | Telegram link/contact proof updates | `RuntimeAdmission::withRuntime` in the test branch | Shared runtime lease covered by CI |
+| Pending-account cleanup CLI | Deletes expired provisional accounts | `RuntimeAdmission::withRuntime` in the test branch | Shared runtime lease covered by CI |
+| Approved legal publication | Writes legal registry during Bootstrap Apply | Runs inside deployment lock | Not yet Gate-wrapped |
+| `migrateBootstrap()` | Creates journal and executes the 17 approved MySQL DDL migrations | MySQL deployment advisory lock and exact Preview migration plan | Synthetic fixture executor is Gate-wrapped; production Bootstrap Apply is not |
+| Installed Preview | Read-only installed files, schema and migration-journal inventory | GitHub workflow concurrency; remote read-only operation | Must take a shared Gate lease so it cannot inspect a partially changed schema |
+| Installed Apply | Code-only publication; requires no pending migrations and rejects changed DB inventory | GitHub workflow concurrency, local `flock`, MySQL deployment advisory lock, repeated read-only inventory checks | Does not run DDL; keep its established contract. It should not provision or reopen the Gate |
+| Bootstrap Preview | Read-only empty-schema and filesystem checks | GitHub workflow concurrency; remote read-only operation | Must take a shared Gate lease if Gate already exists; first-install state is separately handled |
+| Bootstrap Apply | Initial legal writes, migration journal and schema DDL, publication | Preview digest, explicit confirmation, GitHub workflow concurrency, deployment `flock` and MySQL `GET_LOCK` | Critical production path still needs Gate integration |
+| Bootstrap file backup | Copies public bootstrap files and records an empty-schema baseline; it is not a full database backup | Called by approved bootstrap orchestration; deployment lock | No restore/cutover path exists here; keep backup within the same maintenance operation if it is part of DDL Apply |
+| Restore/cutover | No production restore entrypoint found in this repository | None | Do not claim restore is Gate-protected; isolated restore tests in Shared Platform are synthetic only |
+
+## Required integration sequence
+
+1. **Bootstrap Apply is the only current production DDL path.** Wrap the whole approved maintenance window in the Gate, including legal registry writes, schema migrations, journal verification and any associated backup/publication work that can expose the new application.
+2. **Acquire locks in one documented order:** application-wide exclusive Gate first, then the existing filesystem deployment lock, then MySQL `GET_LOCK`. Release in reverse order. No path may acquire the deployment lock and then wait for the Gate.
+3. Bind Gate authorization to the exact approved Preview digest, reviewed target SHA, baseline, application ID, operation ID and explicit Apply confirmation. A digest by itself is not authorization. Runtime and workers must never receive provision/recover/reopen authority.
+4. Provision the private Gate control directory once, outside the web root, release trees and backup/restore replacement paths. The current Bootstrap runtime config template does **not** yet include `maintenanceGateRoot`; runtime admission therefore is not production-ready until this is supplied and the private directory is verified on the host.
+5. The first-install flow must not publish an open runtime before schema, legal data, installed marker and HTTP smoke checks are consistent. Split pre-open DB/filesystem checks from post-open public HTTP smoke checks; do not make a DB-backed HTTP probe while the Gate is intentionally closed.
+6. Installed Preview should take a shared Gate lease around its read-only DB inventory. Installed Code-only Apply remains code-only and must continue to reject any pending migrations; it must not become an alternate DDL path.
+7. No full production database backup/restore/cutover implementation is present. Design and test that as a separate consumer workflow before enabling restore on REG.RU.
+
+## Host validation still required
+
+- Verify that REG.RU's actual PHP runtime and CLI processes see the same local filesystem inode and that `flock` exclusion works across PHP-FPM/CLI processes.
+- Create and validate a dedicated canonical mode-0700 directory under the private application root; control files must be regular single-link mode-0600 files and excluded from backup restore sets.
+- Test simultaneous web requests, Telegram webhook, scheduled cleanup and deployment processes while an exclusive operation is held.
+- Test forced process termination and host restart semantics on the actual host. CI process-crash tests do not establish REG.RU filesystem durability.
+- Validate a complete isolated database restore and a separately approved production cutover plan before any restore operation.
+
+## Decision
+
+The synthetic Gate and migration CI passing does not authorize deployment. Keep the test branch and production untouched until Bootstrap Apply, Preview admission, host locking and authorization are integrated and verified. Do not merge this test branch as-is.
