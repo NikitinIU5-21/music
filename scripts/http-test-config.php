@@ -8,6 +8,12 @@ if(!$dir||!is_dir($dir)||$origin!=='https://localhost:8443'||!str_contains($dsn,
 $keys=json_decode(file_get_contents($dir.'/keys.json'),true,512,JSON_THROW_ON_ERROR);
 return array_merge($keys,[
 'applicationId'=>'myvocaldiary','registrationEnabled'=>true,'legalDocumentsPublished'=>true,
+'emailLinkEnabled'=>is_file($dir.'/enable-email-link'),
+'deliverRegistrationEmail'=>static function(array $message)use($dir,$origin):bool{
+    if(!str_ends_with($message['destination'],'@example.test'))return false;
+    $link=\MyVocalDiary\RegistrationEmailDelivery::link($origin,$message);
+    return file_put_contents($dir.'/email-link.json',json_encode(['link'=>$link,'claimId'=>$message['claimId'],'credential'=>$message['credential'],'proof'=>$message['code']],JSON_THROW_ON_ERROR),LOCK_EX)!==false;
+},
 'emailDeliveryEnabled'=>!is_file($dir.'/disable-delivery'),'telegramEnabled'=>!is_file($dir.'/disable-delivery'),
 'liveRegistrationUi'=>true,'origin'=>$origin,'legalDocumentDirectory'=>$dir.'/legal',
 'database'=>['dsn'=>$dsn,'user'=>getenv('TEST_MYSQL_USER'),'password'=>getenv('TEST_MYSQL_PASSWORD')],

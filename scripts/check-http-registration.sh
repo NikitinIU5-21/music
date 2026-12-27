@@ -178,5 +178,30 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   post 200 '{"action":"logout"}'
   echo 'HTTP notification binding lifecycle passed'
   echo 'HTTP confirmation, login and password recovery passed'
+  touch "$MVD_TEST_DELIVERY_DIR/enable-email-link" "$MVD_TEST_DELIVERY_DIR/disable-delivery"
+  get
+  jq -e '.emailLinkEnabled==true and .emailDeliveryEnabled==false' "$tmp/state" >/dev/null
+  link_payload=$(jq -c '.contact="email-link@example.test"|.role="teacher"' <<<"$payload")
+  post 201 "$link_payload"
+  jq -e '.created==true and .emailLinkSent==true and (has("claimId")|not) and (has("credential")|not)' "$tmp/response" >/dev/null
+  get
+  post 429 '{"action":"issue_email_link","contact":"different@example.test"}'
+  post 429 '{"action":"issue_email_link","contact":"email-link@example.test"}'
+  jq -e '.link|startswith("https://localhost:8443/#verify-email=")' "$MVD_TEST_DELIVERY_DIR/email-link.json" >/dev/null
+  proof=$(jq -c '{action:"confirm_email_link",claimId,credential,proof}' "$MVD_TEST_DELIVERY_DIR/email-link.json")
+  post 200 '{"action":"logout"}'
+  get
+  post 401 "$proof"
+  post 200 '{"action":"login","contact":"email-link@example.test","password":"synthetic-pass-123"}'
+  get
+  post 200 "$proof"
+  get
+  jq -e '.scope=="authenticated"' "$tmp/state" >/dev/null
+  post 401 "$proof"
+  post 200 '{"action":"get_profile"}'
+  jq -e '.profile.role=="teacher"' "$tmp/response" >/dev/null
+  post 200 '{"action":"logout"}'
+  rm "$MVD_TEST_DELIVERY_DIR/enable-email-link" "$MVD_TEST_DELIVERY_DIR/disable-delivery"
+  echo 'HTTP email link automatic delivery, cooldown, pending login and activation passed'
 fi
 

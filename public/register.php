@@ -45,7 +45,7 @@ try{
         foreach(['terms','personal_data_consent','privacy','cookies'] as $type)if(!isset($versions[$type]))respond(503,['error'=>'registration_unavailable']);
         $resumeCookie=$_COOKIE['__Host-mvd-resume']??'';
         $resumeAvailable=$scope==='guest'&&is_string($resumeCookie)&&preg_match('/\Ar1_[a-f0-9]{64}\z/D',$resumeCookie)===1;
-        respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope,'resumeAvailable'=>$resumeAvailable,'accountDeletionRequestsEnabled'=>($config['accountDeletionRequestsEnabled']??false)===true,'emailDeliveryEnabled'=>($config['emailDeliveryEnabled']??false)===true,'telegramEnabled'=>($config['telegramEnabled']??false)===true]);
+        respond(200,['csrf'=>$_SESSION['csrf'],'documentVersions'=>$versions,'scope'=>$scope,'resumeAvailable'=>$resumeAvailable,'accountDeletionRequestsEnabled'=>($config['accountDeletionRequestsEnabled']??false)===true,'emailDeliveryEnabled'=>($config['emailDeliveryEnabled']??false)===true,'emailLinkEnabled'=>($config['emailLinkEnabled']??false)===true,'telegramEnabled'=>($config['telegramEnabled']??false)===true]);
     }
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){
         header('Allow: GET, POST');respond(405,['error'=>'method_not_allowed']);
@@ -247,6 +247,26 @@ try{
         clearResumeCookie();
         respond(200,['activated'=>true,'scope'=>'authenticated']);
     }
+    if($action==='issue_email_link'||$action==='confirm_email_link'){
+        $token=$_SESSION['onboardingToken']??null;
+        if($scope!=='onboarding'||!is_string($token))respond(401,['error'=>'onboarding_required']);
+        if(($config['emailLinkEnabled']??false)!==true)respond(503,['error'=>'delivery_unavailable']);
+        $contacts=\MyVocalDiary\RegistrationBootstrap::contacts($config,true);
+        if($action==='issue_email_link'){
+            if(!is_string($input['contact']??null))respond(400,['error'=>'invalid_contact']);
+            $claim=$contacts->issueEmailLink($token,$input['contact'],$request['source']);
+            if(!$claim['issued'])respond(429,['error'=>'email_link_unavailable']);
+            respond(200,['issued'=>true,'ttlSeconds'=>$claim['ttlSeconds']]);
+        }
+        foreach(['claimId','credential','proof'] as $field)
+            if(!is_string($input[$field]??null))respond(400,['error'=>'invalid_confirmation']);
+        $verified=$contacts->confirmEmailLink($token,$input['claimId'],$input['credential'],$input['proof'],$request['source']);
+        if(!$verified['activated'])respond(400,['error'=>'contact_not_confirmed']);
+        if(!session_regenerate_id(true))throw new RuntimeException('Session rotation failed');
+        $_SESSION=['authToken'=>$verified['token'],'csrf'=>bin2hex(random_bytes(32))];
+        clearResumeCookie();
+        respond(200,['activated'=>true,'scope'=>'authenticated']);
+    }
     if($action==='issue_contact'||$action==='confirm_contact'){
         $token=$_SESSION['onboardingToken']??null;
         if(!is_string($token))respond(401,['error'=>'onboarding_required']);
@@ -285,7 +305,16 @@ try{
     $_SESSION=['onboardingToken'=>$result['token'],'csrf'=>bin2hex(random_bytes(32))];
     if(isset($result['resumeCredential'],$result['resumeTtlSeconds']))setResumeCookie($result['resumeCredential'],$result['resumeTtlSeconds']);
     else clearResumeCookie();
-    respond(201,['created'=>true,'scope'=>'onboarding']);
+    $emailLinkSent=null;
+    if(($config['emailLinkEnabled']??false)===true&&str_contains($input['contact'],'@')){
+        // Registration is already committed; SMTP failure must not undo the pending account.
+        $emailLinkSent=false;
+        try{
+            $sent=\MyVocalDiary\RegistrationBootstrap::contacts($config,true)->issueEmailLink($result['token'],$input['contact'],$request['source']);
+            $emailLinkSent=$sent['issued']===true;
+        }catch(Throwable){error_log('MyVocalDiary registration email unavailable');}
+    }
+    respond(201,['created'=>true,'scope'=>'onboarding','emailLinkSent'=>$emailLinkSent]);
 }catch(InvalidArgumentException|JsonException $e){
     respond(400,['error'=>'invalid_registration']);
 }catch(Throwable $e){

@@ -4,6 +4,7 @@ const client=new RegistrationClient();
 if(document.documentElement.dataset.liveRegistration==='true'){
     let busy=false;
     let pendingContact='';
+    let emailProof=null;
     let initialized=false;
     const status=message=>{$('status').textContent=message;};
     const run=async task=>{
@@ -151,9 +152,15 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         const versions=await client.initialize();
         const contactDeliveryAvailable=client.emailDeliveryEnabled||client.telegramEnabled;
         $('open-confirmation').hidden=false;
-        $('confirmation-form').hidden=true;
+        $('confirmation-form').hidden=!client.emailLinkEnabled;
         $('resend-code').hidden=true;
-        $('confirmation-status').textContent='Отправка кодов и подтверждение контактов будут доступны в следующем релизе.';
+        $('send-code').textContent=client.emailLinkEnabled?'Отправить письмо повторно':'Получить код';
+        $('confirmation-code').closest('label').hidden=client.emailLinkEnabled;
+        $('confirmation-code').required=!client.emailLinkEnabled;
+        $('confirmation-form').querySelector('button:not([type])').hidden=client.emailLinkEnabled;
+        $('confirm-contact').querySelector('.legal-note').hidden=client.emailLinkEnabled;
+        telegramConfirm.hidden=true;
+        $('confirmation-status').textContent=client.emailLinkEnabled?'Откройте письмо MyVocalDiary и перейдите по ссылке. Она действует 24 часа. Если письмо не пришло, укажите почту, с которой зарегистрировались, и отправьте его повторно.':'Отправка кодов и подтверждение контактов будут доступны в следующем релизе.';
         const recoveryEntry=document.querySelector('#login [data-view="recovery"]');
         if(recoveryEntry)recoveryEntry.hidden=!contactDeliveryAvailable;
         const onboardingDescription=$('#onboarding p');
@@ -186,16 +193,16 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         run(async()=>{
             const contact=$('registration-contact').value;
             if(!initialized)throw new Error('Обновите страницу перед регистрацией.');
-            await client.register({displayName:$('registration-name').value,contact,
+            const result=await client.register({displayName:$('registration-name').value,contact,
                 password:form.querySelector('input[type=password]').value,
                 passwordRepeat:$('repeat-password').value,role:$('registration-role').value,
                 terms:$('accept-terms').checked,personalData:$('accept-personal-data').checked});
             pendingContact=contact;
             show('onboarding');
-            status('Предварительный аккаунт создан. Контакт не подтверждён; доступ ограничен.');
+            status(result.emailLinkSent===true?'Письмо отправлено. Перейдите по ссылке в течение 24 часов.':result.emailLinkSent===false?'Аккаунт создан, но письмо не отправлено. Повторите отправку в разделе подтверждения.':'Предварительный аккаунт создан. Контакт не подтверждён; доступ ограничен.');
         });
     });
-    $('open-confirmation').onclick=()=>show('confirm-contact');
+    $('open-confirmation').onclick=()=>{show('confirm-contact');$('confirmation-contact').value=pendingContact;};
     $('back-onboarding').onclick=()=>show('onboarding');
     $('onboarding-logout').onclick=()=>run(async()=>{await client.logout();histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
     const telegramLink=document.createElement('a');
@@ -214,13 +221,19 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         if(!$('confirmation-contact').reportValidity())return;
         const contact=$('confirmation-contact').value.trim();
         telegramLink.hidden=true;telegramLink.removeAttribute('href');
+        if(client.emailLinkEnabled&&contact.includes('@')){
+            await client.issueEmailLink(contact);
+            status('Письмо отправлено. Ссылка действует 24 часа.');
+            return;
+        }
         if(!contact.includes('@')){
+            if(!client.telegramEnabled)throw new Error('Подтверждение телефона пока недоступно.');
             const phone=contact.replace(/[\s()-]/g,'');
             if(!/^\+[1-9][0-9]{6,14}$/.test(phone))throw new Error('Введите номер в международном формате, начиная с +.');
             const result=await client.issueTelegram(phone);
             const url=new URL(result.url);
             if(url.origin!=='https://t.me')throw new Error('Некорректная ссылка Telegram');
-            telegramLink.href=url.href;telegramLink.hidden=false;
+            telegramLink.href=url.href;telegramLink.hidden=false;telegramConfirm.hidden=false;
             status('Откройте Telegram, нажмите Start, поделитесь своим номером и вернитесь для подтверждения.');
             return;
         }
@@ -231,6 +244,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     $('resend-code').addEventListener('click',issue);
     $('confirmation-form').addEventListener('submit',e=>{
         e.preventDefault();
+        if(client.emailLinkEnabled)return;
         if(!e.currentTarget.reportValidity())return;
         run(async()=>{
             await client.confirm($('confirmation-code').value);
@@ -254,6 +268,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
             const result=await client.login(loginContact,form.querySelector('input[type=password]').value);
             if(result.scope==='onboarding'){
                 pendingContact=loginContact;
+                if(emailProof){await verifyEmailLink();return;}
                 show('onboarding');
                 status('Вы вошли в предварительный аккаунт. Контакт не подтверждён; доступ ограничен.');
                 return;
@@ -265,6 +280,17 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     logout.removeAttribute('data-view');
     logout.onclick=()=>run(async()=>{await client.logout();histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
     const url=new URL(location.href);
+    const linkMatch=url.hash.match(/^#verify-email=([a-f0-9-]{36})\.([a-f0-9]{64})\.([a-f0-9]{64})$/);
+    if(linkMatch){
+        emailProof={claimId:linkMatch[1],credential:linkMatch[2],proof:linkMatch[3]};
+        url.hash='';history.replaceState(null,'',url.pathname+url.search);
+    }
+    const verifyEmailLink=async()=>{
+        if(!emailProof)return;
+        show('onboarding');
+        try{await client.confirmEmailLink(emailProof);emailProof=null;await profile();status('Почта подтверждена. Регистрация завершена.');}
+        catch(e){emailProof=null;status('Не удалось подтвердить почту. Проверьте аккаунт и срок действия ссылки или запросите новое письмо.');}
+    };
     let resetToken=url.searchParams.get('token');
     if(resetToken!==null){url.searchParams.delete('token');history.replaceState(null,'',url.pathname+url.search+url.hash);}
     const recoveryLink=document.createElement('a');
@@ -313,6 +339,8 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     run(async()=>{
         await refreshRegistration();
         if(client.scope==='authenticated')await profile();
+        else if(emailProof&&client.scope==='onboarding')await verifyEmailLink();
+        else if(emailProof){show('login');status('Войдите в предварительный аккаунт, чтобы подтвердить почту.');}
         else if(client.scope==='onboarding'){show('onboarding');}
         else if(resetToken&&/^[a-f0-9]{64}$/.test(resetToken))show('reset-password');
         else if(client.scope==='guest'&&client.resumeAvailable)show('home');

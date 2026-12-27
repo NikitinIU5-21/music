@@ -5,6 +5,7 @@ export class RegistrationClient {
     deletionEnabled = false;
     resumeAvailable = false;
     emailDeliveryEnabled = false;
+    emailLinkEnabled = false;
     telegramEnabled = false;
     async initialize() {
         const response = await fetch('./register.php', {credentials:'same-origin',cache:'no-store'});
@@ -16,6 +17,7 @@ export class RegistrationClient {
         this.deletionEnabled = data.accountDeletionRequestsEnabled === true;
         this.resumeAvailable = data.resumeAvailable === true;
         this.emailDeliveryEnabled = data.emailDeliveryEnabled === true;
+        this.emailLinkEnabled = data.emailLinkEnabled === true;
         this.telegramEnabled = data.telegramEnabled === true;
         this.#versions = data.documentVersions;
         return {...this.#versions};
@@ -29,6 +31,8 @@ export class RegistrationClient {
         });
         if (!response.ok) {
             const error = await response.json().catch(()=>null);
+            if (response.status === 429 && error?.error === 'email_link_unavailable')
+                throw new Error('Проверьте почту, указанную при регистрации. Повторная отправка возможна не чаще раза в минуту; действуют дополнительные ограничения частоты.');
             if (response.status === 503 && error?.error === 'delivery_unavailable')
                 throw new Error('Отправка сообщений временно недоступна. Попробуйте позже.');
             throw new Error('Не удалось выполнить операцию. Проверьте данные и повторите попытку.');
@@ -51,6 +55,12 @@ export class RegistrationClient {
         this.scope='onboarding';
         this.resumeAvailable=false;
         return result;
+    }
+    async issueEmailLink(contact) { if (!this.#csrf) await this.initialize(); return this.#send({action:'issue_email_link',contact}); }
+    async confirmEmailLink(proof) {
+        if (!this.#csrf) await this.initialize();
+        const result=await this.#send({action:'confirm_email_link',...proof});
+        this.#csrf=null;this.scope='authenticated';return result;
     }
     async issue(contact) { if (!this.#csrf) await this.initialize(); return this.#send({action:'issue_contact',contact}); }
     async issueTelegram(phone) {

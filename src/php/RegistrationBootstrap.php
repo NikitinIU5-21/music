@@ -38,7 +38,7 @@ final class RegistrationBootstrap
         $guard=new RegistrationRateGuard($limiter);
         return new \SharedPlatform\Auth\OnboardingResume(new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo),$app,$guard,$dummy,3600);
     }
-    public static function contacts(array $config):ContactConfirmation
+    public static function contacts(array $config,bool $emailLink=false):ContactConfirmation
     {
         if(($config['registrationEnabled']??false)!==true||($config['applicationId']??null)!=='myvocaldiary')
             throw new \RuntimeException('Registration disabled');
@@ -51,18 +51,20 @@ final class RegistrationBootstrap
         }
         if(count(array_unique($keys))!==4)throw new \RuntimeException('Keys must be distinct');
         $deliver=$config['deliverContactCode']??null;
+        if($emailLink)$deliver=$config['deliverRegistrationEmail']??\Closure::fromCallable(new RegistrationEmailDelivery($config['origin']??'', $config['registrationSmtpPassword']??''));
         $keyId=$config['contactKeyId']??null;
         if(!$deliver instanceof \Closure||!is_string($keyId)||$keyId==='')throw new \RuntimeException('Delivery not configured');
         $app=$config['applicationId'];
         $pdo=Database::connect($config['database']);
         $guard=new RegistrationRateGuard(new RateLimiter(new PdoRateLimitStore($pdo,$app),$app,$keys['rateLimitKey']));
-        $issuer=new \SharedPlatform\Auth\RegistrationClaimIssuer(new \SharedPlatform\Auth\PdoRegistrationClaimStore($pdo),$app,$keys['contactCodeKey'],$keys['contactLookupKey'],$keys['contactEncryptionKey'],$keyId,$deliver,$guard);
+        $issuer=new \SharedPlatform\Auth\RegistrationClaimIssuer(new \SharedPlatform\Auth\PdoRegistrationClaimStore($pdo),$app,$keys['contactCodeKey'],$keys['contactLookupKey'],$keys['contactEncryptionKey'],$keyId,$deliver,$guard,$emailLink);
         $resolver=static function(string $id)use($keyId,$keys):string{
             if(!hash_equals($keyId,$id))throw new \RuntimeException('Unknown key');
             return $keys['contactEncryptionKey'];
         };
-        $activation=new \SharedPlatform\Auth\VerifiedRegistration($pdo,$app,$keys['contactCodeKey'],$keys['contactLookupKey'],$keyId,$resolver,['mode'=>'open'],8,$guard);
-        return new ContactConfirmation($issuer,new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo),$activation);
+        $activation=new \SharedPlatform\Auth\VerifiedRegistration($pdo,$app,$keys['contactCodeKey'],$keys['contactLookupKey'],$keyId,$resolver,['mode'=>'open'],8,$guard,$emailLink);
+        $profiles=$emailLink ? new \SharedPlatform\Auth\ProfileService(new \SharedPlatform\Auth\PdoAccountStore($pdo),$app,$keyId,$resolver,$keys['contactLookupKey']) : null;
+        return new ContactConfirmation($issuer,new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo),$activation,$profiles,$app);
     }
     public static function login(array $config):LoginService
     {

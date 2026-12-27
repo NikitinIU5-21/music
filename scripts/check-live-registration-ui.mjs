@@ -23,13 +23,13 @@ for (const type of ['terms', 'privacy', 'personal_data_consent', 'cookies']) {
   assert.ok(endpoint.includes("'" + type + "'"), `API must require current legal document: ${type}`);
   assert.ok(ui.includes("'" + type + "'"), `UI must render current legal document: ${type}`);
 }
-for (const flag of ['emailDeliveryEnabled', 'telegramEnabled']) {
+for (const flag of ['emailDeliveryEnabled', 'emailLinkEnabled', 'telegramEnabled']) {
   assert.ok(endpoint.includes("'" + flag + "'"), `API must expose delivery flag: ${flag}`);
   assert.ok(client.includes('this.' + flag), `client must retain delivery flag: ${flag}`);
 }
 assert.ok(ui.includes("recoveryEntry.hidden=!contactDeliveryAvailable"));
 assert.ok(ui.includes("$('open-confirmation').hidden=false"));
-assert.ok(ui.includes("$('confirmation-form').hidden=true"));
+assert.ok(ui.includes("$('confirmation-form').hidden=!client.emailLinkEnabled"));
 assert.ok(ui.includes("Отправка кодов и подтверждение контактов будут доступны в следующем релизе."));
 assert.ok(page.includes('value="teacher"') && page.includes('value="student"') && !page.includes('value="both"'), 'registration must offer only teacher or student');
 assert.ok(service.includes("in_array($role,['teacher','student'],true)"), 'backend must enforce teacher/student roles');
