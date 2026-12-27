@@ -35,7 +35,8 @@ try{
     if(($config['emailDeliveryEnabled']??null)!==false||($config['telegramEnabled']??null)!==false)throw new RuntimeException('Delivery must remain disabled');
     assertApprovedBootstrapLegalDocuments($config);
     $pdo=\MyVocalDiary\Database::connect($config['database']);
-    echo json_encode(bootstrapPreview($pdo,$home),JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES).PHP_EOL;
+    $result=withBootstrapPreviewAdmission($pdo,$home,$private,static fn():array=>bootstrapPreview($pdo,$home));
+    echo json_encode($result,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES).PHP_EOL;
 }catch(Throwable $e){
     fwrite(STDERR,"BOOTSTRAP_PREVIEW_FAILED\n");
     exit(1);
