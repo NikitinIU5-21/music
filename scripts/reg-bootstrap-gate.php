@@ -9,7 +9,9 @@ use SharedPlatform\MaintenanceBarrier\FilesystemMaintenanceGate;
  * Authorization is scoped to the exact, workflow-approved Bootstrap Preview.
  */
 function bootstrapMaintenanceGate(PDO $pdo,string $home,string $private,string $target,string $approvedDigest): array {
-    if($home!=='/var/www/u3753675/data'||realpath($private)!==$private||is_link($private)||(fileperms($private)&0777)!==0700
+    $syntheticHome=getenv('CI')==='true'&&getenv('MVD_SYNTHETIC_TEST_ONLY')==='yes'
+        &&str_starts_with($home,rtrim(sys_get_temp_dir(),'/').'/mvd-bootstrap-gate-test-');
+    if(($home!=='/var/www/u3753675/data'&&!$syntheticHome)||realpath($private)!==$private||is_link($private)||(fileperms($private)&0777)!==0700
         ||!preg_match('/\\A[a-f0-9]{40}\\z/D',$target)||!preg_match('/\\A[a-f0-9]{64}\\z/D',$approvedDigest)) {
         throw new RuntimeException('Invalid Bootstrap maintenance scope');
     }
