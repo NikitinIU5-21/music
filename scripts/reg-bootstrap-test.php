@@ -57,6 +57,7 @@ try{
     $apply=file_get_contents(__DIR__.'/reg-bootstrap-apply.php');
     $migrate=file_get_contents(__DIR__.'/reg-bootstrap-migrate.php');
     $runtime=file_get_contents(__DIR__.'/reg-bootstrap-runtime-config.php');
+    $preflight=file_get_contents(__DIR__.'/reg-preflight.php');
     bootstrapEnsure(!str_contains($apply,'createBootstrapBackup')&&!str_contains($apply,'BACKUP_VERIFIED'));
     bootstrapEnsure(!str_contains($migrate,'Completed backup required')&&!str_contains($migrate,'$backupDir'));
     foreach(["'registrationEnabled'=>true","'liveRegistrationUi'=>true","'legalDocumentsPublished'=>true"] as $flag)bootstrapEnsure(str_contains($runtime,$flag));
@@ -66,6 +67,7 @@ try{
     $deploymentPosition=strpos($apply,'withDeploymentLock');
     bootstrapEnsure($gatePosition!==false&&$deploymentPosition!==false&&$gatePosition<$deploymentPosition);
     bootstrapEnsure(str_contains($apply,'verifyBootstrapPublishedState')&&str_contains($apply,'publishBootstrap($home,$stage,$target,$baseline,false)'));
+    bootstrapEnsure(str_contains($preflight,'FilesystemMaintenanceGate')&&str_contains($preflight,'withRuntime($inventory)'));
     echo "BOOTSTRAP_TEST_OK\n";
 }finally{
     $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($home,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
