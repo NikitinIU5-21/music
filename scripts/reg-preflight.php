@@ -68,7 +68,7 @@ try {
         $inventory();
     } else {
         $stage = 'maintenance_admission';
-        $gate = new \SharedPlatform\MaintenanceBarrier\\FilesystemMaintenanceGate(
+        $gate = new \SharedPlatform\MaintenanceBarrier\FilesystemMaintenanceGate(
             $gateRoot,
             'myvocaldiary',
             static fn(array $request): bool => false
