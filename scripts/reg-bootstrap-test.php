@@ -61,6 +61,11 @@ try{
     bootstrapEnsure(!str_contains($migrate,'Completed backup required')&&!str_contains($migrate,'$backupDir'));
     foreach(["'registrationEnabled'=>true","'liveRegistrationUi'=>true","'legalDocumentsPublished'=>true"] as $flag)bootstrapEnsure(str_contains($runtime,$flag));
     bootstrapEnsure(str_contains($runtime,"'emailDeliveryEnabled']??null")&&str_contains($runtime,"'telegramEnabled']??null"));
+    bootstrapEnsure(str_contains($runtime,"'maintenanceGateRoot'=>__DIR__.'/maintenance-gate'"));
+    $gatePosition=strpos($apply,'$gate->withMaintenance');
+    $deploymentPosition=strpos($apply,'withDeploymentLock');
+    bootstrapEnsure($gatePosition!==false&&$deploymentPosition!==false&&$gatePosition<$deploymentPosition);
+    bootstrapEnsure(str_contains($apply,'verifyBootstrapPublishedState')&&str_contains($apply,'publishBootstrap($home,$stage,$target,$baseline,false)'));
     echo "BOOTSTRAP_TEST_OK\n";
 }finally{
     $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($home,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
