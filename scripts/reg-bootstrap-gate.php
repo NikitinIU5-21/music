@@ -111,7 +111,7 @@ function verifyBootstrapPublishedState(PDO $pdo,string $home,string $stage,strin
 
 
 /** First-install Preview may run before provisioning; once the root exists, admission is mandatory. */
-function withBootstrapPreviewAdmission(PDO $pdo,string $home,string $private,Closure $work): mixed {
+function withBootstrapPreviewAdmission(string $home,string $private,Closure $work): mixed {
     $root=$private.'/maintenance-gate';
     if(!file_exists($root)&&!is_link($root))return $work();
     if(is_link($root)||realpath($private)!==$private||realpath($root)!==$root||(fileperms($private)&0777)!==0700) {
