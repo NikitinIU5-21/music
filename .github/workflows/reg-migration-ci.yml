@@ -57,6 +57,7 @@ jobs:
           php scripts/reg-migration-plan.php > /tmp/mvd-locked-plan.json
           composer require 'nikitiniu5-21/shared-platform:dev-feature/php-maintenance-barrier-parity#67269dcad1e7e0131aa0db08d836425306ec63f0' --no-interaction --no-plugins --no-scripts --prefer-dist
           php -r 'require "vendor/autoload.php"; if (Composer\InstalledVersions::getReference("nikitiniu5-21/shared-platform") !== "67269dcad1e7e0131aa0db08d836425306ec63f0" || !class_exists("SharedPlatform\\MaintenanceBarrier\\FilesystemMaintenanceGate")) exit(1); $p="scripts/reg-migrations.json"; $m=json_decode(file_get_contents($p),true,512,JSON_THROW_ON_ERROR); $m["sharedPlatformCommit"]="67269dcad1e7e0131aa0db08d836425306ec63f0"; file_put_contents($p,json_encode($m,JSON_THROW_ON_ERROR));'
+          php scripts/reg-bootstrap-gate-test.php
           php scripts/reg-migration-plan.php > /tmp/mvd-candidate-plan.json
           cmp /tmp/mvd-locked-plan.json /tmp/mvd-candidate-plan.json
       - name: Approved migrations with Maintenance Gate and MySQL lock
