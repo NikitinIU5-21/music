@@ -53,6 +53,19 @@ try{
     $request=\MyVocalDiary\RegistrationRequest::parse($_SERVER,file_get_contents('php://input',false,null,0,16385),$config['origin'],$_SESSION['csrf']??'');
     $input=$request['input'];
     $action=$input['action']??'register';
+    if(in_array($action,['students_list','students_create','students_disable','students_restore'],true)){
+        $subject=$sessions->subject($_SESSION);
+        if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
+        $students=new \MyVocalDiary\TeacherStudents($pdo,$config['applicationId'],$subject);
+        if(!$students->isTeacher())respond(403,['error'=>'teacher_required']);
+        if($action==='students_create'){
+            $students->create($input['firstName']??null,$input['lastName']??null);
+        }elseif($action!=='students_list'){
+            if($action==='students_disable'&&($input['confirmed']??null)!==true)respond(400,['error'=>'confirmation_required']);
+            if(!$students->setActive($input['id']??null,$action==='students_restore'))respond(404,['error'=>'student_not_found']);
+        }
+        respond(200,['students'=>$students->list()]);
+    }
     if($action==='resume_registration'){
         if($scope!=='guest'||isset($_SESSION['authToken'])||isset($_SESSION['onboardingToken']))respond(409,['error'=>'session_exists']);
         $credential=$_COOKIE['__Host-mvd-resume']??'';
@@ -279,3 +292,4 @@ try{
     error_log('MyVocalDiary registration unavailable');
     respond(503,['error'=>'registration_unavailable']);
 }
+

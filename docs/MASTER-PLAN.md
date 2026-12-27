@@ -82,3 +82,25 @@ CI for the current code baseline is green:
 - REG deployment checks: [51955155939](https://github.com/NikitinIU5-21/music/actions/runs/51955155939)
 
 Not yet completed: clean REG.RU Preview, Apply and manual browser acceptance. The four approved legal text files are not currently present on REG.RU because the user intentionally removed the old private legal directory; only their previously verified SHA-256 values remain. They must be restored byte-for-byte before Preview can pass. Do not substitute GitHub draft templates.
+
+
+
+## Ближайший продуктовый релиз — «Ученики» (прототип v12, 27.12.2026)
+
+Эталон: пользовательский HTML `myvocaldiary_teacher_schedule_prototype_v12(1).html`.
+Приоритет: рабочий интерфейс дневника; Shared Platform и Composer pin не изменяются.
+Первый вертикальный блок: создание карточки без аккаунта, сохранение в MySQL, список,
+поиск, три счётчика как в прототипе, фильтр, просмотр, отключение и восстановление.
+Вход через существующий кабинет подтверждённого педагога; чужие карточки и
+предварительные аккаунты недоступны. Календарь, заявки, типовая неделя, исключения и
+связывание аккаунтов остаются следующими функциональными блоками; их данные не имитируются.
+
+Статус: кандидат в PR, не установлен и не принят. Предыдущий статус Bootstrap в этом
+документе относится к 26.12; пользователь подтвердил работу входа, состояние
+production для этого релиза ещё не проверено. Доработки Maintenance Gate (PR #29)
+не являются зависимостью данного блока и остаются отдельным техническим долгом.
+Перед приёмкой требуется одна новая прикладная миграция
+`mvd/002_teacher_students`. Существующий Installed Apply рассчитан только на код,
+поэтому он не может доставить этот релиз без согласованного шага миграции.
+Никакого сброса существующей БД, изменения Shared Platform или production Apply.
+Сценарии приёмки: [Ученики](teacher-students.md).

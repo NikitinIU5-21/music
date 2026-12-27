@@ -41,3 +41,16 @@ assert.ok(ui.includes("displayName:$('registration-name').value,contact"));
 assert.ok(endpoint.includes("['onboardingToken'=>$login['token']"), 'pending login must create onboarding-only session');
 assert.ok(ui.includes("result.scope==='onboarding'"), 'login UI must route pending accounts to onboarding');
 console.log('LIVE_REGISTRATION_UI_CHECKS_OK');
+
+import {spawnSync} from 'node:child_process';
+const studentsPage=read('../public/students.html');
+const studentsModule=studentsPage.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
+assert.ok(studentsModule,'students UI module missing');
+const syntax=spawnSync(process.execPath,['--input-type=module','--check'],{input:studentsModule,encoding:'utf8'});
+assert.equal(syntax.status,0,syntax.stderr);
+assert.ok(!studentsPage.includes('Анна Смирнова')&&!studentsPage.includes('alexandra@example.com'),'demo data must not ship');
+for(const action of ['students_list','students_create','students_disable','students_restore']){
+  assert.ok(endpoint.includes(action)&&client.includes(action),'students action missing: '+action);
+}
+console.log('STUDENTS_UI_CHECKS_OK');
+

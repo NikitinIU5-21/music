@@ -20,6 +20,7 @@ if($session['subjectId']!==$result['subjectId'])throw new RuntimeException('Sess
 echo "PHP/MySQL platform smoke passed\n";
 
 $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/001_registration_profile.sql'));
+$pdo->exec(file_get_contents(__DIR__.'/../database/mysql/002_teacher_students.sql'));
 $documents=['terms'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic terms')],
     'personal_data_consent'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic consent')]];
 $choices=['terms'=>['accepted'=>true,'version'=>'test-v1'],'personal_data_consent'=>['accepted'=>true,'version'=>'test-v1']];
@@ -39,6 +40,21 @@ if(!$registered['created'])throw new RuntimeException('Product registration fail
 $check=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
 $check->execute(['myvocaldiary',$registered['subjectId']]);
 if($check->fetchColumn()!=='teacher')throw new RuntimeException('Role mismatch');
+// Student cards are application- and teacher-scoped. Synthetic IDs only.
+$students=new \MyVocalDiary\TeacherStudents($pdo,'myvocaldiary',$registered['subjectId']);
+$other=new \MyVocalDiary\TeacherStudents($pdo,'myvocaldiary','unrelated-teacher');
+if(!$students->isTeacher()||$other->isTeacher()||$students->list()!==[])throw new RuntimeException('Teacher card scope mismatch');
+$studentId=$students->create('Анна','Иванова');
+$cards=$students->list();
+if(count($cards)!==1||$cards[0]!==['id'=>$studentId,'firstName'=>'Анна','lastName'=>'Иванова','active'=>true])throw new RuntimeException('Student card mismatch');
+if($other->list()!==[]||$other->setActive($studentId,false))throw new RuntimeException('Cross-teacher access');
+$otherApp=new \MyVocalDiary\TeacherStudents($pdo,'outside-app',$registered['subjectId']);
+if($otherApp->list()!==[]||$otherApp->setActive($studentId,false))throw new RuntimeException('Cross-application access');
+if(!$students->setActive($studentId,false)||$students->list()[0]['active']!==false||
+   !$students->setActive($studentId,true)||$students->list()[0]['active']!==true)throw new RuntimeException('Student activation mismatch');
+try{$students->create('','Иванова');throw new RuntimeException('Invalid name accepted');}catch(\InvalidArgumentException $expected){}
+echo "STUDENT_CARDS_TEST_OK\n";
+
 $platformConsents=(new \SharedPlatform\Consent\ConsentService($pdo,'myvocaldiary'))->status($registered['subjectId']);
 if(count($platformConsents)!==2)throw new RuntimeException('Missing platform consents');
 foreach($platformConsents as $consent)if(!$consent['current_accepted'])throw new RuntimeException('Platform consent mismatch');
@@ -178,6 +194,10 @@ if((int)$pdo->query('SELECT COUNT(*) FROM shared_auth_accounts')->fetchColumn()!
 echo "Legal document integrity and stale consent rollback passed\n";
 
 $subject=$phonePending['subjectId'];
+$secondTeacher=new \MyVocalDiary\TeacherStudents($pdo,'myvocaldiary',$subject);
+if(!$secondTeacher->isTeacher()||$secondTeacher->list()!==[]||$secondTeacher->setActive($studentId,false))throw new RuntimeException('Other teacher can access card');
+$secondTeacher->create('Мария','Иванова');
+
 $scope=['applicationId'=>'myvocaldiary','subjectId'=>$subject,'requestId'=>bin2hex(random_bytes(32))];
 $export=\MyVocalDiary\PersonalExport::build($pdo,$config,$subject);
 if($export['role']!=='teacher'||count($export['consentHistory'])!==2||$export['auth']['contacts'][0]['value']!=='+12025550123')throw new RuntimeException('Personal export mismatch');
@@ -189,6 +209,7 @@ if($denied->run($subject,$scope['requestId']))throw new RuntimeException('Policy
 $worker=new \MyVocalDiary\AccountErasure($pdo,'myvocaldiary',static fn()=>true);
 if($worker->run($subject,str_repeat('0',64)))throw new RuntimeException('Wrong request accepted');
 if(!$worker->run($subject,$scope['requestId']))throw new RuntimeException('Erasure failed');
+if($secondTeacher->list()!==[]||count($students->list())!==1)throw new RuntimeException('Card erasure scoping failed');
 foreach(['shared_auth_accounts','shared_consent_events','mvd_registration_profiles','shared_auth_contacts','shared_auth_onboarding_sessions'] as $table){
     $q=$pdo->prepare("SELECT COUNT(*) FROM $table WHERE application_id=? AND subject_id=?");
     $q->execute(['myvocaldiary',$subject]);
@@ -293,3 +314,4 @@ foreach(['shared_telegram_attempts','shared_telegram_bindings'] as $table){
     if((int)$q->fetchColumn()!==0)throw new RuntimeException('Residual Telegram binding');
 }
 echo "Telegram recipient freeze and erasure passed\n";
+
