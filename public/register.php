@@ -21,6 +21,7 @@ try{
     $config=require $path;
     if(($config['registrationEnabled']??false)!==true||($config['legalDocumentsPublished']??false)!==true)respond(503,['error'=>'registration_unavailable']);
     require __DIR__.'/../vendor/autoload.php';
+    \MyVocalDiary\RuntimeAdmission::withRuntime($config, static function() use ($config): void {
     ini_set('session.use_strict_mode','1');
     ini_set('session.use_only_cookies','1');
     session_name('__Host-mvd');
@@ -273,6 +274,7 @@ try{
     if(isset($result['resumeCredential'],$result['resumeTtlSeconds']))setResumeCookie($result['resumeCredential'],$result['resumeTtlSeconds']);
     else clearResumeCookie();
     respond(201,['created'=>true,'scope'=>'onboarding']);
+    });
 }catch(InvalidArgumentException|JsonException $e){
     respond(400,['error'=>'invalid_registration']);
 }catch(Throwable $e){

@@ -26,8 +26,11 @@ jobs:
           node scripts/check-live-registration-ui.mjs
           node --input-type=module --check < public/registration-client.js
           node --input-type=module --check < public/registration-ui.js
-      - run: composer install --no-interaction --no-plugins --no-scripts --prefer-dist
-      - run: find src/php public config -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Install exact Shared Platform integration candidate (test branch only)
+        run: |
+          composer require 'nikitiniu5-21/shared-platform:dev-feature/php-maintenance-barrier-parity#67269dcad1e7e0131aa0db08d836425306ec63f0' --no-interaction --no-plugins --no-scripts --prefer-dist
+          php -r 'require "vendor/autoload.php"; if (Composer\InstalledVersions::getReference("nikitiniu5-21/shared-platform") !== "67269dcad1e7e0131aa0db08d836425306ec63f0" || !class_exists("SharedPlatform\\MaintenanceBarrier\\FilesystemMaintenanceGate")) exit(1);'
+      - run: find src/php public config scripts -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: php scripts/check-php-platform.php
         env:
           TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=myvocaldiary_test;charset=utf8mb4
@@ -54,4 +57,5 @@ jobs:
           python3 scripts/http-test-tls-proxy.py &
           proxy=$!
           for i in {1..20}; do curl -fsS "$MVD_TEST_ORIGIN/register.php" >/dev/null && break; sleep 1; done
+          bash scripts/check-http-maintenance.sh || { cat "$MVD_TEST_DELIVERY_DIR/php.log"; exit 1; }
           bash scripts/check-http-registration.sh || { cat "$MVD_TEST_DELIVERY_DIR/php.log"; exit 1; }

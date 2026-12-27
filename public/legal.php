@@ -14,6 +14,7 @@ try{
     $config=require $path;
     if(($config['legalDocumentsPublished']??false)!==true)throw new RuntimeException('Unavailable');
     require __DIR__.'/../vendor/autoload.php';
+    \MyVocalDiary\RuntimeAdmission::withRuntime($config, static function() use ($config): void {
     $type=$_GET['type']??null;
     $version=$_GET['version']??null;
     if(!is_string($type)||!is_string($version)){http_response_code(400);exit;}
@@ -24,6 +25,7 @@ try{
     if(!is_string($digest)){http_response_code(404);exit;}
     $bytes=(new \MyVocalDiary\LegalDocumentStore($config['legalDocumentDirectory']))->read($type,$version,$digest);
     if($_SERVER['REQUEST_METHOD']==='GET')echo $bytes;
+    });
 }catch(Throwable $e){
     http_response_code(503);echo 'Документ временно недоступен.';
 }

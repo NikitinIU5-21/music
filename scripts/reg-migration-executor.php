@@ -3,9 +3,18 @@ declare(strict_types=1);
 require_once __DIR__.'/reg-migration-plan.php';
 require_once __DIR__.'/reg-migration-journal.php';
 
-function executeFixtureMigrations(PDO $pdo, string $root): int {
-    if (getenv('CI') !== 'true' || getenv('MVD_SYNTHETIC_TEST_ONLY') !== 'yes' ||
-        $pdo->query('SELECT DATABASE()')->fetchColumn() !== 'myvocaldiary_test') {
+function fixtureMigrationDigest(array $plan): string {
+    return hash('sha256',json_encode(['database'=>'myvocaldiary_test','purpose'=>'ddl','plan'=>$plan],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
+}
+
+function executeFixtureMigrations(PDO $pdo, string $root, \SharedPlatform\MaintenanceBarrier\FilesystemMaintenanceGate $gate, string $operationId, string $approvalDigest, array $approvedPlan): int {
+    if (PHP_SAPI !== 'cli' || getenv('CI') !== 'true' || getenv('MVD_SYNTHETIC_TEST_ONLY') !== 'yes') {
+        throw new RuntimeException('Fixture database required');
+    }
+    if (!hash_equals(fixtureMigrationDigest($approvedPlan),$approvalDigest) || migrationPlan($root)!==$approvedPlan)
+        throw new RuntimeException('Fixture approval mismatch');
+    return $gate->withMaintenance($operationId,'ddl',$approvalDigest,static function()use($pdo,$root,$approvedPlan):int {
+    if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== 'myvocaldiary_test') {
         throw new RuntimeException('Fixture database required');
     }
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -15,6 +24,7 @@ function executeFixtureMigrations(PDO $pdo, string $root): int {
     if ((int)$stmt->fetchColumn() !== 1) throw new RuntimeException('Migration lock unavailable');
     try {
         $plan = migrationPlan($root);
+        if ($plan!==$approvedPlan) throw new RuntimeException('Approved fixture plan changed');
         $state = inspectMigrationJournal($pdo, $plan);
         if ($state['bootstrap']) $pdo->exec(migrationJournalDDL());
         $insert = $pdo->prepare("INSERT INTO mvd_deploy_migrations (migration_id,sha256,status) VALUES (?,?,'running')");
@@ -34,9 +44,11 @@ function executeFixtureMigrations(PDO $pdo, string $root): int {
                 throw new RuntimeException('Fixture migration failed: '.$entry['id']);
             }
         }
+        if (inspectMigrationJournal($pdo,$plan)['pending']!==[]) throw new RuntimeException('Incomplete migrations');
         return $count;
     } finally {
         $release = $pdo->prepare('SELECT RELEASE_LOCK(?)');
         $release->execute([$lock]);
     }
+    });
 }

@@ -7,7 +7,7 @@ $dsn=getenv('TEST_MYSQL_DSN');
 if(!$dir||!is_dir($dir)||$origin!=='https://localhost:8443'||!str_contains($dsn,'dbname=myvocaldiary_test;'))throw new RuntimeException('Invalid test environment');
 $keys=json_decode(file_get_contents($dir.'/keys.json'),true,512,JSON_THROW_ON_ERROR);
 return array_merge($keys,[
-'applicationId'=>'myvocaldiary','registrationEnabled'=>true,'legalDocumentsPublished'=>true,
+'maintenanceGateRoot'=>$dir.'/maintenance-gate','applicationId'=>'myvocaldiary','registrationEnabled'=>true,'legalDocumentsPublished'=>true,
 'emailDeliveryEnabled'=>!is_file($dir.'/disable-delivery'),'telegramEnabled'=>!is_file($dir.'/disable-delivery'),
 'liveRegistrationUi'=>true,'origin'=>$origin,'legalDocumentDirectory'=>$dir.'/legal',
 'database'=>['dsn'=>$dsn,'user'=>getenv('TEST_MYSQL_USER'),'password'=>getenv('TEST_MYSQL_PASSWORD')],

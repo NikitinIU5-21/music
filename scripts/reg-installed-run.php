@@ -3,16 +3,23 @@ try {
     $home = realpath(getenv('HOME'));
     if ($home !== '/var/www/u3753675/data') throw new RuntimeException('Unexpected home');
     $private = $home.'/myvocaldiary-private';
-    $path = $private.'/app-config.php';
-    if (is_link($path) || !is_file($path) || (fileperms($path)&0777)!==0600) throw new RuntimeException('Unsafe configuration');
+    $path = $private.'/app-config-runtime.php';
+    if (is_link($path) || !is_file($path) || (fileperms($path)&0777)!==0600) throw new RuntimeException('Unsafe runtime configuration');
     require $private.'/preview/vendor/autoload.php';
     $config = require $path;
-    $pdo = \MyVocalDiary\Database::connect($config['database']);
-    echo json_encode(installedPreviewInventory($pdo,$home,EXPECTED_SHA,REVIEWED_PLAN,$config),JSON_THROW_ON_ERROR).PHP_EOL;
-} catch (Throwable $e) {
+    \MyVocalDiary\RuntimeAdmission::withRuntime($config,static function()use($home,$config):void{
+        $pdo = \MyVocalDiary\Database::connect($config['database']);
+        echo json_encode(installedPreviewInventory($pdo,$home,EXPECTED_SHA,REVIEWED_PLAN,$config),JSON_THROW_ON_ERROR).PHP_EOL;
+    });
+    } catch (Throwable $e) {
     $known = [
         'Unexpected home',
         'Unsafe configuration',
+        'Unsafe runtime configuration',
+        'Maintenance admission unavailable',
+        'Unsafe maintenance root',
+        'Maintenance gate closed',
+        'Maintenance gate busy',
         'Invalid SHA',
         'Unsafe root',
         'Missing marker',

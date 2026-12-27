@@ -50,7 +50,7 @@ function bootstrapHttpCheck(array $files): void {
     }
 }
 
-function publishBootstrap(string $home,string $stage,string $target,array $baseline): void {
+function publishBootstrap(string $home,string $stage,string $target,array $baseline,bool $verifyHttp=true): void {
     if($home!=='/var/www/u3753675/data')throw new RuntimeException('Unexpected home');
     $public=$home.'/www/myvocaldiary.ru';
     $private=$home.'/myvocaldiary-private';
@@ -84,7 +84,7 @@ function publishBootstrap(string $home,string $stage,string $target,array $basel
             if(!link($temp.'/'.$name,$public.'/'.$name))throw new RuntimeException('Cannot publish public asset');
             $created[]=$name;
         }
-        bootstrapHttpCheck($files);
+        if($verifyHttp)bootstrapHttpCheck($files);
         $receipt=json_encode(['version'=>1,'target'=>$target,'public_files'=>array_map(static fn($s)=>hash('sha256',$s),$files),'legal_document_version'=>MVD_BOOTSTRAP_LEGAL_VERSION],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
         $tmp=$private.'/installed-release.tmp';
         $handle=fopen($tmp,'x');

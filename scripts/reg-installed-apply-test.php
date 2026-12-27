@@ -7,6 +7,15 @@ function refuses(callable $fn,string $message): void {
     throw new LogicException('Expected rejection');
 }
 
+$applySource=file_get_contents(__DIR__.'/reg-installed-apply.php');
+$previewSource=file_get_contents(__DIR__.'/reg-installed-run.php');
+$gatePosition=strpos($applySource,'RuntimeAdmission::withRuntime');
+$deploymentPosition=strpos($applySource,'withDeploymentLock');
+ensure($gatePosition!==false&&$deploymentPosition!==false&&$gatePosition<$deploymentPosition);
+ensure(str_contains($applySource,"app-config-runtime.php"));
+ensure(str_contains($previewSource,"app-config-runtime.php"));
+ensure(str_contains($previewSource,'RuntimeAdmission::withRuntime'));
+
 $base=['applicationId'=>'myvocaldiary','registrationEnabled'=>true,'legalDocumentsPublished'=>true];
 // Existing installations may predate the optional live UI gate. Missing means
 // false in the renderer; Apply must preserve the exact config bytes.

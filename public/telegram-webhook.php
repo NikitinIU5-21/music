@@ -9,6 +9,7 @@ try {
     $c=require $path;
     if(($c['registrationEnabled']??false)!==true||($c['legalDocumentsPublished']??false)!==true||($c['telegramEnabled']??false)!==true||($c['applicationId']??null)!=='myvocaldiary'){http_response_code(503);exit;}
     require __DIR__.'/../vendor/autoload.php';
+    \MyVocalDiary\RuntimeAdmission::withRuntime($c, static function() use ($c): void {
     $secret=$c['telegramWebhookSecret']??'';
     $provided=$_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN']??'';
     if(!\SharedPlatform\Auth\TelegramContactProof::webhookAuthenticated($secret,$provided)){http_response_code(403);exit;}
@@ -45,5 +46,6 @@ try {
     $handler=new \SharedPlatform\Auth\TelegramPhoneWebhook($store,$secret,$send,static fn(string $chat):bool=>$guard->allowChat($chat));
     $handler->handle($provided,$update);
     echo '{"ok":true}';
+    });
 } catch(JsonException $e){http_response_code(400);}
 catch(Throwable $e){error_log('MyVocalDiary Telegram webhook unavailable');http_response_code(503);}

@@ -23,3 +23,12 @@ foreach(['terms'=>'synthetic terms v2','personal_data_consent'=>'synthetic conse
     file_put_contents($path.'/'.$version.'.txt',$bytes);
     $registry->publish($type,$version,hash('sha256',$bytes),in_array($type,['terms','personal_data_consent'],true));
 }
+
+$root=$config['maintenanceGateRoot'];
+if(!mkdir($root,0700))throw new RuntimeException('Cannot create synthetic gate root');
+$id=str_repeat('1',32);
+$digest=hash('sha256','synthetic gate initialization');
+$gate=new \SharedPlatform\MaintenanceBarrier\FilesystemMaintenanceGate($root,'myvocaldiary',
+    static fn(array $approval):bool=>$approval['operationId']===$id&&$approval['approvalDigest']===$digest&&in_array($approval['action'],['maintenance.gate.provision','maintenance.gate.reopen'],true));
+$gate->provision($id,$digest);
+$gate->reopen($id,$digest,static fn(array $state):bool=>$pdo->query('SELECT DATABASE()')->fetchColumn()==='myvocaldiary_test' && count($registry->current())===4);
