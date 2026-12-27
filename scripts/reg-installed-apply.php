@@ -56,36 +56,43 @@ if (realpath($_SERVER['SCRIPT_FILENAME']??'')===__FILE__) {
             || $report!==$incoming.'/report' || $source!==$incoming.'/source') throw new RuntimeException('Unexpected deployment root');
         [$approved,$inventory]=approvedInstalledPackage($report,$source,$target,$baseline,$digest);
         $phase='CONFIGURATION';
-        $path=$private.'/app-config.php';
-        if (is_link($path)||!is_file($path)||(fileperms($path)&0777)!==0600) throw new RuntimeException('Unsafe configuration');
-        $configHash=hash_file('sha256',$path);
-        $config=require $path;
+        $basePath=$private.'/app-config.php';
+        $runtimePath=$private.'/app-config-runtime.php';
+        foreach([$basePath,$runtimePath] as $path){
+            if(is_link($path)||!is_file($path)||(fileperms($path)&0777)!==0600)throw new RuntimeException('Unsafe configuration');
+        }
+        $baseHash=hash_file('sha256',$basePath);
+        $runtimeHash=hash_file('sha256',$runtimePath);
+        $config=require $runtimePath;
         validateInstalledApplyConfig($config);
-        $guard=static function() use ($path,$configHash): void {
-            if (!installedHash($path,$configHash) || (fileperms($path)&0777)!==0600) throw new RuntimeException('Configuration drift');
+        $guard=static function()use($basePath,$runtimePath,$baseHash,$runtimeHash):void{
+            if(!installedHash($basePath,$baseHash)||!installedHash($runtimePath,$runtimeHash)
+                ||(fileperms($basePath)&0777)!==0600||(fileperms($runtimePath)&0777)!==0600)throw new RuntimeException('Configuration drift');
         };
         $db=$config['database'];
-        if (!is_string($db['dsn']??null) || !str_starts_with($db['dsn'],'mysql:')) throw new RuntimeException('Invalid database config');
-        $pdo=new PDO($db['dsn'],$db['user'],$db['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
+        if(!is_string($db['dsn']??null)||!str_starts_with($db['dsn'],'mysql:'))throw new RuntimeException('Invalid database config');
         $phase='LOCK_OR_INVENTORY';
-        withDeploymentLock($pdo,$home,function() use ($pdo,$home,$private,$source,$target,$baseline,$approved,$inventory,$guard,&$phase) {
-            $pdo->exec('START TRANSACTION READ ONLY');
-            try {
-                $guard();
-                if (migrationPlan($private.'/releases/'.$baseline)!==$approved['migrations']) throw new RuntimeException('Migration plan changed');
-                requireInstalledInventory($pdo,$home,$baseline,$approved['migrations'],$inventory);
-                $phase='STAGING';
-                $stage=stageVerifiedRelease($source,$home,$approved,$baseline);
-                requireInstalledInventory($pdo,$home,$baseline,$approved['migrations'],$inventory);
-                $phase='PUBLICATION';
-                publishInstalled($home,$stage,$target,$baseline,$inventory['public_files'],static function(string $stage,array $files): void { bootstrapHttpCheck($files); },$guard);
-                $phase='COMMITTED';
-                $guard();
-                $published=bootstrapPublicFiles($stage,$target);
-                $expectedHashes=array_map(static fn($v)=>hash('sha256',$v),$published);
-                ksort($expectedHashes);
-                if (installedFiles($home,$target)!==$expectedHashes) throw new RuntimeException('Committed inventory mismatch');
-            } finally { $pdo->exec('ROLLBACK'); }
+        \\MyVocalDiary\\RuntimeAdmission::withRuntime($config,static function()use($db,$home,$private,$source,$target,$baseline,$approved,$inventory,$guard,&$phase):void{
+            $pdo=new PDO($db['dsn'],$db['user'],$db['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
+            withDeploymentLock($pdo,$home,function()use($pdo,$home,$private,$source,$target,$baseline,$approved,$inventory,$guard,&$phase){
+                $pdo->exec('START TRANSACTION READ ONLY');
+                try{
+                    $guard();
+                    if(migrationPlan($private.'/releases/'.$baseline)!==$approved['migrations'])throw new RuntimeException('Migration plan changed');
+                    requireInstalledInventory($pdo,$home,$baseline,$approved['migrations'],$inventory);
+                    $phase='STAGING';
+                    $stage=stageVerifiedRelease($source,$home,$approved,$baseline);
+                    requireInstalledInventory($pdo,$home,$baseline,$approved['migrations'],$inventory);
+                    $phase='PUBLICATION';
+                    publishInstalled($home,$stage,$target,$baseline,$inventory['public_files'],static function(string $stage,array $files):void{bootstrapHttpCheck($files);},$guard);
+                    $phase='COMMITTED';
+                    $guard();
+                    $published=bootstrapPublicFiles($stage,$target);
+                    $expectedHashes=array_map(static fn($v)=>hash('sha256',$v),$published);
+                    ksort($expectedHashes);
+                    if(installedFiles($home,$target)!==$expectedHashes)throw new RuntimeException('Committed inventory mismatch');
+                }finally{$pdo->exec('ROLLBACK');}
+            });
         });
         echo "INSTALLED_CODE_APPLIED ".$target.PHP_EOL;
     } catch (Throwable $e) {
