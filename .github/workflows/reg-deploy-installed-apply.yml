@@ -1,39 +1,8 @@
-name: REG.RU Deploy Apply (installed, code only)
+name: REG.RU Deploy Apply (one click, code only)
 on:
   workflow_dispatch:
-    inputs:
-      reviewed_sha:
-        description: Full reviewed candidate SHA
-        required: true
-        type: string
-        default: f58d26190f35c7d1a912f6b9f37aa391d79206f0
-      baseline:
-        description: Full installed SHA (never BOOTSTRAP)
-        required: true
-        type: string
-        default: 655421611d8a1bb2af6fdc6b6da48ae9ff976c77
-      preview_run_id:
-        description: Successful installed Preview run ID
-        required: true
-        type: string
-        default: '51865062011'
-      artifact_digest:
-        description: SHA256 of the ZIP from GitHub artifact metadata (without sha256 prefix)
-        required: true
-        type: string
-        default: e2aba4bcef044ed385be24744a55e53fdfc4900028386e53181c48623b8db886
-      approved_digest:
-        description: SHA256 of SHA256SUMS shown in the approved Preview
-        required: true
-        type: string
-        default: c60ffe924a423945da6ff1eeba943bc4d82e33a923b81d91953a848986220467
-      confirmation:
-        description: Enter APPLY MYVOCALDIARY CODE ONLY
-        required: true
-        type: string
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: mvd-reg-operations
   cancel-in-progress: false
@@ -43,54 +12,76 @@ jobs:
     environment: mvd-production
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      MVD_SSH_HOST: ${{ secrets.MVD_SSH_HOST }}
+      MVD_SSH_PORT: ${{ secrets.MVD_SSH_PORT }}
+      MVD_SSH_USER: ${{ secrets.MVD_SSH_USER }}
+      MVD_SSH_KEY: ${{ secrets.MVD_SSH_KEY }}
+      MVD_SSH_KNOWN_HOSTS: ${{ secrets.MVD_SSH_KNOWN_HOSTS }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Authenticate exact approved installed Preview
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TARGET: ${{ inputs.reviewed_sha }}
-          BASELINE: ${{ inputs.baseline }}
-          RUN_ID: ${{ inputs.preview_run_id }}
-          ZIP_DIGEST: ${{ inputs.artifact_digest }}
-          DIGEST: ${{ inputs.approved_digest }}
-          CONFIRMATION: ${{ inputs.confirmation }}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, sodium
+          tools: composer:v2
+          coverage: none
+      - run: composer validate --no-check-publish
+      - run: composer install --no-dev --no-interaction --no-plugins --no-scripts --prefer-dist
+      - name: Prepare read-only REG.RU checks
+        run: bash scripts/reg-preview-prepare.sh
+      - name: Detect installed version
+        id: installed
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REPOSITORY" == NikitinIU5-21/music ]]
-          [[ "$TARGET" =~ ^[a-f0-9]{40}$ && "$BASELINE" =~ ^[a-f0-9]{40}$ && "$TARGET" != "$BASELINE" ]]
-          [[ "$RUN_ID" =~ ^[0-9]+$ && "$ZIP_DIGEST" =~ ^[a-f0-9]{64}$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
-          test "$CONFIRMATION" = 'APPLY MYVOCALDIARY CODE ONLY'
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git merge-base --is-ancestor "$TARGET" "$GITHUB_SHA"
-          git merge-base --is-ancestor "$BASELINE" "$TARGET"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/mvd-run.json"
-          jq -e --arg sha "$TARGET" --arg repo "$GITHUB_REPOSITORY" '
-            .head_sha == $sha and .head_repository.full_name == $repo
-            and (.head_branch == "main" or .head_branch == "feature/registration-continuation-retention")
-            and .path == ".github/workflows/reg-deploy-preview.yml"
-            and .event == "workflow_dispatch" and .status == "completed" and .conclusion == "success"
-          ' "$RUNNER_TEMP/mvd-run.json"
-          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100" | jq -er \
-            --arg n "mvd-installed-preview-$TARGET" --arg d "sha256:$ZIP_DIGEST" --arg s "$TARGET" --arg r "$RUN_ID" '
-            [.artifacts[] | select(.name == $n)] | if length == 1 then .[0] else error("missing or ambiguous artifact") end
-            | select(.expired == false and .digest == $d and .workflow_run.head_sha == $s and (.workflow_run.id|tostring) == $r and .workflow_run.repository_id == .workflow_run.head_repository_id)
-            | .id')
-          [[ "$artifact" =~ ^[0-9]+$ ]]
-          if [[ "$RUN_ID" == 51863215098 ]]; then test "$artifact" = 17878547640; fi
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/mvd-approved.zip"
-          printf '%s  %s\n' "$ZIP_DIGEST" "$RUNNER_TEMP/mvd-approved.zip" | sha256sum -c -
-          python3 scripts/reg-installed-artifact.py "$RUNNER_TEMP/mvd-approved.zip" "$RUNNER_TEMP/mvd-approved" "$TARGET" "$BASELINE" "$DIGEST"
-      - name: Publish verified code only under deployment lock
+          baseline=$(bash scripts/reg-preflight.sh installed-sha)
+          [[ "$baseline" =~ ^[a-f0-9]{40}$ ]]
+          git merge-base --is-ancestor "$baseline" "$GITHUB_SHA"
+          echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
+          if [[ "$baseline" == "$GITHUB_SHA" ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Already installed: $baseline" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify installed server and database (read only)
+        if: steps.installed.outputs.changed == 'true'
         env:
-          MVD_SSH_HOST: ${{ secrets.MVD_SSH_HOST }}
-          MVD_SSH_PORT: ${{ secrets.MVD_SSH_PORT }}
-          MVD_SSH_USER: ${{ secrets.MVD_SSH_USER }}
-          MVD_SSH_KEY: ${{ secrets.MVD_SSH_KEY }}
-          MVD_SSH_KNOWN_HOSTS: ${{ secrets.MVD_SSH_KNOWN_HOSTS }}
-          TARGET: ${{ inputs.reviewed_sha }}
-          BASELINE: ${{ inputs.baseline }}
-          DIGEST: ${{ inputs.approved_digest }}
-        run: bash scripts/reg-installed-apply.sh "$RUNNER_TEMP/mvd-approved" "$TARGET" "$BASELINE" "$DIGEST"
+          BASELINE: ${{ steps.installed.outputs.baseline }}
+        run: |
+          set -euo pipefail
+          bash scripts/reg-preflight.sh preflight
+          bash scripts/reg-preflight.sh installed-preview "$BASELINE" > "$RUNNER_TEMP/mvd-baseline.json"
+          php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if (($a["baseline"]??null)!==$argv[2] || ($a["table_count"]??null)!==29 || ($a["pending"]??null)!==[] || ($a["backup_required"]??null)!==true) exit(1); echo "Installed inventory verified",PHP_EOL;' "$RUNNER_TEMP/mvd-baseline.json" "$BASELINE"
+      - name: Verify and package exact main revision
+        if: steps.installed.outputs.changed == 'true'
+        id: package
+        env:
+          BASELINE: ${{ steps.installed.outputs.baseline }}
+        run: |
+          set -euo pipefail
+          php scripts/reg-release-plan-test.php
+          mkdir -p "$RUNNER_TEMP/mvd-release"
+          cp "$RUNNER_TEMP/mvd-baseline.json" "$RUNNER_TEMP/mvd-release/baseline.json"
+          php scripts/reg-release-plan.php "$BASELINE" "$GITHUB_SHA" > "$RUNNER_TEMP/mvd-release/release.json"
+          php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); foreach(array_keys($a["files"]) as $f) { if (!preg_match("~^[a-zA-Z0-9._/-]+$~D",$f) || str_starts_with($f,"/") || preg_match("~(^|/)\\.{1,2}(/|$)~",$f)) exit(1); echo $f,chr(0); }' "$RUNNER_TEMP/mvd-release/release.json" > "$RUNNER_TEMP/mvd-files"
+          tar --null -T "$RUNNER_TEMP/mvd-files" -czf "$RUNNER_TEMP/mvd-release/bundle.tar.gz"
+          (cd "$RUNNER_TEMP/mvd-release" && sha256sum release.json baseline.json bundle.tar.gz > SHA256SUMS)
+          echo "digest=$(sha256sum "$RUNNER_TEMP/mvd-release/SHA256SUMS" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Publish verified code and keep rollback backup
+        if: steps.installed.outputs.changed == 'true'
+        env:
+          BASELINE: ${{ steps.installed.outputs.baseline }}
+          DIGEST: ${{ steps.package.outputs.digest }}
+        run: bash scripts/reg-installed-apply.sh "$RUNNER_TEMP/mvd-release" "$GITHUB_SHA" "$BASELINE" "$DIGEST"
+      - name: Verify installed version and inventory
+        if: steps.installed.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          test "$(bash scripts/reg-preflight.sh installed-sha)" = "$GITHUB_SHA"
+          bash scripts/reg-preflight.sh installed-preview "$GITHUB_SHA" > "$RUNNER_TEMP/mvd-after.json"
+          php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if (($a["pending"]??null)!==[] || ($a["table_count"]??null)!==29) exit(1); echo "Published inventory verified",PHP_EOL;' "$RUNNER_TEMP/mvd-after.json"
+          echo "Installed $GITHUB_SHA; rollback backup kept on REG.RU." >> "$GITHUB_STEP_SUMMARY"
