@@ -1,5 +1,13 @@
 # REG.RU: installed code-only Apply
 
+## Текущая инструкция (28.12.2026)
+
+Запуск через [одну кнопку GitHub Actions](https://github.com/NikitinIU5-21/music/actions/workflows/reg-deploy-installed-apply.yml) на ветке `main`, без ручных SHA/digest/Preview ID. Существующий SSH и защищённое окружение `mvd-production` сохранены. Перед публикацией проверяются установленный маркер, 29 таблиц, завершённый журнал миграций, публичные файлы и целостность пакета. Rollback-копия публичных файлов создаётся существующим механизмом на REG.RU. Новые миграции эта команда не применяет: она аварийно останавливается без изменений при несоответствии схемы.
+
+Ниже — исторические сведения о старом варианте Apply для Bootstrap с 27 таблицами; они не описывают текущий процесс.
+
+---
+
 ## Current failure and correction
 
 Apply run [#51938502730](https://github.com/NikitinIU5-21/music/actions/runs/51938502730) reached remote phase `CONFIGURATION` and stopped before database connection, deployment lock, staging, or publication. No code was applied by that run.
