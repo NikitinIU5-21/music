@@ -37,10 +37,12 @@ function bootstrapHttpCheck(array $files): void {
     [$status,$body]=$get($base.'register.php?bootstrap_check='.bin2hex(random_bytes(8)));
     if(!preg_match('~^HTTP/\\S+ 200(?: |$)~',$status)||!is_string($body))throw new RuntimeException('Registration API unavailable');
     $payload=json_decode($body,true);
-    if(!is_array($payload)||($payload['scope']??null)!=='guest'
-        ||($payload['emailDeliveryEnabled']??null)!==false
-        ||($payload['telegramEnabled']??null)!==false
-        ||($payload['accountDeletionRequestsEnabled']??null)!==false)throw new RuntimeException('Registration API feature state mismatch');
+    if(!is_array($payload)||($payload['scope']??null)!=='guest')throw new RuntimeException('Registration API response mismatch');
+    // Installed releases can legitimately enable email/Telegram/account features.
+    // Verify safe JSON boolean types instead of enforcing bootstrap-only disabled flags.
+    foreach(['emailDeliveryEnabled','telegramEnabled','accountDeletionRequestsEnabled'] as $flag){
+        if(!is_bool($payload[$flag]??null))throw new RuntimeException('Registration API feature state mismatch');
+    }
     foreach(MVD_BOOTSTRAP_LEGAL_HASHES as $type=>$expected){
         if(($payload['documentVersions'][$type]??null)!==MVD_BOOTSTRAP_LEGAL_VERSION)throw new RuntimeException('Registration API legal version mismatch: '.$type);
     }

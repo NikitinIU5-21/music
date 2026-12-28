@@ -1,5 +1,17 @@
 # REG.RU deployment — MyVocalDiary
 
+## Актуальный порядок — 28.12.2026
+
+Для **кодовых релизов без новых миграций** используется [REG.RU Deploy Apply (one click, code only)](https://github.com/NikitinIU5-21/music/actions/workflows/reg-deploy-installed-apply.yml): открыть Actions, выбрать `main`, нажать **Run workflow**. Поля SHA, ID Preview и контрольных сумм заполнять не нужно.
+
+Workflow сам читает установленную версию с REG.RU, проверяет SSH, PHP и MySQL, сравнивает журнал миграций, собирает и проверяет пакет, сохраняет rollback-копию публичных файлов, публикует код и сверяет установленный SHA. Если версия уже установлена — завершает работу без публикации. При новых миграциях или несоответствии 29 таблиц — останавливается, не меняя базу данных. Доступ `mvd-production` и блокировки остаются обязательными.
+
+Отдельный [REG.RU Deploy Preview](https://github.com/NikitinIU5-21/music/actions/workflows/reg-deploy-preview.yml) остаётся инструментом диагностики. В запуске [#52280010331](https://github.com/NikitinIU5-21/music/actions/runs/52280010331) SSH прошёл, но проверка не нашла `MyVocalDiary\\Database`, так как в изолированное окружение был скопирован лишь `vendor/`. Теперь оно получает также `src/php/`; установленная система правильно требует `backup_required=true`.
+
+Остальная информация ниже описывает исторический Bootstrap и прежний ручной процесс и не является текущей инструкцией.
+
+---
+
 Актуальный статус: 26.12.2026. Production очищен пользователем; Bootstrap ещё не установлен.
 
 ## Clean Production baseline

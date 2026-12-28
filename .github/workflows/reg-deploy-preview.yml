@@ -75,7 +75,7 @@ jobs:
           else
             bash scripts/reg-preflight.sh installed-preview "$BASELINE" > "$RUNNER_TEMP/mvd-preview/baseline.json"
           fi
-          php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if (($a["baseline"]??null)!==$argv[2] || ($a["backup_required"]??null)!==false || ($argv[2]==="BOOTSTRAP" ? ($a["table_count"]??null)!==0 : !is_array($a["pending"]??null))) exit(1); echo "Baseline ",$argv[2]," Tables ",$a["table_count"]," Pending ",json_encode($a["pending"]??[]),PHP_EOL;' "$RUNNER_TEMP/mvd-preview/baseline.json" "$BASELINE" >> "$GITHUB_STEP_SUMMARY"
+          php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if (($a["baseline"]??null)!==$argv[2] || ($argv[2]==="BOOTSTRAP" ? (($a["table_count"]??null)!==0 || ($a["backup_required"]??null)!==false) : (!is_array($a["pending"]??null) || ($a["backup_required"]??null)!==true))) exit(1); echo "Baseline ",$argv[2]," Tables ",$a["table_count"]," Pending ",json_encode($a["pending"]??[]),PHP_EOL;' "$RUNNER_TEMP/mvd-preview/baseline.json" "$BASELINE" >> "$GITHUB_STEP_SUMMARY"
           cd "$RUNNER_TEMP/mvd-preview"
           sha256sum release.json baseline.json bundle.tar.gz > SHA256SUMS
           echo "### Preview digest" >> "$GITHUB_STEP_SUMMARY"

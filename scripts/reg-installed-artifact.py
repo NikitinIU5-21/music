@@ -27,7 +27,7 @@ def validate(archive, output, target, baseline, approved):
     server = json.loads(data["baseline.json"])
     if (release["version"], release["target"], release["baseline"]) != (1, target, baseline):
         raise ValueError("wrong release")
-    if (server["baseline"], server["table_count"], server["pending"], server["backup_required"]) != (baseline, 27, [], True):
+    if (server["baseline"], server["table_count"], server["pending"], server["backup_required"]) != (baseline, 29, [], True):
         raise ValueError("not a code-only installed Preview")
     import io
     expected = release["files"]

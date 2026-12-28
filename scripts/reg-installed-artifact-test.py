@@ -21,7 +21,7 @@ def make(root, *, pending=None, member="public/index.php", kind=tarfile.REGTYPE,
         t.addfile(m, io.BytesIO(data) if m.size else None)
     files = {
         "release.json": json.dumps({"version":1,"target":B,"baseline":A,"files":{"public/index.php":"0"*64 if bad_hash else v.digest(data)}}).encode(),
-        "baseline.json": json.dumps({"baseline":A,"table_count":27,"pending":pending or [],"backup_required":True}).encode(),
+        "baseline.json": json.dumps({"baseline":A,"table_count":29,"pending":pending or [],"backup_required":True}).encode(),
         "bundle.tar.gz": bundle.getvalue(),
     }
     sums = "".join(f"{v.digest(files[n])}  {n}\n" for n in v.NAMES).encode()

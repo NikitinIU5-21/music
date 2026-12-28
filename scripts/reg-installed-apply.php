@@ -17,7 +17,7 @@ function approvedInstalledPackage(string $report,string $source,string $target,s
     $release=json_decode(file_get_contents($report.'/release.json'),true,512,JSON_THROW_ON_ERROR);
     $inventory=json_decode(file_get_contents($report.'/baseline.json'),true,512,JSON_THROW_ON_ERROR);
     if ($release!==releasePlan($source,$baseline,$target)) throw new RuntimeException('Release mismatch');
-    if (($inventory['baseline']??null)!==$baseline || ($inventory['table_count']??null)!==27 || ($inventory['pending']??null)!==[] || ($inventory['backup_required']??null)!==true) throw new RuntimeException('Not a code-only Preview');
+    if (($inventory['baseline']??null)!==$baseline || ($inventory['table_count']??null)!==29 || ($inventory['pending']??null)!==[] || ($inventory['backup_required']??null)!==true) throw new RuntimeException('Not a code-only Preview');
     return [$release,$inventory];
 }
 
