@@ -13,7 +13,7 @@ printf '%s\n' "$MVD_SSH_KNOWN_HOSTS" > "$tmp/known_hosts"
 mkdir "$tmp/transfer" "$tmp/transfer/report" "$tmp/transfer/control"
 for n in release.json baseline.json SHA256SUMS bundle.tar.gz; do cp "$report/$n" "$tmp/transfer/report/$n"; done
 # Control code is from reviewed main, never executable code extracted from the older candidate.
-for n in installed-apply installed-publish stage-release release-plan migration-plan migration-journal deployment-lock installed-preview bootstrap-publish public-entrypoints backup; do
+for n in installed-apply installed-publish stage-release release-plan migration-plan migration-journal deployment-lock installed-preview bootstrap-publish bootstrap-legal public-entrypoints backup; do
   cp "scripts/reg-$n.php" "$tmp/transfer/control/"
 done
 remote='set -eu
