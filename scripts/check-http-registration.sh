@@ -46,6 +46,13 @@ post 401 '{"action":"students_list"}'
 post 401 '{"action":"get_profile"}'
 post 401 '{"action":"update_profile","displayName":"Forbidden"}'
 post 400 "$payload" invalid
+jq -e '.error=="session_expired"' "$tmp/response" >/dev/null
+post 400 "$(jq -c '.contact="wrong-address"' <<<"$payload")"
+jq -e '.error=="invalid_contact"' "$tmp/response" >/dev/null
+post 400 "$(jq -c '.role="unknown"' <<<"$payload")"
+jq -e '.error=="invalid_role"' "$tmp/response" >/dev/null
+post 400 "$(jq -c '.passwordRepeat="different-synthetic-password"' <<<"$payload")"
+jq -e '.error=="password_mismatch"' "$tmp/response" >/dev/null
 post 201 "$payload"
 get
 jq -e '.scope=="onboarding"' "$tmp/state" >/dev/null
@@ -103,6 +110,9 @@ post 409 "$payload"
 post 200 '{"action":"logout"}'
 get
 jq -e '.scope=="guest"' "$tmp/state" >/dev/null
+# Duplicate pending contact is a neutral registration rejection, not an outage.
+post 409 "$payload"
+jq -e '.error=="registration_not_completed" and (has("subjectId")|not)' "$tmp/response" >/dev/null
 # Ordinary login resumes pending accounts with onboarding-only scope.
 pending_login=$(jq -nc '{action:"login",contact:"pending-login@example.test",password:"synthetic-pass-123"}')
 post 401 "$(jq -c '.password="wrong-synthetic-password"' <<<"$pending_login")"
