@@ -3,6 +3,7 @@ set -euo pipefail
 umask 077
 case "${1:-preflight}" in
   preflight) source_file=scripts/reg-preflight.php ;;
+  installed-sha) source_file=scripts/reg-installed-sha.php ;;
   bootstrap-preview) source_file=scripts/reg-bootstrap-remote.php ;;
   installed-preview) source_file=scripts/reg-installed-preview.php ;;
   *) exit 2 ;;
