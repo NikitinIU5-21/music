@@ -23,9 +23,12 @@ jobs:
           php-version: '8.4'
           coverage: none
       - run: php -l scripts/reg-preflight.php
+      - run: php -l scripts/reg-installed-sha.php
       - run: php -l scripts/reg-installed-apply.php
       - run: php -l scripts/reg-installed-apply-test.php
       - run: bash -n scripts/reg-preflight.sh
+      - run: bash -n scripts/reg-preview-prepare.sh
+      - run: bash -n scripts/reg-installed-apply.sh
       - name: Installed Apply safety regression tests
         run: php scripts/reg-installed-apply-test.php
       - name: Reject unexpected working directory
