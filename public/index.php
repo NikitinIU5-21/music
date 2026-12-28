@@ -21,7 +21,8 @@ try{
         &&($config['liveRegistrationUi']??false)===true
         &&($config['legalDocumentsPublished']??false)===true;
     if(!$live)throw new RuntimeException('Registration gates are closed');
-    if(($_GET['view']??null)==='students'){
+    $view=$_GET['view']??null;
+    if(in_array($view,['students','calendar'],true)){
         require __DIR__.'/../vendor/autoload.php';
         ini_set('session.use_strict_mode','1');
         ini_set('session.use_only_cookies','1');
@@ -37,8 +38,8 @@ try{
             exit;
         }
         session_write_close();
-        $html=file_get_contents(__DIR__.'/students.html');
-        if(!is_string($html)||$html==='')throw new RuntimeException('Students page unavailable');
+        $html=file_get_contents(__DIR__.'/'.($view==='calendar'?'calendar.html':'students.html'));
+        if(!is_string($html)||$html==='')throw new RuntimeException('Teacher page unavailable');
         if($method==='GET')echo $html;
         exit;
     }

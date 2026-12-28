@@ -21,6 +21,7 @@ echo "PHP/MySQL platform smoke passed\n";
 
 $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/001_registration_profile.sql'));
 $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/002_teacher_students.sql'));
+$pdo->exec(file_get_contents(__DIR__.'/../database/mysql/003_teacher_lessons.sql'));
 $documents=['terms'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic terms')],
     'personal_data_consent'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic consent')]];
 $choices=['terms'=>['accepted'=>true,'version'=>'test-v1'],'personal_data_consent'=>['accepted'=>true,'version'=>'test-v1']];
@@ -54,6 +55,35 @@ if(!$students->setActive($studentId,false)||$students->list()[0]['active']!==fal
    !$students->setActive($studentId,true)||$students->list()[0]['active']!==true)throw new RuntimeException('Student activation mismatch');
 try{$students->create('','Иванова');throw new RuntimeException('Invalid name accepted');}catch(\InvalidArgumentException $expected){}
 echo "STUDENT_CARDS_TEST_OK\n";
+
+$calendar=new \MyVocalDiary\TeacherCalendar($pdo,'myvocaldiary',$registered['subjectId']);
+$foreignCalendar=new \MyVocalDiary\TeacherCalendar($pdo,'myvocaldiary','unrelated-teacher');
+$day=\MyVocalDiary\TeacherCalendar::now()->modify('+14 days')->format('Y-m-d');
+if($calendar->list($day)['lessons']!==[])throw new RuntimeException('Calendar not empty');
+$lesson=$calendar->create($studentId,$day,'10:00',60);
+$next=$calendar->create($studentId,$day,'11:00',45);
+$assertDomain=static function(callable $fn,string $code):void{
+    try{$fn();}catch(\DomainException $e){if($e->getMessage()===$code)return;throw $e;}
+    throw new RuntimeException('Expected calendar rejection');
+};
+$assertDomain(fn()=>$calendar->create($studentId,$day,'10:30',45),'lesson_overlap');
+$assertDomain(fn()=>$calendar->create($studentId,$day,'09:30',90),'lesson_overlap');
+$assertDomain(fn()=>$calendar->create(str_repeat('a',32),$day,'12:00',45),'student_not_found');
+$assertDomain(fn()=>$foreignCalendar->create($studentId,$day,'12:00',45),'teacher_required');
+foreach([['2027-02-30','10:00',60],[$day,'24:00',60],[$day,'23:30',90],[$day,'12:00',30]] as [$date,$time,$duration]){
+    try{$calendar->create($studentId,$date,$time,$duration);throw new RuntimeException('Invalid lesson accepted');}
+    catch(\InvalidArgumentException $expected){}
+}
+$reloaded=(new \MyVocalDiary\TeacherCalendar($pdo,'myvocaldiary',$registered['subjectId']))->list($day)['lessons'];
+if(count($reloaded)!==2||$reloaded[0]['id']!==$lesson||$reloaded[0]['studentName']!=='Анна Иванова'||$reloaded[1]['id']!==$next||$foreignCalendar->list($day)['lessons']!==[])throw new RuntimeException('Calendar persistence or scope mismatch');
+$students->setActive($studentId,false);
+$assertDomain(fn()=>$calendar->create($studentId,$day,'13:00',60),'student_not_found');
+if(array_column($calendar->list($day)['lessons'],'status')!==['cancelled','cancelled'])throw new RuntimeException('Future cancellation failed');
+$students->setActive($studentId,true);
+$calendar->create($studentId,$day,'10:00',60);
+if(count($calendar->list($day)['lessons'])!==3)throw new RuntimeException('Cancelled lesson still blocks schedule');
+echo "TEACHER_CALENDAR_TEST_OK\n";
+
 
 $platformConsents=(new \SharedPlatform\Consent\ConsentService($pdo,'myvocaldiary'))->status($registered['subjectId']);
 if(count($platformConsents)!==2)throw new RuntimeException('Missing platform consents');

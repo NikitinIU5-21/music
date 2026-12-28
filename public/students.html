@@ -108,7 +108,7 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
  <div class="brand"><div class="logo">♫</div><span>MyVocalDiary</span></div>
  <div class="teacher"><div class="avatar" id="teacherAvatar"></div><div><b id="teacherName"></b><small>Преподаватель</small></div></div>
  <div><div class="navlabel">Рабочее пространство</div><nav class="nav">
-  <button disabled title="Будет доступно в следующем обновлении"><span class="ico">◷</span><span class="txt">Календарь</span></button>
+  <button id="openCalendar"><span class="ico">◷</span><span class="txt">Календарь</span></button>
   <button disabled title="Будет доступно в следующем обновлении"><span class="ico">♬</span><span class="txt">Заявки</span></button>
   <button class="active" data-page="students"><span class="ico">♙</span><span class="txt">Ученики</span><span class="nav-count" id="navStudentsCount">0</span></button>
   <button disabled title="Будет доступно в следующем обновлении"><span class="ico">▦</span><span class="txt">Типовая неделя</span></button>
@@ -139,7 +139,7 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
   <div class="profile-line"><span>Ожидающих заявок</span><strong id="disablePendingCount">—</strong></div>
   <div class="profile-line"><span>Прошедших занятий</span><strong id="disablePastCount">—</strong></div>
  </div>
- <p class="profile-note">Карточка останется в списке отключённых. Занятия и заявки пока не подключены к этому разделу.</p>
+ <p class="profile-note">Карточка останется в списке отключённых. Будущие занятия будут отменены, прошедшие сохранятся. Заявки пока недоступны.</p>
  <div class="modalactions"><button class="btn" id="disableBack">Назад</button><button class="btn danger" id="disableConfirmApply">Отключить ученика</button></div>
 </div></div>
 <div class="modalback" id="studentProfileModal"><div class="modal student-profile-modal">
@@ -149,7 +149,7 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
   <div class="profile-section"><b>Обучение</b><div class="profile-line"><span>Аккаунт</span><strong id="profileAccount">Без аккаунта</strong></div><div class="profile-line"><span>Проведено занятий</span><strong id="profileLessons">—</strong></div></div>
  </div>
  <div class="profile-section"><b>Заметки преподавателя</b><p id="profileNote" class="profile-note">Пока нет заметок.</p></div>
- <div class="profile-section"><b>История и расписание</b><p class="profile-note">Расписание и история занятий будут доступны после подключения календаря.</p></div>
+ <div class="profile-section"><b>История и расписание</b><p class="profile-note">Занятия доступны в календаре. История по ученику появится в следующем релизе.</p></div>
  <div class="profile-actions"><button class="btn danger" id="disableStudent">Отключить ученика</button><button class="btn primary" id="restoreStudent" style="display:none">Возобновить сотрудничество</button></div>
 </div></div>
 
@@ -158,6 +158,7 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
 import {RegistrationClient} from './registration-client.js';
 const $=id=>document.getElementById(id);
 const client=new RegistrationClient();
+$('openCalendar').onclick=()=>location.assign('./?view=calendar');
 let students=[],selected=null,ready=false,busy=false;
 const text=(id,value)=>{$(id).textContent=value;};
 const status=value=>text('studentsStatus',value);

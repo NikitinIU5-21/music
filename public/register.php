@@ -56,6 +56,23 @@ try{
     $input=$request['input'];
     $action=$input['action']??'register';
     $stage='action';
+    if(in_array($action,['calendar_list','calendar_create'],true)){
+        $subject=$sessions->subject($_SESSION);
+        if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
+        if(!(new \MyVocalDiary\TeacherStudents($pdo,$config['applicationId'],$subject))->isTeacher())respond(403,['error'=>'teacher_required']);
+        $calendar=new \MyVocalDiary\TeacherCalendar($pdo,$config['applicationId'],$subject);
+        try{
+            if($action==='calendar_list')respond(200,$calendar->list($input['from']??null));
+            $id=$calendar->create($input['studentId']??null,$input['date']??null,$input['time']??null,$input['duration']??null);
+            respond(201,['id'=>$id]);
+        }catch(InvalidArgumentException){respond(400,['error'=>'invalid_lesson']);}
+        catch(DomainException $e){
+            if($e->getMessage()==='lesson_overlap')respond(409,['error'=>'lesson_overlap']);
+            if($e->getMessage()==='student_not_found')respond(404,['error'=>'student_not_found']);
+            if($e->getMessage()==='teacher_required')respond(403,['error'=>'teacher_required']);
+            throw $e;
+        }
+    }
     if(in_array($action,['students_list','students_create','students_disable','students_restore'],true)){
         $subject=$sessions->subject($_SESSION);
         if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);

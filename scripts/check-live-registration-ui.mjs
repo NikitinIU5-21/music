@@ -54,3 +54,13 @@ for(const action of ['students_list','students_create','students_disable','stude
 }
 console.log('STUDENTS_UI_CHECKS_OK');
 
+
+const calendarPage=read('../public/calendar.html');
+const calendarModule=calendarPage.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
+assert.ok(calendarModule,'calendar UI module missing');
+const calendarSyntax=spawnSync(process.execPath,['--input-type=module','--check'],{input:calendarModule,encoding:'utf8'});
+assert.equal(calendarSyntax.status,0,calendarSyntax.stderr);
+assert.ok(!calendarPage.includes('Анна Смирнова')&&!calendarPage.includes('Александра Петрова'),'no demo data');
+for(const action of ['calendar_list','calendar_create'])assert.ok(endpoint.includes(action)&&client.includes(action)&&calendarModule.includes(action));
+assert.ok(calendarModule.includes('client.students()')&&calendarModule.includes('textContent'));
+console.log('CALENDAR_UI_CHECKS_OK');

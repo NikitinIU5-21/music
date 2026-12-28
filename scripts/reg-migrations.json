@@ -73,6 +73,10 @@
     {
       "id": "mvd/002_teacher_students",
       "path": "database/mysql/002_teacher_students.sql"
+    },
+    {
+      "id": "mvd/003_teacher_lessons",
+      "path": "database/mysql/003_teacher_lessons.sql"
     }
   ]
 }

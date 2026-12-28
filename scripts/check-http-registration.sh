@@ -43,6 +43,7 @@ post 401 '{"action":"consent_history"}'
 post 401 '{"action":"export_personal_data"}'
 post 401 '{"action":"request_account_deletion","confirmed":true}'
 post 401 '{"action":"students_list"}'
+post 401 '{"action":"calendar_list","from":"2027-01-04"}'
 post 401 '{"action":"get_profile"}'
 post 401 '{"action":"update_profile","displayName":"Forbidden"}'
 post 400 "$payload" invalid
@@ -143,6 +144,7 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   get
   jq -e '.scope=="authenticated"' "$tmp/state" >/dev/null
   post 403 '{"action":"students_list"}'
+  post 403 '{"action":"calendar_list","from":"2027-01-04"}'
   post 200 '{"action":"get_profile"}'
   jq -e '.profile.displayName=="Before activation"' "$tmp/response" >/dev/null
   post 200 '{"action":"export_personal_data","subjectId":"other"}'
@@ -212,6 +214,29 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   post 401 "$proof"
   post 200 '{"action":"get_profile"}'
   jq -e '.profile.role=="teacher"' "$tmp/response" >/dev/null
+
+  post 200 '{"action":"calendar_list","from":"2030-01-07"}'
+  jq -e '.lessons==[]' "$tmp/response" >/dev/null
+  post 200 '{"action":"students_create","firstName":"Calendar","lastName":"Fixture"}'
+  student_id=$(jq -er '.students[0].id' "$tmp/response")
+  booking=$(jq -nc --arg id "$student_id" '{action:"calendar_create",studentId:$id,date:"2030-01-07",time:"10:00",duration:60}')
+  post 201 "$booking"
+  lesson_id=$(jq -er '.id' "$tmp/response")
+  post 409 "$(jq -c '.time="10:30"' <<<"$booking")"
+  jq -e '.error=="lesson_overlap"' "$tmp/response" >/dev/null
+  post 201 "$(jq -c '.time="11:00"' <<<"$booking")"
+  post 404 "$(jq -c '.studentId="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' <<<"$booking")"
+  post 400 "$(jq -c '.duration=20' <<<"$booking")"
+  post 200 '{"action":"calendar_list","from":"2030-01-07"}'
+  jq -e --arg id "$lesson_id" '.lessons|length==2 and .[0].id==$id and .[0].studentName=="Calendar Fixture"' "$tmp/response" >/dev/null
+  page=$(curl --silent --show-error --fail --cookie "$tmp/cookies" "${MVD_TEST_ORIGIN%/}/?view=calendar")
+  [[ "$page" == *"Календарь преподавателя"* ]]
+  post 200 "$(jq -nc --arg id "$student_id" '{action:"students_disable",id:$id,confirmed:true}')"
+  post 200 '{"action":"calendar_list","from":"2030-01-07"}'
+  jq -e '.lessons|length==2 and all(.status=="cancelled")' "$tmp/response" >/dev/null
+  post 404 "$booking"
+  echo 'HTTP teacher calendar lifecycle passed'
+
   post 200 '{"action":"logout"}'
   rm "$MVD_TEST_DELIVERY_DIR/enable-email-link" "$MVD_TEST_DELIVERY_DIR/disable-delivery"
   echo 'HTTP email link automatic delivery, cooldown, pending login and activation passed'
