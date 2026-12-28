@@ -36,6 +36,8 @@ export class RegistrationClient {
             if (response.status === 503 && error?.error === 'delivery_unavailable')
                 throw new Error('Отправка сообщений временно недоступна. Попробуйте позже.');
             const messages = {
+                lesson_not_found:'Занятие не найдено.',
+                lesson_not_scheduled:'Занятие уже отменено.',
                 lesson_overlap:'В выбранное время уже есть занятие.',
                 invalid_lesson:'Проверьте ученика, дату, время и продолжительность.',
                 student_not_found:'Ученик недоступен. Обновите список.',
@@ -128,7 +130,7 @@ export class RegistrationClient {
     }
     async calendar(action='calendar_list',fields={}) {
         if (!this.#csrf) await this.initialize();
-        if (!['calendar_list','calendar_create'].includes(action)) throw new Error('Недопустимая операция');
+        if (!['calendar_list','calendar_create','calendar_move','calendar_cancel'].includes(action)) throw new Error('Недопустимая операция');
         return this.#send({...fields,action});
     }
     async students(action='students_list',fields={}) {

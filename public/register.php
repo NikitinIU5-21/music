@@ -56,18 +56,27 @@ try{
     $input=$request['input'];
     $action=$input['action']??'register';
     $stage='action';
-    if(in_array($action,['calendar_list','calendar_create'],true)){
+    if(in_array($action,['calendar_list','calendar_create','calendar_move','calendar_cancel'],true)){
         $subject=$sessions->subject($_SESSION);
         if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
         if(!(new \MyVocalDiary\TeacherStudents($pdo,$config['applicationId'],$subject))->isTeacher())respond(403,['error'=>'teacher_required']);
         $calendar=new \MyVocalDiary\TeacherCalendar($pdo,$config['applicationId'],$subject);
         try{
             if($action==='calendar_list')respond(200,$calendar->list($input['from']??null));
+            if($action==='calendar_move'){
+                $calendar->move($input['id']??null,$input['date']??null,$input['time']??null,$input['duration']??null);
+                respond(200,['ok'=>true]);
+            }
+            if($action==='calendar_cancel'){
+                if(($input['confirmed']??null)!==true)respond(400,['error'=>'confirmation_required']);
+                $calendar->cancel($input['id']??null);respond(200,['ok'=>true]);
+            }
             $id=$calendar->create($input['studentId']??null,$input['date']??null,$input['time']??null,$input['duration']??null);
             respond(201,['id'=>$id]);
         }catch(InvalidArgumentException){respond(400,['error'=>'invalid_lesson']);}
         catch(DomainException $e){
-            if($e->getMessage()==='lesson_overlap')respond(409,['error'=>'lesson_overlap']);
+            if(in_array($e->getMessage(),['lesson_overlap','lesson_not_scheduled'],true))respond(409,['error'=>$e->getMessage()]);
+            if($e->getMessage()==='lesson_not_found')respond(404,['error'=>'lesson_not_found']);
             if($e->getMessage()==='student_not_found')respond(404,['error'=>'student_not_found']);
             if($e->getMessage()==='teacher_required')respond(403,['error'=>'teacher_required']);
             throw $e;

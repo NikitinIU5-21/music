@@ -44,6 +44,8 @@ post 401 '{"action":"export_personal_data"}'
 post 401 '{"action":"request_account_deletion","confirmed":true}'
 post 401 '{"action":"students_list"}'
 post 401 '{"action":"calendar_list","from":"2027-01-04"}'
+post 401 '{"action":"calendar_move","id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","date":"2030-01-07","time":"10:00","duration":60}'
+post 401 '{"action":"calendar_cancel","id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","confirmed":true}'
 post 401 '{"action":"get_profile"}'
 post 401 '{"action":"update_profile","displayName":"Forbidden"}'
 post 400 "$payload" invalid
@@ -145,6 +147,8 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   jq -e '.scope=="authenticated"' "$tmp/state" >/dev/null
   post 403 '{"action":"students_list"}'
   post 403 '{"action":"calendar_list","from":"2027-01-04"}'
+  post 403 '{"action":"calendar_move","id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","date":"2030-01-07","time":"10:00","duration":60}'
+  post 403 '{"action":"calendar_cancel","id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","confirmed":true}'
   post 200 '{"action":"get_profile"}'
   jq -e '.profile.displayName=="Before activation"' "$tmp/response" >/dev/null
   post 200 '{"action":"export_personal_data","subjectId":"other"}'
@@ -229,11 +233,26 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   post 400 "$(jq -c '.duration=20' <<<"$booking")"
   post 200 '{"action":"calendar_list","from":"2030-01-07"}'
   jq -e --arg id "$lesson_id" '.lessons|length==2 and .[0].id==$id and .[0].studentName=="Calendar Fixture"' "$tmp/response" >/dev/null
+  # Move preserves the id; overlap validation excludes the lesson itself but not another.
+  move=$(jq -nc --arg id "$lesson_id" '{action:"calendar_move",id:$id,date:"2030-01-07",time:"10:00",duration:60}')
+  post 200 "$move"
+  post 409 "$(jq -c '.time="10:30"' <<<"$move")"
+  post 404 "$(jq -c '.id="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' <<<"$move")"
+  post 200 "$(jq -c '.date="2030-01-08"|.time="14:00"|.duration=90' <<<"$move")"
+  post 200 '{"action":"calendar_list","from":"2030-01-07"}'
+  jq -e --arg id "$lesson_id" '.lessons|length==2 and .[1].id==$id and .[1].date=="2030-01-08" and .[1].time=="14:00" and .[1].duration==90' "$tmp/response" >/dev/null
+  cancel=$(jq -nc --arg id "$lesson_id" '{action:"calendar_cancel",id:$id,confirmed:true}')
+  post 400 "$(jq -c '.confirmed=false' <<<"$cancel")"
+  post 404 "$(jq -c '.id="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' <<<"$cancel")"
+  post 200 "$cancel"
+  post 409 "$cancel"
+  post 409 "$move"
+  post 201 "$(jq -c '.date="2030-01-08"|.time="14:00"|.duration=90' <<<"$booking")"
   page=$(curl --silent --show-error --fail --cookie "$tmp/cookies" "${MVD_TEST_ORIGIN%/}/?view=calendar")
   [[ "$page" == *"Календарь преподавателя"* ]]
   post 200 "$(jq -nc --arg id "$student_id" '{action:"students_disable",id:$id,confirmed:true}')"
   post 200 '{"action":"calendar_list","from":"2030-01-07"}'
-  jq -e '.lessons|length==2 and all(.status=="cancelled")' "$tmp/response" >/dev/null
+  jq -e '.lessons|length==3 and all(.status=="cancelled")' "$tmp/response" >/dev/null
   post 404 "$booking"
   echo 'HTTP teacher calendar lifecycle passed'
 

@@ -41,32 +41,78 @@ final class TeacherCalendar
         };
         return ['lessons'=>$lessons,'today'=>$today->format('Y-m-d'),'todayCount'=>$count($today,$today->modify('+1 day')),'weekCount'=>$count($week,$week->modify('+7 days'))];
     }
-    // A row lock on the same teacher serializes all schedule creation and disabling.
-    // Intervals are half-open: adjacent lessons are allowed; overlap is not.
-    public function create(mixed $student,mixed $date,mixed $time,mixed $duration):string
+    // The teacher row serializes all schedule mutations and disabling a student.
+    private static function interval(mixed $date,mixed $time,mixed $duration):array
     {
-        if(!is_string($student)||!preg_match('/\A[a-f0-9]{32}\z/D',$student)||
-           !is_string($time)||!preg_match('/\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z/D',$time)||
+        if(!is_string($time)||!preg_match('/\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z/D',$time)||
            !in_array($duration,[45,60,90],true))throw new \InvalidArgumentException('Invalid lesson');
         $day=self::date($date);[$h,$m]=array_map('intval',explode(':',$time));
         $start=$day->setTime($h,$m);$end=$start->modify('+'.$duration.' minutes');
         if($end>$day->modify('+1 day'))throw new \InvalidArgumentException('Invalid lesson');
-        $a=$start->format('Y-m-d H:i:s');$b=$end->format('Y-m-d H:i:s');
+        return [$start->format('Y-m-d H:i:s'),$end->format('Y-m-d H:i:s')];
+    }
+    private static function validateId(mixed $id):void
+    {
+        if(!is_string($id)||!preg_match('/\A[a-f0-9]{32}\z/D',$id))throw new \InvalidArgumentException('Invalid lesson');
+    }
+    private function requireStudent(string $student):void
+    {
+        $q=$this->pdo->prepare('SELECT active FROM mvd_teacher_students WHERE application_id=? AND teacher_subject_id=? AND student_id=? FOR UPDATE');
+        $q->execute([$this->app,$this->teacher,$student]);
+        if((int)$q->fetchColumn()!==1)throw new \DomainException('student_not_found');
+    }
+    private function requireFree(string $a,string $b,?string $exclude=null):void
+    {
+        $sql="SELECT 1 FROM mvd_teacher_lessons WHERE application_id=? AND teacher_subject_id=? AND status='scheduled' AND starts_at<? AND ends_at>?";
+        $params=[$this->app,$this->teacher,$b,$a];
+        if($exclude!==null){$sql.=' AND lesson_id<>?';$params[]=$exclude;}
+        $q=$this->pdo->prepare($sql.' LIMIT 1 FOR UPDATE');$q->execute($params);
+        if($q->fetchColumn()!==false)throw new \DomainException('lesson_overlap');
+    }
+    private function mutate(callable $fn):mixed
+    {
         $this->pdo->beginTransaction();
         try{
             if(!$this->lockTeacher())throw new \DomainException('teacher_required');
-            $q=$this->pdo->prepare('SELECT active FROM mvd_teacher_students WHERE application_id=? AND teacher_subject_id=? AND student_id=? FOR UPDATE');
-            $q->execute([$this->app,$this->teacher,$student]);
-            if((int)$q->fetchColumn()!==1)throw new \DomainException('student_not_found');
-            $q=$this->pdo->prepare("SELECT 1 FROM mvd_teacher_lessons WHERE application_id=? AND teacher_subject_id=? AND status='scheduled' AND starts_at<? AND ends_at>? LIMIT 1 FOR UPDATE");
-            $q->execute([$this->app,$this->teacher,$b,$a]);
-            if($q->fetchColumn()!==false)throw new \DomainException('lesson_overlap');
+            $result=$fn();$this->pdo->commit();return $result;
+        }catch(\Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+    }
+    public function create(mixed $student,mixed $date,mixed $time,mixed $duration):string
+    {
+        self::validateId($student);[$a,$b]=self::interval($date,$time,$duration);
+        return $this->mutate(function()use($student,$a,$b):string{
+            $this->requireStudent($student);$this->requireFree($a,$b);
             $id=bin2hex(random_bytes(16));
             $q=$this->pdo->prepare('INSERT INTO mvd_teacher_lessons (application_id,teacher_subject_id,lesson_id,student_id,starts_at,ends_at,created_at) VALUES (?,?,?,?,?,?,?)');
             $q->execute([$this->app,$this->teacher,$id,$student,$a,$b,time()]);
-            $this->pdo->commit();
             return $id;
-        }catch(\Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+        });
+    }
+    private function scheduledLesson(string $id):array
+    {
+        $q=$this->pdo->prepare('SELECT student_id,status FROM mvd_teacher_lessons WHERE application_id=? AND teacher_subject_id=? AND lesson_id=? FOR UPDATE');
+        $q->execute([$this->app,$this->teacher,$id]);$row=$q->fetch(\PDO::FETCH_ASSOC);
+        if(!$row)throw new \DomainException('lesson_not_found');
+        if($row['status']!=='scheduled')throw new \DomainException('lesson_not_scheduled');
+        return $row;
+    }
+    public function move(mixed $id,mixed $date,mixed $time,mixed $duration):void
+    {
+        self::validateId($id);[$a,$b]=self::interval($date,$time,$duration);
+        $this->mutate(function()use($id,$a,$b):void{
+            $row=$this->scheduledLesson($id);$this->requireStudent($row['student_id']);$this->requireFree($a,$b,$id);
+            $q=$this->pdo->prepare('UPDATE mvd_teacher_lessons SET starts_at=?,ends_at=? WHERE application_id=? AND teacher_subject_id=? AND lesson_id=?');
+            $q->execute([$a,$b,$this->app,$this->teacher,$id]);
+        });
+    }
+    public function cancel(mixed $id):void
+    {
+        self::validateId($id);
+        $this->mutate(function()use($id):void{
+            $this->scheduledLesson($id);
+            $q=$this->pdo->prepare("UPDATE mvd_teacher_lessons SET status='cancelled' WHERE application_id=? AND teacher_subject_id=? AND lesson_id=?");
+            $q->execute([$this->app,$this->teacher,$id]);
+        });
     }
     public function cancelFutureForStudent(string $student):void
     {
