@@ -132,6 +132,20 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
   <div class="muted" style="margin-top:9px">Пересечения с другими занятиями запрещены.</div>
  </div>
  <div id="conflicts" class="conflict" role="alert" hidden></div><div class="modalactions"><button class="btn" id="cancel">Отмена</button><button class="btn primary" id="save">Сохранить</button></div></div></div>
+<div class="modalback" id="lessonModal" role="dialog" aria-modal="true" aria-labelledby="lessonTitle"><div class="modal">
+ <h3 id="lessonTitle">Занятие</h3><p id="lessonMeta"></p>
+ <div id="lessonDetails" class="panel" style="padding:12px;margin-top:14px;background:#fafaff"></div>
+ <div id="rescheduleFields" hidden style="margin-top:12px"><div class="formgrid">
+  <div class="field"><label for="moveDate">Новая дата</label><input id="moveDate" type="date"></div>
+  <div class="field"><label for="moveTime">Новое время</label><input id="moveTime" type="time"></div></div>
+  <div class="field"><label for="moveDuration">Продолжительность</label><select id="moveDuration"><option value="45">45 минут</option><option value="60">60 минут</option><option value="90">90 минут</option></select></div>
+ </div><div id="moveError" class="conflict" role="alert" hidden></div>
+ <div class="modalactions" style="justify-content:space-between;flex-wrap:wrap">
+  <button class="btn danger" id="cancelLesson">Отменить занятие</button><div class="actions">
+  <button class="btn" id="closeLesson">Закрыть</button><button class="btn" id="moveLesson">Перенести</button>
+  <button class="btn primary" id="saveMove" hidden>Сохранить перенос</button></div>
+ </div>
+</div></div><div class="drag-time-float" id="dragTimeFloat"></div>
 <script type="module">
 import {RegistrationClient} from './registration-client.js';
 const $=id=>document.getElementById(id);
@@ -145,7 +159,7 @@ const monday=d=>add(d,-((d.getUTCDay()+6)%7));
 const fmt=(d,options)=>d.toLocaleDateString('ru-RU',{...options,timeZone:'UTC'});
 const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
 const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-let selected=null,today=null,view='week',lessons=[],students=[],ready=false,busy=false,loadId=0;
+let selected=null,today=null,view='week',lessons=[],students=[],ready=false,busy=false,loadId=0,activeLesson=null,dragState=null;
 const status=s=>{$('calendarStatus').textContent=s;};
 $('openStudents').onclick=()=>location.assign('./?view=students');
 function render(){
@@ -165,10 +179,17 @@ function render(){
     for(let i=0;i<count;i++){
         const key=iso(add(base,i)),col=elem('div','col');col.style.height=(hi-lo)*58+'px';
         for(const e of visible.filter(x=>x.date===key)){
-            const block=elem('div','block teacher');block.style.top=(minutes(e.time)/60-lo)*58+'px';block.style.height=Math.max(36,e.duration/60*58-3)+'px';
-            block.append(elem('b','',e.time+' · '+e.duration+' мин'),elem('span','',e.studentName));block.title=e.studentName+' · '+e.time;col.append(block);
+            const block=elem('div','block teacher');block.draggable=true;block.tabIndex=0;block.setAttribute('role','button');block.style.top=(minutes(e.time)/60-lo)*58+'px';block.style.height=Math.max(36,e.duration/60*58-3)+'px';
+            block.append(elem('b','',e.time+' · '+e.duration+' мин'),elem('span','',e.studentName));block.title=e.studentName+' · '+e.time+' · Перетащите для переноса';
+            block.onclick=ev=>{ev.stopPropagation();openLesson(e);};
+            block.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openLesson(e);}};
+            block.ondragstart=ev=>{if(!ready||busy){ev.preventDefault();return;}dragState=e;ev.dataTransfer.setData('text/plain',e.id);ev.dataTransfer.effectAllowed='move';block.classList.add('dragging');};
+            block.ondragend=()=>{block.classList.remove('dragging');clearDrag();};col.append(block);
         }
         col.onclick=ev=>{if(ev.target!==col||!ready||busy)return;const y=ev.clientY-col.getBoundingClientRect().top;const m=Math.max(lo*60,Math.min(hi*60-30,lo*60+Math.floor(y/29)*30));openModal(key,clock(m));};
+        col.ondragover=ev=>{if(!dragState||busy)return;ev.preventDefault();const target=dropTarget(col,ev.clientY,key,lo,hi);showDrop(col,target,ev);ev.dataTransfer.dropEffect=target.conflict?'none':'move';};
+        col.ondragleave=ev=>{if(!col.contains(ev.relatedTarget)){col.classList.remove('drop-valid','drop-invalid');col.querySelector('.drop-preview')?.remove();$('dragTimeFloat').style.display='none';}};
+        col.ondrop=ev=>{if(!dragState||busy)return;ev.preventDefault();const e=dragState,target=dropTarget(col,ev.clientY,key,lo,hi);clearDrag();if(target.conflict){status('Перенос невозможен: время занято.');return;}changeLesson('calendar_move',e,{date:key,time:target.time,duration:e.duration});};
         grid.append(col);
     }
     grid.append(axis('right'));
@@ -176,10 +197,51 @@ function render(){
     for(let i=0;i<7;i++){
         const d=add(week,i),items=lessons.filter(e=>e.date===iso(d));if(!items.length)continue;
         const panel=elem('div','panel');panel.style.marginBottom='9px';const heading=elem('div','listrow',fmt(d,{weekday:'long',day:'numeric',month:'long'}));panel.append(heading);
-        for(const e of items){const row=elem('div','listrow');row.append(elem('b','',e.time),elem('span','',e.studentName),elem('span','tag '+(e.status==='cancelled'?'gray':'purple'),e.status==='cancelled'?'Отменено: сотрудничество прекращено':'Записан преподавателем'));panel.append(row);}
+        for(const e of items){const row=elem('div','listrow');row.append(elem('b','',e.time),elem('span','',e.studentName),elem('span','tag '+(e.status==='cancelled'?'gray':'purple'),e.status==='cancelled'?'Отменено':'Записан преподавателем'));row.tabIndex=0;row.setAttribute('role','button');row.style.cursor='pointer';row.onclick=()=>openLesson(e);row.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openLesson(e);}};panel.append(row);}
         list.append(panel);
     }
     if(!list.children.length)list.append(elem('div','panel calendar-empty','На этой неделе занятий нет.'));
+}
+function clearDrag(){
+    document.querySelectorAll('.col').forEach(c=>{c.classList.remove('drop-valid','drop-invalid');c.querySelector('.drop-preview')?.remove();});
+    $('dragTimeFloat').style.display='none';dragState=null;
+}
+function dropTarget(col,y,date,lo,hi){
+    const duration=dragState.duration,start=Math.max(lo*60,Math.min(Math.floor((hi*60-duration)/30)*30,lo*60+Math.round((y-col.getBoundingClientRect().top)/29)*30));
+    const conflict=lessons.some(e=>e.id!==dragState.id&&e.status==='scheduled'&&e.date===date&&minutes(e.time)<start+duration&&minutes(e.time)+e.duration>start);
+    return {time:clock(start),top:(start/60-lo)*58,height:duration/60*58,conflict};
+}
+function showDrop(col,target,ev){
+    document.querySelectorAll('.col').forEach(c=>{if(c!==col){c.classList.remove('drop-valid','drop-invalid');c.querySelector('.drop-preview')?.remove();}});
+    let p=col.querySelector('.drop-preview');if(!p){p=elem('div','drop-preview');col.append(p);}
+    p.classList.toggle('invalid',target.conflict);p.style.top=target.top+'px';p.style.height=Math.max(28,target.height-2)+'px';p.textContent=target.time+'–'+clock(minutes(target.time)+dragState.duration);
+    col.classList.toggle('drop-valid',!target.conflict);col.classList.toggle('drop-invalid',target.conflict);
+    const f=$('dragTimeFloat');f.textContent=p.textContent+(target.conflict?' · Время занято':'');f.style.display='block';f.style.left=Math.max(8,Math.min(innerWidth-190,ev.clientX+14))+'px';f.style.top=Math.max(8,Math.min(innerHeight-65,ev.clientY+14))+'px';
+}
+function moveError(message){$('moveError').textContent=message;$('moveError').hidden=!message;}
+function openLesson(e){
+    if(!ready||busy)return;
+    activeLesson=e;$('lessonTitle').textContent=e.studentName;$('lessonMeta').textContent=fmt(parse(e.date),{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+e.time;
+    $('lessonDetails').textContent='Время: '+e.time+' · '+e.duration+' минут. Статус: '+(e.status==='cancelled'?'Отменено':'Записан преподавателем');
+    $('rescheduleFields').hidden=true;$('saveMove').hidden=true;
+    $('moveLesson').hidden=e.status!=='scheduled';$('cancelLesson').hidden=e.status!=='scheduled';moveError('');
+    $('lessonModal').classList.add('show');$('closeLesson').focus();
+}
+function closeLesson(){if(!busy){$('lessonModal').classList.remove('show');activeLesson=null;$('manualBooking').focus();}}
+$('closeLesson').onclick=closeLesson;
+$('lessonModal').onclick=e=>{if(e.target===$('lessonModal'))closeLesson();};
+$('moveLesson').onclick=()=>{if(!activeLesson||busy)return;$('moveDate').value=activeLesson.date;$('moveTime').value=activeLesson.time;$('moveDuration').value=String(activeLesson.duration);$('rescheduleFields').hidden=false;$('moveLesson').hidden=true;$('saveMove').hidden=false;$('moveDate').focus();};
+$('saveMove').onclick=()=>{if(!activeLesson||busy)return;const date=$('moveDate').value,time=$('moveTime').value,duration=Number($('moveDuration').value);if(!date||!time){moveError('Проверьте дату и время.');return;}changeLesson('calendar_move',activeLesson,{date,time,duration});};
+$('cancelLesson').onclick=()=>{if(!activeLesson||busy||!window.confirm('Отменить это занятие?'))return;changeLesson('calendar_cancel',activeLesson,{confirmed:true});};
+async function changeLesson(action,e,fields){
+    if(busy||!ready)return;busy=true;$('manualBooking').disabled=true;moveError('');
+    const controls=['closeLesson','moveLesson','saveMove','cancelLesson'];controls.forEach(id=>$(id).disabled=true);
+    try{
+        await client.calendar(action,{id:e.id,...fields});$('lessonModal').classList.remove('show');activeLesson=null;
+        if(action==='calendar_move')selected=parse(fields.date);
+        await load();if(ready)status(action==='calendar_move'?'Занятие перенесено.':'Занятие отменено.');
+    }catch(err){const message=err.message||'Не удалось изменить занятие.';if(activeLesson)moveError(message);else status(message);}
+    finally{busy=false;controls.forEach(id=>$(id).disabled=false);$('manualBooking').disabled=!ready;}
 }
 async function load(){
     const ticket=++loadId;ready=false;$('manualBooking').disabled=true;status('Загрузка…');
@@ -208,7 +270,7 @@ function openModal(date,time='13:00'){
 function closeModal(){if(!busy){$('modal').classList.remove('show');$('manualBooking').focus();}}
 $('manualBooking').onclick=()=>openModal(iso(selected));
 $('cancel').onclick=closeModal;$('modal').onclick=e=>{if(e.target===$('modal'))closeModal();};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(activeLesson)closeLesson();else closeModal();}});
 $('save').onclick=async()=>{
     if(!ready||busy)return;
     const studentId=$('student').value,date=$('manualDate').value,time=$('manualTime').value,duration=Number($('manualDuration').value);
