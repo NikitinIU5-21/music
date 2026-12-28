@@ -36,6 +36,11 @@ export class RegistrationClient {
             if (response.status === 503 && error?.error === 'delivery_unavailable')
                 throw new Error('Отправка сообщений временно недоступна. Попробуйте позже.');
             const messages = {
+                lesson_overlap:'В выбранное время уже есть занятие.',
+                invalid_lesson:'Проверьте ученика, дату, время и продолжительность.',
+                student_not_found:'Ученик недоступен. Обновите список.',
+                teacher_required:'Раздел доступен преподавателям.',
+                session_required:'Войдите в аккаунт преподавателя.',
                 session_expired:'Сессия устарела. Обновите страницу и заполните форму заново.',
                 invalid_request:'Не удалось проверить запрос. Обновите страницу и повторите попытку.',
                 invalid_role:'Выберите роль: педагог или ученик.',
@@ -119,6 +124,11 @@ export class RegistrationClient {
     async notificationLink(action,fields={}) {
         if (!this.#csrf) await this.initialize();
         if (!['notification_link_status','begin_notification_link','confirm_notification_link','unlink_notification'].includes(action)) throw new Error('Недопустимая операция');
+        return this.#send({...fields,action});
+    }
+    async calendar(action='calendar_list',fields={}) {
+        if (!this.#csrf) await this.initialize();
+        if (!['calendar_list','calendar_create'].includes(action)) throw new Error('Недопустимая операция');
         return this.#send({...fields,action});
     }
     async students(action='students_list',fields={}) {

@@ -37,11 +37,18 @@ final class TeacherStudents
     public function setActive(mixed $id,bool $active):bool
     {
         if(!is_string($id)||!preg_match('/\A[a-f0-9]{32}\z/D',$id))throw new \InvalidArgumentException('Invalid student ID');
-        $q=$this->pdo->prepare('UPDATE mvd_teacher_students SET active=? WHERE application_id=? AND teacher_subject_id=? AND student_id=?');
-        $q->execute([(int)$active,$this->app,$this->teacher,$id]);
-        if($q->rowCount()>0)return true;
-        $q=$this->pdo->prepare('SELECT 1 FROM mvd_teacher_students WHERE application_id=? AND teacher_subject_id=? AND student_id=?');
-        $q->execute([$this->app,$this->teacher,$id]);
-        return $q->fetchColumn()!==false;
+        $calendar=new TeacherCalendar($this->pdo,$this->app,$this->teacher);
+        $this->pdo->beginTransaction();
+        try{
+            if(!$calendar->lockTeacher()){$this->pdo->rollBack();return false;}
+            $q=$this->pdo->prepare('SELECT 1 FROM mvd_teacher_students WHERE application_id=? AND teacher_subject_id=? AND student_id=? FOR UPDATE');
+            $q->execute([$this->app,$this->teacher,$id]);
+            if($q->fetchColumn()===false){$this->pdo->rollBack();return false;}
+            $q=$this->pdo->prepare('UPDATE mvd_teacher_students SET active=? WHERE application_id=? AND teacher_subject_id=? AND student_id=?');
+            $q->execute([(int)$active,$this->app,$this->teacher,$id]);
+            if(!$active)$calendar->cancelFutureForStudent($id);
+            $this->pdo->commit();
+            return true;
+        }catch(\Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
     }
 }

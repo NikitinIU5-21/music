@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyVocalDiary — Календарь</title><style>
+:root{--bg:#f4f5fa;--surface:#fff;--ink:#20243a;--muted:#7d8498;--line:#e7e9f0;--purple:#7657e8;--purple-soft:#f0edff;--green:#258b6c;--green-soft:#e9f7f1;--amber:#b87925;--amber-soft:#fff4e5;--red:#bd5360;--red-soft:#fff0f1;--blue:#4777bb;--blue-soft:#eaf1ff;--shadow:0 8px 26px #252b420c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select{font:inherit}button{cursor:pointer}
+.app{min-height:100vh;display:grid;grid-template-columns:235px 1fr}.sidebar{background:#20243a;color:white;padding:23px 15px;display:flex;flex-direction:column;gap:25px}.brand{display:flex;align-items:center;gap:10px;padding:0 9px;font-size:17px;font-weight:750}.logo{width:35px;height:35px;border-radius:11px;background:linear-gradient(135deg,#a18cff,#6949dc);display:grid;place-items:center;font-size:19px}.teacher{display:flex;gap:10px;align-items:center;border:1px solid #3b4056;padding:11px;border-radius:12px}.avatar{width:37px;height:37px;border-radius:50%;background:#eadfff;color:#6045b8;display:grid;place-items:center;font-weight:750;flex:none}.teacher small{display:block;color:#aeb4c7;font-size:11px}.navlabel{font-size:10px;color:#9299af;text-transform:uppercase;letter-spacing:1px;padding:0 11px;margin-bottom:8px}.nav{display:grid;gap:5px}.nav button{border:0;background:transparent;color:#c5c9d7;text-align:left;padding:11px;border-radius:9px;display:flex;gap:11px;align-items:center}.nav button.active{background:#393451;color:white}.nav button:hover{background:#30344b}.nav .ico{width:18px;text-align:center}.sidefoot{margin-top:auto;color:#9299af;font-size:10px;padding:0 10px}
+main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.page{display:none}.page.active{display:block}.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:20px}.crumb{font-size:11px;color:var(--muted);margin-bottom:5px}.h1{font-size:26px;letter-spacing:-.6px;line-height:1.2;margin:0;font-weight:760}.sub{color:var(--muted);font-size:12px;margin-top:5px}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.btn{border:1px solid var(--line);background:white;color:#51596d;padding:9px 13px;border-radius:9px}.btn.primary{background:var(--purple);border-color:var(--purple);color:white;font-weight:650}.btn.danger{color:var(--red);border-color:#f0d7da;background:white}.btn.small{font-size:11px;padding:6px 9px}.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}.muted{color:var(--muted);font-size:11px}.tag{font-size:10px;padding:4px 8px;border-radius:20px;font-weight:650}.tag.green{background:var(--green-soft);color:var(--green)}.tag.gray{background:#f0f1f5;color:#777f90}.tag.amber{background:var(--amber-soft);color:var(--amber)}.tag.purple{background:var(--purple-soft);color:#6349c5}
+.tabs{display:flex;gap:5px;background:#eceef4;padding:4px;border-radius:10px;width:max-content;margin-bottom:16px}.tabs button{border:0;background:transparent;padding:8px 13px;border-radius:7px;color:#70788c;font-size:12px}.tabs button.active{background:white;color:var(--ink);box-shadow:0 1px 4px #20263814;font-weight:650}
+.weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px}.daycard{padding:13px 12px;min-height:164px;cursor:pointer;transition:.15s;border:1px solid var(--line);border-radius:12px;background:white}.daycard:hover{border-color:#cfc6fa;transform:translateY(-1px)}.daycard.off{background:#f8f8fb;color:#989eae}.dayname{font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center}.daycount{font-size:10px;color:var(--muted);font-weight:500}.range{margin-top:10px;padding:7px 8px;border-radius:7px;font-size:11px;display:flex;justify-content:space-between;gap:4px;align-items:center}.range.available{background:var(--green-soft);color:#267b60}.range.unavailable{background:#f0f1f5;color:#737b8d}.range button{border:0;background:transparent;color:inherit;padding:0;font-size:12px}.dayadd{margin-top:9px;color:var(--purple);font-size:11px;font-weight:650}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}.monthlabel{font-size:16px;font-weight:700}.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;padding:12px}.weekdaylabel{text-align:center;color:var(--muted);font-size:10px;padding:3px}.datecell{border:1px solid var(--line);border-radius:9px;min-height:78px;background:white;padding:7px;cursor:pointer;text-align:left;color:var(--ink);position:relative}.datecell.mutedday{background:#f8f8fa;color:#aeb3c0}.datecell.selected{border:2px solid var(--purple);background:#f8f6ff;padding:6px}.datecell.excluded{background:#fff5f5;border-color:#efcfd3}.datecell .num{font-size:12px;font-weight:700}.datecell .datehint{display:block;font-size:9px;margin-top:7px;color:var(--muted);line-height:1.25}.datecell.excluded .datehint{color:var(--red)}.datecell .dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:3px;background:var(--green)}.selectionbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 15px;border-top:1px solid var(--line);flex-wrap:wrap}.selectionbar .left{font-size:11px;color:var(--muted)}
+.calendarbox{overflow:hidden}.calcontrols{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}.weekgrid{display:grid;grid-template-columns:54px repeat(7,minmax(105px,1fr));min-width:830px}.dayhead{border-left:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center;padding:10px 3px;color:var(--muted);font-size:10px}.dayhead b{display:block;font-size:17px;color:var(--ink);margin-top:3px}.timeaxis{border-bottom:1px solid var(--line)}.timeaxis div{height:58px;text-align:right;padding:3px 7px 0 0;color:#7f879a;font-size:10px;font-variant-numeric:tabular-nums}.timeaxis.right div{text-align:left;padding:3px 0 0 7px}.timeaxis.right{border-left:1px solid var(--line)}.col{height:754px;position:relative;border-left:1px solid var(--line);background-color:#fff;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 28px,#e6e8f0 28px,#e6e8f0 29px,transparent 29px,transparent 57px,#cfd3df 57px,#cfd3df 58px)}.block{position:absolute;left:4px;right:4px;border-radius:7px;padding:6px 7px;font-size:10px;overflow:hidden;border-left:3px solid;z-index:2;cursor:pointer}.block b{display:block;font-size:10px;margin-bottom:2px}.block span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.block.lesson{background:var(--purple-soft);border-color:#8568ee;color:#4e3b9b}.block.pending{background:var(--amber-soft);border-color:#dfa04c;color:#8f5e1e}.block.open{background:var(--green-soft);border:1px dashed #51ae8d;color:#267b60}.block.closed{background:#f0f1f5;border-color:#aab0bd;color:#777f90}.block.teacher{background:var(--blue-soft);border-color:#5a82c9;color:#34588e}.legend{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:10px}.legend i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:5px}
+.info{padding:12px 14px;background:#f8f7ff;border:1px solid #e8e2ff;color:#5d528b;border-radius:10px;font-size:11px;margin-bottom:15px}.listrow{padding:13px 15px;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}.field{display:grid;gap:5px;margin-top:12px}.field label{font-size:11px;color:#596176}.field input,.field select{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px;background:white;color:var(--ink)}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.modalback{position:fixed;inset:0;background:#171b2b70;display:none;align-items:center;justify-content:center;padding:16px;z-index:10}.modalback.show{display:flex}.modal{width:min(490px,100%);max-height:90vh;overflow:auto;background:white;border-radius:15px;padding:21px;box-shadow:0 20px 70px #171b2b35}.modal h3{margin:0 0 4px;font-size:18px}.modal p{margin:0;color:var(--muted);font-size:11px}.modalactions{display:flex;justify-content:flex-end;gap:8px;margin-top:19px}.conflict{background:var(--amber-soft);border:1px solid #f1dfc4;border-radius:9px;padding:11px;font-size:11px;color:#865b22;margin-top:12px}.toast{position:fixed;bottom:20px;right:20px;background:#252a40;color:white;padding:11px 15px;border-radius:9px;opacity:0;transform:translateY(7px);transition:.2s;pointer-events:none;z-index:20}.toast.show{opacity:1;transform:none}
+@media(max-width:1100px){.weekdays{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:760px){.app{grid-template-columns:68px 1fr}.sidebar{padding:20px 8px}.brand span,.teacher>div:last-child,.navlabel,.nav .txt,.sidefoot{display:none}.teacher{justify-content:center;padding:8px 0}.nav button{justify-content:center;padding:12px 5px}.weekdays{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:17px 11px}.h1{font-size:22px}}@media(max-width:480px){.weekdays{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.datecell{min-height:66px}}
+
+/* Music-inspired teacher dashboard */
+.music-dashboard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 17px}
+.music-card{position:relative;overflow:hidden;min-height:112px;border:1px solid #e7e2fb;border-radius:14px;padding:15px 16px;background:linear-gradient(125deg,#282445 0%,#39305f 58%,#4a3c79 100%);color:#fff;text-align:left;box-shadow:0 8px 22px #32265b18;transition:transform .16s,box-shadow .16s}
+.music-card:hover{transform:translateY(-2px);box-shadow:0 12px 25px #32265b28}
+.music-card:nth-child(2){background:linear-gradient(125deg,#242a4a 0%,#343d70 60%,#43518d 100%);border-color:#dfe3fb}
+.music-card:nth-child(3){background:linear-gradient(125deg,#342447 0%,#553365 58%,#71447b 100%);border-color:#efdef4}
+.music-card:after{content:"";position:absolute;inset:auto -12px -18px 34%;height:72px;opacity:.24;background:repeating-linear-gradient(90deg,transparent 0 7px,#d8d0ff 7px 9px,transparent 9px 14px);clip-path:polygon(0 48%,5% 38%,9% 62%,13% 18%,17% 80%,21% 40%,25% 55%,29% 8%,33% 90%,37% 35%,41% 60%,45% 24%,49% 76%,53% 42%,57% 54%,61% 15%,65% 84%,69% 36%,73% 60%,77% 27%,81% 75%,85% 43%,89% 58%,93% 20%,97% 80%,100% 48%,100% 100%,0 100%)}
+.music-card .cardtop{display:flex;align-items:center;justify-content:space-between;position:relative;z-index:1}
+.music-card .cardlabel{font-size:11px;color:#ded9f7;font-weight:600;letter-spacing:.2px}
+.music-card .musicicon{width:28px;height:28px;border-radius:9px;background:#ffffff20;display:grid;place-items:center;font-size:15px}
+.music-card .cardvalue{font-size:29px;line-height:1;font-weight:780;letter-spacing:-.7px;margin-top:12px;position:relative;z-index:1}
+.music-card .cardhint{font-size:10px;color:#d4cfee;margin-top:6px;position:relative;z-index:1}
+.music-card .wave{position:absolute;right:13px;bottom:13px;display:flex;align-items:center;gap:3px;height:23px;opacity:.65}
+.music-card .wave i{display:block;width:2px;border-radius:3px;background:#cfc4ff}
+.music-card .wave i:nth-child(1),.music-card .wave i:nth-child(7){height:7px}
+.music-card .wave i:nth-child(2),.music-card .wave i:nth-child(6){height:14px}
+.music-card .wave i:nth-child(3),.music-card .wave i:nth-child(5){height:19px}
+.music-card .wave i:nth-child(4){height:11px}
+.calendar-view-toggle{display:flex;gap:3px;background:#eff0f6;padding:3px;border-radius:8px}
+.calendar-view-toggle button{border:0;background:transparent;padding:6px 10px;border-radius:6px;font-size:10px;color:#747b8e}
+.calendar-view-toggle button.active{background:#fff;color:#332b55;box-shadow:0 1px 4px #20263814;font-weight:700}
+.dayhead.today{background:#f5f1ff}
+.dayhead.today b{color:#7657e8}
+@media(max-width:760px){.music-dashboard{grid-template-columns:1fr}.music-card{min-height:96px}.music-card .cardvalue{font-size:26px}}
+
+.nav-count{margin-left:auto;min-width:21px;height:21px;padding:0 6px;border-radius:20px;background:#7657e8;color:#fff;font-size:10px;font-weight:750;display:inline-flex;align-items:center;justify-content:center}
+.nav-count:empty{display:none}
+.nav button.active .nav-count{background:#a18cff;color:#201d35}
+.application-list{display:grid;gap:10px}
+.application-card{padding:15px 16px;display:grid;gap:10px}
+.application-card-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.application-card-name{font-weight:750;font-size:14px}
+.application-meta{font-size:11px;color:var(--muted)}
+.application-actions{display:flex;gap:8px;flex-wrap:wrap}
+.application-empty{text-align:center;padding:35px 20px;color:var(--muted)}
+
+/* Precise half-hour drag interaction */
+.block[draggable="true"]{cursor:grab;user-select:none}
+.block[draggable="true"]:active{cursor:grabbing}
+.block.dragging{opacity:.35!important}
+.col.drop-valid{background-color:#f0fbf6!important;outline:1px dashed #45a981;outline-offset:-2px}
+.col.drop-invalid{background-color:#fff1f2!important;outline:1px dashed #d56a75;outline-offset:-2px}
+.drop-preview{position:absolute;left:3px;right:3px;z-index:5;border:2px solid #35a77a;background:#45b98a35;border-radius:7px;pointer-events:none;display:flex;align-items:flex-start;padding:5px 7px;color:#176c4c;font-size:11px;font-weight:750;box-shadow:0 2px 8px #1c77551a}
+.drop-preview.invalid{border-color:#d45d6b;background:#e96b7830;color:#a52e40}
+.drag-time-float{position:fixed;z-index:30;pointer-events:none;background:#24213b;color:white;border:1px solid #7665bb;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:750;box-shadow:0 6px 20px #17142e35;display:none;white-space:nowrap}
+.drag-time-float small{display:block;color:#d4cdef;font-size:10px;font-weight:500;margin-top:2px}
+
+.calendar-period{display:flex;align-items:center;gap:12px;min-width:0}
+.calendar-period #weekLabel{min-width:190px}
+.calendar-arrow{width:38px;height:38px;flex:0 0 38px;border:1px solid #e4e6ed;border-radius:11px;background:#fff;color:#555d70;font-size:23px;line-height:1;display:grid;place-items:center;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.calendar-arrow:hover{background:#f5f2ff;border-color:#c9bdf5;color:#6548c7;transform:translateY(-1px)}
+.calendar-arrow:active{transform:translateY(0)}
+@media(max-width:600px){.calendar-period{gap:7px}.calendar-period #weekLabel{min-width:0;font-size:12px}.calendar-arrow{width:34px;height:34px;flex-basis:34px}}
+
+.student-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.student-stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 15px;display:flex;flex-direction:column;gap:6px}
+.student-stat span{font-size:11px;color:var(--muted)}.student-stat b{font-size:24px;color:var(--ink)}
+.student-toolbar{padding:10px 13px;margin-bottom:12px}
+.student-search{display:flex;align-items:center;gap:9px}.student-search span{font-size:20px;color:var(--muted)}
+.student-search input{border:0;outline:0;box-shadow:none!important;padding:8px 0;flex:1;min-width:0;background:transparent}
+.student-list{display:grid;gap:8px}
+.student-row{display:flex;align-items:center;gap:13px;padding:14px 16px;cursor:default}
+.student-avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#e9e3ff,#d9e3ff);color:#4b3b81;font-size:13px;font-weight:800;flex:0 0 42px}
+.student-name{font-size:13px;font-weight:750;color:var(--ink)}
+.student-sub{font-size:10px;color:var(--muted);margin-top:4px}
+.student-row-main{flex:1;min-width:0}
+.student-footnote{font-size:11px;color:var(--muted);margin-top:13px}
+.student-empty{padding:28px;text-align:center;color:var(--muted)}
+@media(max-width:700px){.student-summary{grid-template-columns:1fr 1fr}.student-summary .student-stat:last-child{grid-column:1/-1}.student-row{padding:12px}}
+
+.student-row{transition:border-color .15s,transform .15s}.student-row:hover{border-color:#cfc5f3;transform:translateY(-1px)}
+.student-row{cursor:pointer}
+.student-row.is-disabled{opacity:.72}
+.profile-heading{display:flex;align-items:center;gap:12px;margin-bottom:17px}
+.profile-heading .student-avatar{width:52px;height:52px;flex-basis:52px;font-size:15px}
+.student-profile-modal{max-width:650px}
+.profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.profile-section{border:1px solid var(--line);border-radius:11px;padding:13px;margin-bottom:10px}
+.profile-section>b{font-size:12px;display:block;margin-bottom:10px}
+.profile-line{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:11px;border-top:1px solid var(--line)}
+.profile-line span,.profile-note{color:var(--muted)}
+.profile-line strong{text-align:right;font-weight:600;overflow-wrap:anywhere}
+.profile-note{font-size:11px;line-height:1.5;margin:0}
+.profile-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px}
+@media(max-width:600px){.profile-grid{grid-template-columns:1fr}.student-search{flex-wrap:wrap}.student-search select{max-width:100%!important;width:100%}}
+
+.block.cancelled{background:#f3e8e9;border:1px dashed #c77b83;color:#88434b;opacity:.9}
+.tag.cancelled{background:#f7e9eb;color:#934b54}
+
+/* Confirmation dialog must appear above the student profile dialog. */
+#disableConfirmModal{z-index:30}
+</style><style>.nav button:disabled,.music-card:disabled{opacity:.55;cursor:default}.col{cursor:pointer}.block{cursor:default}.weekgrid.day-mode{min-width:320px}main{min-width:0}#calendarStatus:empty{display:none}.calendar-empty{padding:18px;text-align:center;color:var(--muted)}.calendar-cancelled{color:var(--red)}#conflicts[hidden]{display:none}</style></head><body><div class="app"><aside class="sidebar">
+ <div class="brand"><div class="logo">♫</div><span>MyVocalDiary</span></div>
+ <div class="teacher"><div class="avatar" id="teacherAvatar"></div><div><b id="teacherName"></b><small>Преподаватель</small></div></div>
+ <div><div class="navlabel">Рабочее пространство</div><nav class="nav">
+  <button class="active" aria-current="page"><span class="ico">◷</span><span class="txt">Календарь</span></button>
+  <button disabled title="Будет доступно в следующем обновлении"><span class="ico">♬</span><span class="txt">Заявки</span></button>
+  <button id="openStudents"><span class="ico">♙</span><span class="txt">Ученики</span><span class="nav-count" id="navStudentsCount"></span></button>
+  <button disabled title="Будет доступно в следующем обновлении"><span class="ico">▦</span><span class="txt">Типовая неделя</span></button>
+  <button disabled title="Будет доступно в следующем обновлении"><span class="ico">▦</span><span class="txt">Исключения</span></button>
+ </nav></div>
+ <div class="sidefoot"><a href="./" style="color:inherit">Мой аккаунт</a></div>
+</aside><main><section class="page active" id="calendar">
+ <div class="top"><div><div class="crumb">Рабочее пространство / Календарь</div><h1 class="h1">Календарь преподавателя</h1><div class="sub">Просмотр расписания и занятий · время московское</div></div><div class="actions"><button class="btn primary" id="manualBooking" disabled>＋ Записать ученика</button></div></div>
+ <div class="music-dashboard">
+  <button class="music-card" id="dashToday" type="button"><div class="cardtop"><span class="cardlabel">ЗАНЯТИЯ СЕГОДНЯ</span><span class="musicicon">♫</span></div><div class="cardvalue" id="dashTodayCount">0</div><div class="cardhint" id="dashTodayHint">Все записи на сегодня</div><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
+  <button class="music-card" id="dashWeek" type="button"><div class="cardtop"><span class="cardlabel">ЗАНЯТИЯ НА ЭТОЙ НЕДЕЛЕ</span><span class="musicicon">♪</span></div><div class="cardvalue" id="dashWeekCount">0</div><div class="cardhint" id="dashWeekHint">Все запланированные занятия</div><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
+  <button class="music-card" id="dashPending" type="button" disabled><div class="cardtop"><span class="cardlabel">ОЖИДАЮТ ПОДТВЕРЖДЕНИЯ</span><span class="musicicon">♬</span></div><div class="cardvalue" id="dashPendingCount">—</div><div class="cardhint">Заявки — в следующем релизе</div><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
+ </div>
+ <div class="info">Нажмите на свободное время в календаре, чтобы записать туда ученика.</div>
+ <p id="calendarStatus" role="status" aria-live="polite"></p><div class="panel calendarbox"><div class="calcontrols"><div class="calendar-period"><button class="calendar-arrow" id="prevWeek" type="button" aria-label="Предыдущий период">‹</button><b id="weekLabel"></b><button class="calendar-arrow" id="nextWeek" type="button" aria-label="Следующий период">›</button></div><div class="calendar-view-toggle"><button id="weekViewBtn" class="active" type="button">Неделя</button><button id="dayViewBtn" type="button">День</button></div></div><div style="overflow:auto"><div class="weekgrid" id="weekGrid"></div></div><div class="legend"><span><i style="background:#8568ee"></i>Занятие</span><span><i style="background:#5a82c9"></i>Запись преподавателем</span></div></div>
+ <div class="sectionhead" style="display:flex;justify-content:space-between;align-items:end;margin:18px 0 10px"><div><b>Записи учеников на этой неделе</b><div class="muted">Показываются только дни, в которых есть занятия.</div></div></div>
+ <div id="weekBookings"></div>
+</section>
+</main></div><div class="modalback" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal"><h3 id="modalTitle">Записать ученика</h3><p>Выберите ученика, дату и время занятия.</p><div id="manualFields">
+  <div class="field"><label for="student">Ученик</label><select id="student" required></select></div>
+  <div class="formgrid"><div class="field"><label for="manualDate">Дата</label><input id="manualDate" type="date"></div><div class="field"><label for="manualTime">Время</label><input id="manualTime" type="time" value="13:00"></div></div>
+  <div class="field"><label for="manualDuration">Продолжительность</label><select id="manualDuration"><option value="45">45 минут</option><option value="60" selected>60 минут</option><option value="90">90 минут</option></select></div>
+  <div class="muted" style="margin-top:9px">Пересечения с другими занятиями запрещены.</div>
+ </div>
+ <div id="conflicts" class="conflict" role="alert" hidden></div><div class="modalactions"><button class="btn" id="cancel">Отмена</button><button class="btn primary" id="save">Сохранить</button></div></div></div>
+<script type="module">
+import {RegistrationClient} from './registration-client.js';
+const $=id=>document.getElementById(id);
+const client=new RegistrationClient();
+const elem=(tag,cls,value)=>{const e=document.createElement(tag);e.className=cls;if(value!==undefined)e.textContent=value;return e;};
+const shortDays=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+const iso=d=>d.toISOString().slice(0,10);
+const parse=s=>new Date(s+'T00:00:00Z');
+const add=(d,n)=>new Date(d.getTime()+n*86400000);
+const monday=d=>add(d,-((d.getUTCDay()+6)%7));
+const fmt=(d,options)=>d.toLocaleDateString('ru-RU',{...options,timeZone:'UTC'});
+const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
+const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+let selected=null,today=null,view='week',lessons=[],students=[],ready=false,busy=false,loadId=0;
+const status=s=>{$('calendarStatus').textContent=s;};
+$('openStudents').onclick=()=>location.assign('./?view=students');
+function render(){
+    const base=view==='week'?monday(selected):selected, count=view==='week'?7:1;
+    const week=monday(selected),grid=$('weekGrid');
+    $('weekLabel').textContent=view==='day'?fmt(base,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):fmt(base,{day:'numeric',month:'short'})+' — '+fmt(add(base,6),{day:'numeric',month:'long',year:'numeric'});
+    $('weekViewBtn').classList.toggle('active',view==='week');$('dayViewBtn').classList.toggle('active',view==='day');
+    grid.classList.toggle('day-mode',view==='day');grid.style.gridTemplateColumns='54px repeat('+count+',minmax(105px,1fr)) 54px';grid.replaceChildren();
+    const visible=lessons.filter(e=>e.status==='scheduled'&&e.date>=iso(base)&&e.date<iso(add(base,count)));
+    const lo=Math.min(9,...visible.map(e=>Math.floor(minutes(e.time)/60)));
+    const hi=Math.max(22,...visible.map(e=>Math.ceil((minutes(e.time)+e.duration)/60)));
+    grid.append(elem('div','dayhead'));
+    for(let i=0;i<count;i++){const d=add(base,i),h=elem('div','dayhead'+(iso(d)===today?' today':''),shortDays[d.getUTCDay()]);h.append(elem('b','',d.getUTCDate()));grid.append(h);}
+    grid.append(elem('div','dayhead'));
+    const axis=side=>{const a=elem('div','timeaxis'+(side?' '+side:''));for(let h=lo;h<hi;h++)a.append(elem('div','',clock(h*60)));return a;};
+    grid.append(axis(''));
+    for(let i=0;i<count;i++){
+        const key=iso(add(base,i)),col=elem('div','col');col.style.height=(hi-lo)*58+'px';
+        for(const e of visible.filter(x=>x.date===key)){
+            const block=elem('div','block teacher');block.style.top=(minutes(e.time)/60-lo)*58+'px';block.style.height=Math.max(36,e.duration/60*58-3)+'px';
+            block.append(elem('b','',e.time+' · '+e.duration+' мин'),elem('span','',e.studentName));block.title=e.studentName+' · '+e.time;col.append(block);
+        }
+        col.onclick=ev=>{if(ev.target!==col||!ready||busy)return;const y=ev.clientY-col.getBoundingClientRect().top;const m=Math.max(lo*60,Math.min(hi*60-30,lo*60+Math.floor(y/29)*30));openModal(key,clock(m));};
+        grid.append(col);
+    }
+    grid.append(axis('right'));
+    const list=$('weekBookings');list.replaceChildren();
+    for(let i=0;i<7;i++){
+        const d=add(week,i),items=lessons.filter(e=>e.date===iso(d));if(!items.length)continue;
+        const panel=elem('div','panel');panel.style.marginBottom='9px';const heading=elem('div','listrow',fmt(d,{weekday:'long',day:'numeric',month:'long'}));panel.append(heading);
+        for(const e of items){const row=elem('div','listrow');row.append(elem('b','',e.time),elem('span','',e.studentName),elem('span','tag '+(e.status==='cancelled'?'gray':'purple'),e.status==='cancelled'?'Отменено: сотрудничество прекращено':'Записан преподавателем'));panel.append(row);}
+        list.append(panel);
+    }
+    if(!list.children.length)list.append(elem('div','panel calendar-empty','На этой неделе занятий нет.'));
+}
+async function load(){
+    const ticket=++loadId;ready=false;$('manualBooking').disabled=true;status('Загрузка…');
+    try{
+        const data=await client.calendar('calendar_list',{from:iso(monday(selected))});if(ticket!==loadId)return;
+        lessons=data.lessons;today=data.today;$('dashTodayCount').textContent=data.todayCount;$('dashWeekCount').textContent=data.weekCount;
+        ready=true;$('manualBooking').disabled=busy;status('');render();
+    }catch(e){if(ticket!==loadId)return;lessons=[];$('weekGrid').replaceChildren();$('weekBookings').replaceChildren();status(e.message||'Не удалось загрузить календарь.');}
+}
+function move(n){if(!selected||busy)return;selected=add(selected,n*(view==='week'?7:1));load();}
+$('prevWeek').onclick=()=>move(-1);$('nextWeek').onclick=()=>move(1);
+$('weekViewBtn').onclick=()=>{if(!selected||busy)return;view='week';load();};
+$('dayViewBtn').onclick=()=>{if(!selected||busy)return;view='day';load();};
+$('dashToday').onclick=()=>{if(!today||busy)return;selected=parse(today);view='day';load();};
+$('dashWeek').onclick=()=>{if(!today||busy)return;selected=parse(today);view='week';load();};
+function error(text){$('conflicts').textContent=text;$('conflicts').hidden=!text;}
+function openModal(date,time='13:00'){
+    if(!ready||busy)return;
+    $('student').replaceChildren();const blank=elem('option','','Выберите ученика');blank.value='';$('student').append(blank);
+    for(const s of students.filter(x=>x.active)){const option=elem('option','',s.firstName+' '+s.lastName);option.value=s.id;$('student').append(option);}
+    $('manualDate').value=date;$('manualTime').value=time;$('manualDuration').value='60';
+    const none=$('student').options.length===1;
+    error(none?'Добавьте или восстановите ученика в разделе «Ученики».':'');$('save').disabled=none;
+    $('modal').classList.add('show');$('student').focus();
+}
+function closeModal(){if(!busy){$('modal').classList.remove('show');$('manualBooking').focus();}}
+$('manualBooking').onclick=()=>openModal(iso(selected));
+$('cancel').onclick=closeModal;$('modal').onclick=e=>{if(e.target===$('modal'))closeModal();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+$('save').onclick=async()=>{
+    if(!ready||busy)return;
+    const studentId=$('student').value,date=$('manualDate').value,time=$('manualTime').value,duration=Number($('manualDuration').value);
+    if(!studentId||!date||!time){error('Выберите ученика, дату и время.');return;}
+    busy=true;$('save').disabled=true;$('cancel').disabled=true;error('');
+    try{
+        await client.calendar('calendar_create',{studentId,date,time,duration});
+        $('modal').classList.remove('show');selected=parse(date);await load();
+        if(ready)status('Занятие сохранено.');
+    }catch(e){error(e.message||'Не удалось сохранить занятие.');}
+    finally{busy=false;$('cancel').disabled=false;$('save').disabled=false;$('manualBooking').disabled=!ready;}
+};
+try{
+    await client.initialize();
+    if(client.scope!=='authenticated'){location.replace('./');throw new Error('Войдите как преподаватель.');}
+    const profile=await client.getProfile();
+    if(profile.role!=='teacher'){location.replace('./');throw new Error('Раздел доступен преподавателям.');}
+    $('teacherName').textContent=profile.displayName||'Преподаватель';$('teacherAvatar').textContent=Array.from(profile.displayName||'П')[0];
+    students=await client.students();$('navStudentsCount').textContent=students.filter(s=>s.active).length||'';
+    const msk=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    selected=parse(msk);await load();
+}catch(e){status(e.message||'Не удалось открыть календарь.');}
+</script></body></html>
