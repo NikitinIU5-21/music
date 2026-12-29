@@ -12,8 +12,9 @@ function rejected(callable $fn): void {
     throw new LogicException('Expected rejection');
 }
 $plan = migrationPlan($root);
-check(count($plan) === 21);
+check(count($plan) === 22);
 check($plan[20]['id'] === 'mvd/005_teacher_week');
+check($plan[21]['id'] === 'mvd/006_teacher_exceptions');
 check(executeFixtureMigrations($pdo,$root,19) === 19);
 $entry=$plan[19];
 $studentPlan=array_slice($plan,0,20);
@@ -39,7 +40,7 @@ try {
     check(count($pdo->query('SHOW TABLES')->fetchAll())===29);
     check($pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='mvd_teacher_students' AND COLUMN_NAME='invitation_hash'")->fetchColumn()==1);
     rejected(fn()=>applyStudentMigration($pdo,$root,$plan,$entry,$backup,str_repeat('a',40)));
-    check(count(inspectMigrationJournal($pdo,$plan)['pending'])===1);
+    check(count(inspectMigrationJournal($pdo,$plan)['pending'])===2);
     check(inspectMigrationJournal($pdo,array_slice($plan,0,20))['pending']===[]);
     echo "INSTALLED_MIGRATION_004_BACKUP_AND_APPLY_OK\n";
 } finally {
@@ -48,7 +49,7 @@ try {
     foreach ($it as $file) { if ($file->isDir()) rmdir($file->getPathname()); else unlink($file->getPathname()); }
     rmdir($backupRoot);
 }
-check(executeFixtureMigrations($pdo,$root) === 1);
+check(executeFixtureMigrations($pdo,$root) === 2);
 check($pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='mvd_registration_profiles' AND COLUMN_NAME='typical_week'")->fetchColumn()==1);
 check(executeFixtureMigrations($pdo,$root) === 0);
 $pdo->exec("UPDATE mvd_deploy_migrations SET status='failed' WHERE sequence_no=1");
