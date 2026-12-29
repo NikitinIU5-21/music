@@ -170,28 +170,33 @@ final class TeacherCalendar
     public static function validateExceptions(mixed $items):array
     {
         if(!is_array($items)||!array_is_list($items)||count($items)>100)throw new \InvalidArgumentException('Invalid exceptions');
-        $out=[];
+        $out=[];$seen=[];
         foreach($items as $item){
             if(!is_array($item))throw new \InvalidArgumentException('Invalid exception');
-            $day=$item['weekday']??null;
-            if($day!==null&&(!is_int($day)||$day<1||$day>7||isset($item['date'])))throw new \InvalidArgumentException('Invalid weekday');
-            $date=$day===null?self::date($item['date']??null)->format('Y-m-d'):null;
-            $start=$item['start']??null;$end=$item['end']??null;
-            if($start!==null||$end!==null){
-                foreach([$start,$end] as $t)if(!is_string($t)||!preg_match('/\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z/D',$t))throw new \InvalidArgumentException('Invalid time');
-                if($start >= $end)throw new \InvalidArgumentException('Invalid interval');
-            }
-            $out[]=['date'=>$date,'weekday'=>$day,'start'=>$start,'end'=>$end];
+            $date=self::date($item['date']??null)->format('Y-m-d');
+            if(isset($seen[$date]))throw new \InvalidArgumentException('Duplicate date');
+            $seen[$date]=true;
+            $ranges=$item['ranges']??[];
+            $ranges=self::validateWeek([$ranges,[],[],[],[],[],[]])[0];
+            $out[]=['date'=>$date,'ranges'=>$ranges];
         }
-        usort($out,static fn($a,$b)=>[$a['date'],$a['weekday'],$a['start']??'00:00']<=>[$b['date'],$b['weekday'],$b['start']??'00:00']);
+        usort($out,static fn($a,$b)=>strcmp($a['date'],$b['date']));
         return $out;
+    }
+    public static function effectiveRanges(array $schedule,array $items,string $date):array
+    {
+        $day=(int)self::date($date)->format('N')-1;
+        foreach($items as $item)if($item['date']===$date)return $item['ranges'];
+        return $schedule['days'][$day];
     }
     public static function isExcluded(array $items,string $date,string $start,string $end):bool
     {
-        $day=(int)self::date($date)->format('N');
         foreach($items as $item){
-            if($item['date']!==$date&&($item['date']!==null||$item['weekday']!==$day))continue;
-            if($item['start']===null||($start<$item['end']&&$end>$item['start']))return true;
+            if($item['date']!==$date)continue;
+            foreach($item['ranges'] as $range){
+                if($range['type']==='available'&&$range['start']<=$start&&$range['end']>=$end)return false;
+            }
+            return true;
         }
         return false;
     }
