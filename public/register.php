@@ -56,12 +56,14 @@ try{
     $input=$request['input'];
     $action=$input['action']??'register';
     $stage='action';
-    if(in_array($action,['calendar_list','calendar_create','calendar_move','calendar_cancel','calendar_week_get','calendar_week_save'],true)){
+    if(in_array($action,['calendar_list','calendar_create','calendar_move','calendar_cancel','calendar_week_get','calendar_week_save','calendar_exceptions_get','calendar_exceptions_save'],true)){
         $subject=$sessions->subject($_SESSION);
         if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
         if(!(new \MyVocalDiary\TeacherStudents($pdo,$config['applicationId'],$subject))->isTeacher())respond(403,['error'=>'teacher_required']);
         $calendar=new \MyVocalDiary\TeacherCalendar($pdo,$config['applicationId'],$subject);
         try{
+            if($action==='calendar_exceptions_get')respond(200,['exceptions'=>$calendar->exceptions()]);
+            if($action==='calendar_exceptions_save')respond(200,['exceptions'=>$calendar->saveExceptions($input['exceptions']??null)]);
             if($action==='calendar_week_get')respond(200,['week'=>$calendar->typicalWeek()]);
             if($action==='calendar_week_save')respond(200,['week'=>$calendar->saveTypicalWeek($input['week']??null)]);
             if($action==='calendar_list')respond(200,$calendar->list($input['from']??null));
