@@ -36,6 +36,8 @@ jobs:
           extensions: pdo_mysql, sodium
           tools: composer:v2
           coverage: none
+      - name: Ensure MySQL backup client
+        run: command -v mysqldump || (sudo apt-get update && sudo apt-get install -y mysql-client)
       - run: composer validate --no-check-publish
       - run: composer install --no-dev --no-interaction --no-plugins --no-scripts --prefer-dist
       - run: |
