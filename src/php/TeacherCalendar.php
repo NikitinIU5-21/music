@@ -144,17 +144,22 @@ final class TeacherCalendar
         unset($day);
         return $week;
     }
+    public static function validateSchedule(mixed $value):array
+    {
+        if(!is_array($value)||!in_array($value['duration']??null,[45,60,90],true)||!in_array($value['horizon']??null,[7,14,30,60,90],true))throw new \InvalidArgumentException('Invalid schedule settings');
+        return ['days'=>self::validateWeek($value['days']??null),'duration'=>$value['duration'],'horizon'=>$value['horizon']];
+    }
     public function typicalWeek():array
     {
         $q=$this->pdo->prepare("SELECT typical_week FROM mvd_registration_profiles WHERE application_id=? AND subject_id=? AND requested_role='teacher'");
         $q->execute([$this->app,$this->teacher]);
         $value=$q->fetchColumn();
         if($value===false)throw new \DomainException('teacher_required');
-        return $value===null?array_fill(0,7,[]):self::validateWeek(json_decode($value,true,512,JSON_THROW_ON_ERROR));
+        return $value===null?['days'=>array_fill(0,7,[]),'duration'=>60,'horizon'=>30]:self::validateSchedule(json_decode($value,true,512,JSON_THROW_ON_ERROR));
     }
     public function saveTypicalWeek(mixed $week):array
     {
-        $week=self::validateWeek($week);
+        $week=self::validateSchedule($week);
         return $this->mutate(function()use($week):array{
             $q=$this->pdo->prepare("UPDATE mvd_registration_profiles SET typical_week=? WHERE application_id=? AND subject_id=? AND requested_role='teacher'");
             $q->execute([json_encode($week,JSON_THROW_ON_ERROR),$this->app,$this->teacher]);
