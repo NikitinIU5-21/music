@@ -23,6 +23,7 @@ $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/001_registration_profil
 $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/002_teacher_students.sql'));
 $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/003_teacher_lessons.sql'));
 $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/004_student_connections.sql'));
+$pdo->exec(file_get_contents(__DIR__.'/../database/mysql/005_teacher_week.sql'));
 $documents=['terms'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic terms')],
     'personal_data_consent'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic consent')]];
 $choices=['terms'=>['accepted'=>true,'version'=>'test-v1'],'personal_data_consent'=>['accepted'=>true,'version'=>'test-v1']];
@@ -59,6 +60,11 @@ echo "STUDENT_CARDS_TEST_OK\n";
 
 $calendar=new \MyVocalDiary\TeacherCalendar($pdo,'myvocaldiary',$registered['subjectId']);
 $foreignCalendar=new \MyVocalDiary\TeacherCalendar($pdo,'myvocaldiary','unrelated-teacher');
+$week=['days'=>array_fill(0,7,[]),'duration'=>45,'horizon'=>14];
+$week['days'][0]=[['start'=>'10:00','end'=>'12:00','type'=>'available']];
+if($calendar->saveTypicalWeek($week)!==$week||$calendar->typicalWeek()!==$week)throw new RuntimeException('Weekly schedule persistence failed');
+try{$foreignCalendar->saveTypicalWeek($week);throw new RuntimeException('Foreign teacher schedule accepted');}catch(DomainException $e){if($e->getMessage()!=='teacher_required')throw $e;}
+echo "TEACHER_WEEK_PERSISTENCE_OK\n";
 $day=\MyVocalDiary\TeacherCalendar::now()->modify('+14 days')->format('Y-m-d');
 if($calendar->list($day)['lessons']!==[])throw new RuntimeException('Calendar not empty');
 $lesson=$calendar->create($studentId,$day,'10:00',60);
