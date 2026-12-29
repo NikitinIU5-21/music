@@ -268,6 +268,11 @@ $subject=$phonePending['subjectId'];
 $secondTeacher=new \MyVocalDiary\TeacherStudents($pdo,'myvocaldiary',$subject);
 if(!$secondTeacher->isTeacher()||$secondTeacher->list()!==[]||$secondTeacher->setActive($studentId,false))throw new RuntimeException('Other teacher can access card');
 $secondTeacher->create('Мария','Иванова');
+// Link the account being erased to an independent teacher card as well.
+$issuer->issue($third,$subject);
+(new \MyVocalDiary\StudentConnections($pdo,'myvocaldiary',$subject))->accept(null,$third);
+$preservedIds=array_column($students->list(),'id');
+
 
 $scope=['applicationId'=>'myvocaldiary','subjectId'=>$subject,'requestId'=>bin2hex(random_bytes(32))];
 $export=\MyVocalDiary\PersonalExport::build($pdo,$config,$subject);
@@ -280,7 +285,12 @@ if($denied->run($subject,$scope['requestId']))throw new RuntimeException('Policy
 $worker=new \MyVocalDiary\AccountErasure($pdo,'myvocaldiary',static fn()=>true);
 if($worker->run($subject,str_repeat('0',64)))throw new RuntimeException('Wrong request accepted');
 if(!$worker->run($subject,$scope['requestId']))throw new RuntimeException('Erasure failed');
-if($secondTeacher->list()!==[]||count($students->list())!==1)throw new RuntimeException('Card erasure scoping failed');
+$afterErasure=$students->list();
+if($secondTeacher->list()!==[]||array_column($afterErasure,'id')!==$preservedIds)throw new RuntimeException('Card erasure scoping failed');
+foreach($afterErasure as $card){
+    if($card['id']===$third&&$card['connected'])throw new RuntimeException('Erased account remains linked');
+    if($card['id']!==$third&&!$card['connected'])throw new RuntimeException('Unrelated connection erased');
+}
 foreach(['shared_auth_accounts','shared_consent_events','mvd_registration_profiles','shared_auth_contacts','shared_auth_onboarding_sessions'] as $table){
     $q=$pdo->prepare("SELECT COUNT(*) FROM $table WHERE application_id=? AND subject_id=?");
     $q->execute(['myvocaldiary',$subject]);
