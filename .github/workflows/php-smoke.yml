@@ -28,6 +28,7 @@ jobs:
           node --input-type=module --check < public/registration-ui.js
       - run: composer install --no-interaction --no-plugins --no-scripts --prefer-dist
       - run: find src/php public config -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php tests/teacher-week-test.php
       - run: php scripts/check-php-platform.php
         env:
           TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=myvocaldiary_test;charset=utf8mb4
