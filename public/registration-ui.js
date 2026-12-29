@@ -129,6 +129,9 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     notificationForm.addEventListener('submit',e=>e.preventDefault());
     notificationForm.append(heading,notificationState,check,contact,password,begin,link,code,confirm,unlink);
     $('profile').append(notificationForm);
+    const studentCabinetLink=document.createElement('a');
+    studentCabinetLink.href='./?view=student';studentCabinetLink.textContent='Кабинет ученика';studentCabinetLink.hidden=true;
+    $('profile').append(studentCabinetLink);
     const studentsLink=document.createElement('a');
     studentsLink.href='./?view=students';studentsLink.textContent='Ученики';studentsLink.hidden=true;
     $('profile').append(studentsLink);
@@ -183,9 +186,10 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         notificationForm.reset();clearLink();notificationState.textContent='Проверить подключение';
         const fields=profileForms.get(id);
         fields.form.hidden=true;
-        studentsLink.hidden=true;calendarLink.hidden=true;
+        studentsLink.hidden=true;calendarLink.hidden=true;studentCabinetLink.hidden=true;
         connectionPanel.hidden=true;invitePreview.replaceChildren();previewCode=null;connectionList.replaceChildren();accountId.value='';
         const data=await client.getProfile();
+        studentCabinetLink.hidden=data.role!=='student'||client.scope!=='authenticated';
         studentsLink.hidden=data.role!=='teacher'||client.scope!=='authenticated';calendarLink.hidden=studentsLink.hidden;
         deletionButtons.forEach(button=>button.hidden=!client.deletionEnabled);
         fields.name.value=data.displayName||'';
