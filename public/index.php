@@ -38,10 +38,10 @@ try{
         }
         $role=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
         $role->execute([$config['applicationId'],$subject]);
-        if($role->fetchColumn()!==($view==='student'?'student':'teacher')){header('Location: ./',true,302);exit;}
+        if($view==='student'?$role->fetchColumn()!=='student':!(new \MyVocalDiary\TeacherStudents($pdo,$config['applicationId'],$subject))->isTeacher()){header('Location: ./',true,302);exit;}
         session_write_close();
         $html=file_get_contents(__DIR__.'/'.($view==='student'?'student.html':($view==='calendar'?'calendar.html':'students.html')));
-        if(!is_string($html)||$html==='')throw new RuntimeException('Teacher page unavailable');
+        if(!is_string($html)||$html==='')throw new RuntimeException('Cabinet page unavailable');
         if($method==='GET')echo $html;
         exit;
     }
