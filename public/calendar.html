@@ -106,10 +106,10 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
  <div class="brand"><div class="logo">♫</div><span>MyVocalDiary</span></div>
  <div class="teacher"><div class="avatar" id="teacherAvatar"></div><div><b id="teacherName"></b><small>Преподаватель</small></div></div>
  <div><div class="navlabel">Рабочее пространство</div><nav class="nav">
-  <button class="active" aria-current="page"><span class="ico">◷</span><span class="txt">Календарь</span></button>
+  <button id="openCalendar" class="active" aria-current="page"><span class="ico">◷</span><span class="txt">Календарь</span></button>
   <button disabled title="Будет доступно в следующем обновлении"><span class="ico">♬</span><span class="txt">Заявки</span></button>
   <button id="openStudents"><span class="ico">♙</span><span class="txt">Ученики</span><span class="nav-count" id="navStudentsCount"></span></button>
-  <button disabled title="Будет доступно в следующем обновлении"><span class="ico">▦</span><span class="txt">Типовая неделя</span></button>
+  <button id="openWeek"><span class="ico">▦</span><span class="txt">Типовая неделя</span></button>
   <button disabled title="Будет доступно в следующем обновлении"><span class="ico">▦</span><span class="txt">Исключения</span></button>
  </nav></div>
  <div class="sidefoot"><a href="./" style="color:inherit">Мой аккаунт</a></div>
@@ -124,6 +124,13 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
  <p id="calendarStatus" role="status" aria-live="polite"></p><div class="panel calendarbox"><div class="calcontrols"><div class="calendar-period"><button class="calendar-arrow" id="prevWeek" type="button" aria-label="Предыдущий период">‹</button><b id="weekLabel"></b><button class="calendar-arrow" id="nextWeek" type="button" aria-label="Следующий период">›</button></div><div class="calendar-view-toggle"><button id="weekViewBtn" class="active" type="button">Неделя</button><button id="dayViewBtn" type="button">День</button></div></div><div style="overflow:auto"><div class="weekgrid" id="weekGrid"></div></div><div class="legend"><span><i style="background:#8568ee"></i>Занятие</span><span><i style="background:#5a82c9"></i>Запись преподавателем</span></div></div>
  <div class="sectionhead" style="display:flex;justify-content:space-between;align-items:end;margin:18px 0 10px"><div><b>Записи учеников на этой неделе</b><div class="muted">Показываются только дни, в которых есть занятия.</div></div></div>
  <div id="weekBookings"></div>
+</section>
+<section class="page" id="typicalWeek">
+<div class="top"><div><div class="crumb">Расписание / Типовая неделя</div><h1 class="h1">Моё расписание</h1><div class="sub">Настройте обычную неделю — она будет повторяться автоматически</div></div><button class="btn primary" id="addWeekRange" disabled>＋ Добавить интервал</button></div>
+<div class="info">В каждом дне можно задать несколько доступных и недоступных промежутков.</div>
+<p id="weekStatus" role="status"></p><div class="weekdays" id="weekDays"></div>
+<div class="panel" style="padding:16px;margin-top:16px"><b>Как это влияет на запись</b><p>Из доступных интервалов система формирует слоты. Преподаватель может создать занятие вручную, если нет пересечений.</p>
+<div class="formgrid"><div class="field"><label for="weekDuration">Продолжительность занятия по умолчанию</label><select id="weekDuration"><option>45</option><option>60</option><option>90</option></select></div><div class="field"><label for="weekHorizon">Горизонт записи</label><select id="weekHorizon"><option>7</option><option>14</option><option>30</option><option>60</option><option>90</option></select></div></div></div>
 </section>
 </main></div><div class="modalback" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal"><h3 id="modalTitle">Записать ученика</h3><p>Выберите ученика, дату и время занятия.</p><div id="manualFields">
   <div class="field"><label for="student">Ученик</label><select id="student" required></select></div>
@@ -146,11 +153,25 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
   <button class="btn primary" id="saveMove" hidden>Сохранить перенос</button></div>
  </div>
 </div></div><div class="drag-time-float" id="dragTimeFloat"></div>
+<div class="modalback" id="weekModal" role="dialog" aria-modal="true" aria-labelledby="weekModalTitle"><div class="modal"><h3 id="weekModalTitle">Добавить интервал</h3><p>Выберите день и временной промежуток.</p><div class="field"><label for="rangeDay">День недели</label><select id="rangeDay"></select></div><div class="formgrid"><div class="field"><label for="rangeStart">Начало</label><input id="rangeStart" type="time"></div><div class="field"><label for="rangeEnd">Окончание</label><input id="rangeEnd" type="time"></div></div><div class="field"><label for="rangeType">Статус времени</label><select id="rangeType"><option value="available">Доступно ученикам</option><option value="unavailable">Недоступно ученикам</option></select></div><p id="rangeError" role="alert"></p><div class="modalactions"><button class="btn" id="rangeCancel">Отмена</button><button class="btn primary" id="rangeSave">Сохранить</button></div></div></div>
 <script type="module">
 import {RegistrationClient} from './registration-client.js';
 const $=id=>document.getElementById(id);
 const client=new RegistrationClient();
 const elem=(tag,cls,value)=>{const e=document.createElement(tag);e.className=cls;if(value!==undefined)e.textContent=value;return e;};
+const dayNames=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+let schedule=null,weekBusy=false,editing=null;
+dayNames.forEach((name,i)=>{const o=elem('option','',name);o.value=i;$('rangeDay').append(o);});
+function showPage(week){for(const [id,on] of [['calendar',!week],['typicalWeek',week],['openCalendar',!week],['openWeek',week]])$(id).classList.toggle('active',on);}
+function renderWeek(){const root=$('weekDays');root.replaceChildren();$('weekDuration').value=schedule.duration;$('weekHorizon').value=schedule.horizon;
+schedule.days.forEach((ranges,d)=>{const card=elem('div','daycard'+(ranges.length?'':' off'));card.append(elem('div','dayname',dayNames[d]));
+ranges.forEach((r,i)=>{const row=elem('div','range '+r.type),edit=elem('button','',r.start+'–'+r.end),del=elem('button','','×');edit.type=del.type='button';edit.onclick=()=>openRange(d,i);del.setAttribute('aria-label','Удалить интервал');del.onclick=()=>{const next=structuredClone(schedule);next.days[d].splice(i,1);saveWeek(next);};row.append(edit,del);card.append(row);});const add=elem('button','btn dayadd','＋ Добавить');add.onclick=()=>openRange(d);card.append(add);root.append(card);});}
+async function loadWeek(){if(weekBusy)return;weekBusy=true;$('addWeekRange').disabled=true;$('weekStatus').textContent='Загрузка…';try{schedule=(await client.calendar('calendar_week_get')).week;renderWeek();$('weekStatus').textContent='';}catch(e){schedule=null;$('weekDays').replaceChildren();$('weekStatus').textContent=e.message;}finally{weekBusy=false;$('addWeekRange').disabled=!schedule;}}
+async function saveWeek(next){if(!schedule||weekBusy)return false;weekBusy=true;$('rangeSave').disabled=true;try{schedule=(await client.calendar('calendar_week_save',{week:next})).week;renderWeek();$('weekStatus').textContent='Расписание сохранено.';return true;}catch(e){$('weekStatus').textContent='Не удалось сохранить: проверьте интервалы.';$('rangeError').textContent='Проверьте время и пересечения.';renderWeek();return false;}finally{weekBusy=false;$('rangeSave').disabled=false;}}
+function openRange(d=0,i=null){if(!schedule||weekBusy)return;editing=i===null?null:{d,i};const r=i===null?{start:'10:00',end:'13:00',type:'available'}:schedule.days[d][i];$('weekModalTitle').textContent=i===null?'Добавить интервал':'Изменить интервал';$('rangeDay').value=d;$('rangeStart').value=r.start;$('rangeEnd').value=r.end;$('rangeType').value=r.type;$('rangeError').textContent='';$('weekModal').classList.add('show');}
+$('openCalendar').onclick=()=>showPage(false);$('openWeek').onclick=()=>{showPage(true);loadWeek();};$('addWeekRange').onclick=()=>openRange();$('rangeCancel').onclick=()=>{if(!weekBusy)$('weekModal').classList.remove('show');};
+$('rangeSave').onclick=async()=>{if(!schedule||weekBusy)return;const next=structuredClone(schedule),d=Number($('rangeDay').value);if(editing)next.days[editing.d].splice(editing.i,1);next.days[d].push({start:$('rangeStart').value,end:$('rangeEnd').value,type:$('rangeType').value});if(await saveWeek(next))$('weekModal').classList.remove('show');};
+for(const [id,key] of [['weekDuration','duration'],['weekHorizon','horizon']])$(id).onchange=()=>{if(!schedule||weekBusy)return;const next=structuredClone(schedule);next[key]=Number($(id).value);saveWeek(next);};
 const shortDays=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
 const iso=d=>d.toISOString().slice(0,10);
 const parse=s=>new Date(s+'T00:00:00Z');
