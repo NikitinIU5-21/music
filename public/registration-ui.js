@@ -86,7 +86,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         button.onclick=()=>{
             if(!window.confirm('Подать заявку на удаление аккаунта? Доступ будет заблокирован сразу. Данные будут удалены после необходимых проверок.'))return;
             run(async()=>{
-                const result=await client.requestAccountDeletion();
+                const result=await client.requestAccountDeletion();clearIncoming();connectionPanel.hidden=true;
                 histories.forEach(clear=>clear());pendingContact='';
                 for(const fields of profileForms.values()){fields.name.value='';fields.role.textContent='';fields.form.hidden=true;}
                 show('home');
@@ -135,18 +135,67 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     const calendarLink=document.createElement('a');
     calendarLink.href='./?view=calendar';calendarLink.textContent='Календарь';calendarLink.hidden=true;
     $('profile').append(calendarLink);
+    // Keep an invite through login/registration in this tab, never send it in URL query strings.
+    const inviteMatch=location.hash.match(/^#invite=([a-f0-9]{24})$/i);
+    let incomingInvite=inviteMatch?.[1]||sessionStorage.getItem('mvd-invite')||'';
+    if(inviteMatch){sessionStorage.setItem('mvd-invite',incomingInvite);history.replaceState(null,'',location.pathname+location.search);}
+    const connectionPanel=document.createElement('div');connectionPanel.hidden=true;
+    const connectionTitle=document.createElement('h3');connectionTitle.textContent='Подключение к педагогу';
+    const accountLabel=document.createElement('label');accountLabel.textContent='Мой ID аккаунта';
+    const accountId=document.createElement('input');accountId.readOnly=true;accountLabel.append(accountId);
+    const copyId=makeButton('Копировать ID',async()=>{if(navigator.clipboard)await navigator.clipboard.writeText(accountId.value);else{accountId.select();return;}status('ID скопирован.');});
+    const inviteLabel=document.createElement('label');inviteLabel.textContent='Код приглашения';
+    const inviteInput=document.createElement('input');inviteInput.maxLength=24;inviteInput.autocomplete='off';inviteLabel.append(inviteInput);
+    const invitePreview=document.createElement('div');const connectionList=document.createElement('div');
+    let previewCode=null;
+    const clearIncoming=()=>{incomingInvite='';previewCode=null;inviteInput.value='';sessionStorage.removeItem('mvd-invite');invitePreview.replaceChildren();};
+    const showPreview=async()=>{
+        invitePreview.replaceChildren();previewCode=null;
+        const code=inviteInput.value.trim();if(!/^[a-f0-9]{24}$/i.test(code))throw new Error('Введите код из 24 символов.');
+        const {invitation}=await client.studentConnection('student_invite_preview',{code});previewCode=code;
+        const message=document.createElement('p');message.textContent='Педагог: '+invitation.teacherName+'. Карточка: '+invitation.cardName+'.';
+        const accept=makeButton('Подтвердить подключение',async()=>{
+            if(previewCode!==code||inviteInput.value.trim()!==code)throw new Error('Проверьте приглашение заново.');
+            await client.studentConnection('student_invite_accept',{code,confirmed:true});clearIncoming();await refreshConnections();status('Подключение подтверждено.');
+        });
+        invitePreview.append(message,accept);
+    };
+    const checkInvite=makeButton('Проверить приглашение',showPreview);
+    inviteInput.addEventListener('input',()=>{previewCode=null;invitePreview.replaceChildren();});
+    const refreshConnections=async()=>{
+        const result=await client.studentConnection('student_connections');
+        accountId.value=result.accountId;connectionList.replaceChildren();
+        for(const connection of result.connections){
+            const item=document.createElement('div');const p=document.createElement('p');
+            p.textContent=connection.teacherName+' — '+connection.cardName+' · '+({pending:'Ожидает подтверждения',connected:'Подключено',disabled:'Сотрудничество прекращено'}[connection.status]);
+            item.append(p);
+            if(connection.status==='pending')item.append(makeButton('Подтвердить подключение',async()=>{
+                await client.studentConnection('student_invite_accept',{id:connection.id,confirmed:true});await refreshConnections();status('Подключение подтверждено.');
+            }));
+            connectionList.append(item);
+        }
+    };
+    const refreshButton=makeButton('Обновить список подключений',refreshConnections);
+    connectionPanel.append(connectionTitle,accountLabel,copyId,inviteLabel,checkInvite,invitePreview,refreshButton,connectionList);
+    $('profile').append(connectionPanel);
     const loadProfile=async id=>{
         histories.forEach(clear=>clear());
         notificationForm.reset();clearLink();notificationState.textContent='Проверить подключение';
         const fields=profileForms.get(id);
         fields.form.hidden=true;
         studentsLink.hidden=true;calendarLink.hidden=true;
+        connectionPanel.hidden=true;invitePreview.replaceChildren();previewCode=null;connectionList.replaceChildren();accountId.value='';
         const data=await client.getProfile();
         studentsLink.hidden=data.role!=='teacher'||client.scope!=='authenticated';calendarLink.hidden=studentsLink.hidden;
         deletionButtons.forEach(button=>button.hidden=!client.deletionEnabled);
         fields.name.value=data.displayName||'';
         fields.role.textContent='Роль: '+({teacher:'Педагог',student:'Ученик'}[data.role]||'');
         fields.form.hidden=false;
+        if(client.scope==='authenticated'){
+            connectionPanel.hidden=false;
+            await refreshConnections();
+            if(incomingInvite){inviteInput.value=incomingInvite;try{await showPreview();}catch(e){status(e.message);}}
+        }
     };
     const refreshRegistration=async()=>{
         initialized=false;
@@ -207,7 +256,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     });
     $('open-confirmation').onclick=()=>{show('confirm-contact');$('confirmation-contact').value=pendingContact;};
     $('back-onboarding').onclick=()=>show('onboarding');
-    $('onboarding-logout').onclick=()=>run(async()=>{await client.logout();histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
+    $('onboarding-logout').onclick=()=>run(async()=>{await client.logout();clearIncoming();connectionPanel.hidden=true;histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
     const telegramLink=document.createElement('a');
     telegramLink.target='_blank';telegramLink.rel='noopener noreferrer';
     telegramLink.textContent='Открыть Telegram';telegramLink.hidden=true;
@@ -282,7 +331,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     });
     const logout=document.querySelector('#profile button');
     logout.removeAttribute('data-view');
-    logout.onclick=()=>run(async()=>{await client.logout();histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
+    logout.onclick=()=>run(async()=>{await client.logout();clearIncoming();connectionPanel.hidden=true;histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
     const url=new URL(location.href);
     const linkMatch=url.hash.match(/^#verify-email=([a-f0-9-]{36})\.([a-f0-9]{64})\.([a-f0-9]{64})$/);
     if(linkMatch){
@@ -347,6 +396,7 @@ if(document.documentElement.dataset.liveRegistration==='true'){
         else if(emailProof){show('login');status('Войдите в предварительный аккаунт, чтобы подтвердить почту.');}
         else if(client.scope==='onboarding'){show('onboarding');}
         else if(resetToken&&/^[a-f0-9]{64}$/.test(resetToken))show('reset-password');
+        else if(incomingInvite&&client.scope==='guest'){show('home');status('Войдите или зарегистрируйтесь, чтобы принять приглашение педагога.');}
         else if(client.scope==='guest'&&client.resumeAvailable)show('home');
     });
 }

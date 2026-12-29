@@ -10,7 +10,7 @@ function rejected(callable $fn): void {
     throw new LogicException('Expected rejection');
 }
 $plan = migrationPlan($root);
-check(count($plan) === 19);
+check(count($plan) === 20);
 check(executeFixtureMigrations($pdo,$root) === count($plan));
 check(executeFixtureMigrations($pdo,$root) === 0);
 $pdo->exec("UPDATE mvd_deploy_migrations SET status='failed' WHERE sequence_no=1");

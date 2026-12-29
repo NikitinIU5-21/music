@@ -82,18 +82,41 @@ try{
             throw $e;
         }
     }
-    if(in_array($action,['students_list','students_create','students_disable','students_restore'],true)){
+    if(in_array($action,['students_list','students_create','students_update','students_disable','students_restore','students_invite','students_invite_id','students_revoke_invite','student_connections','student_invite_preview','student_invite_accept'],true)){
         $subject=$sessions->subject($_SESSION);
         if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
-        $students=new \MyVocalDiary\TeacherStudents($pdo,$config['applicationId'],$subject);
-        if(!$students->isTeacher())respond(403,['error'=>'teacher_required']);
-        if($action==='students_create'){
-            $students->create($input['firstName']??null,$input['lastName']??null);
-        }elseif($action!=='students_list'){
-            if($action==='students_disable'&&($input['confirmed']??null)!==true)respond(400,['error'=>'confirmation_required']);
-            if(!$students->setActive($input['id']??null,$action==='students_restore'))respond(404,['error'=>'student_not_found']);
+        $students=new \MyVocalDiary\TeacherStudents($pdo,$config['applicationId'],$subject,$config['contactEncryptionKey']??null);
+        $connections=new \MyVocalDiary\StudentConnections($pdo,$config['applicationId'],$subject);
+        try{
+            if($action==='student_connections')respond(200,$connections->connections());
+            if($action==='student_invite_preview')respond(200,['invitation'=>$connections->preview($input['code']??null)]);
+            if($action==='student_invite_accept'){
+                if(($input['confirmed']??null)!==true)respond(400,['error'=>'confirmation_required']);
+                $connections->accept($input['code']??null,$input['id']??null);
+                respond(200,$connections->connections());
+            }
+            if(!$students->isTeacher())respond(403,['error'=>'teacher_required']);
+            $extra=[];
+            if($action==='students_create'){
+                $students->create($input['firstName']??null,$input['lastName']??null);
+            }elseif($action==='students_update'){
+                if(!$students->update($input['id']??null,$input['firstName']??null,$input['lastName']??null,$input['phone']??'',$input['email']??'',$input['note']??''))respond(404,['error'=>'student_not_found']);
+            }elseif($action==='students_invite'||$action==='students_invite_id'){
+                if($action==='students_invite_id'&&!is_string($input['accountId']??null))respond(400,['error'=>'invalid_student_data']);
+                $extra['invitation']=$connections->issue($input['id']??null,$action==='students_invite_id'?$input['accountId']:null);
+            }elseif($action==='students_revoke_invite'){
+                $connections->revoke($input['id']??null);
+            }elseif($action!=='students_list'){
+                if($action==='students_disable'&&($input['confirmed']??null)!==true)respond(400,['error'=>'confirmation_required']);
+                if(!$students->setActive($input['id']??null,$action==='students_restore'))respond(404,['error'=>'student_not_found']);
+            }
+            respond(200,['students'=>$students->list()]+$extra);
+        }catch(InvalidArgumentException){respond(400,['error'=>'invalid_student_data']);}
+        catch(DomainException $e){
+            if($e->getMessage()==='student_not_found')respond(404,['error'=>'student_not_found']);
+            if(in_array($e->getMessage(),['invitation_unavailable','account_already_connected'],true))respond(409,['error'=>$e->getMessage()]);
+            throw $e;
         }
-        respond(200,['students'=>$students->list()]);
     }
     if($action==='resume_registration'){
         if($scope!=='guest'||isset($_SESSION['authToken'])||isset($_SESSION['onboardingToken']))respond(409,['error'=>'session_exists']);

@@ -40,6 +40,9 @@ export class RegistrationClient {
                 lesson_not_scheduled:'Занятие уже отменено.',
                 lesson_overlap:'В выбранное время уже есть занятие.',
                 invalid_lesson:'Проверьте ученика, дату, время и продолжительность.',
+                invalid_student_data:'Проверьте данные ученика или код приглашения.',
+                invitation_unavailable:'Приглашение недоступно, просрочено или уже использовано.',
+                account_already_connected:'Этот аккаунт уже связан с карточкой у данного педагога.',
                 student_not_found:'Ученик недоступен. Обновите список.',
                 teacher_required:'Раздел доступен преподавателям.',
                 session_required:'Войдите в аккаунт преподавателя.',
@@ -135,8 +138,13 @@ export class RegistrationClient {
     }
     async students(action='students_list',fields={}) {
         if (!this.#csrf) await this.initialize();
-        if (!['students_list','students_create','students_disable','students_restore'].includes(action)) throw new Error('Недопустимая операция');
+        if (!['students_list','students_create','students_update','students_disable','students_restore'].includes(action)) throw new Error('Недопустимая операция');
         return (await this.#send({...fields,action})).students;
+    }
+    async studentConnection(action,fields={}) {
+        if (!this.#csrf) await this.initialize();
+        if (!['students_invite','students_invite_id','students_revoke_invite','student_connections','student_invite_preview','student_invite_accept'].includes(action)) throw new Error('Недопустимая операция');
+        return this.#send({...fields,action});
     }
     async getProfile() {
         if (!this.#csrf) await this.initialize();

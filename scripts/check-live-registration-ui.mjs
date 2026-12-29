@@ -49,7 +49,7 @@ assert.ok(studentsModule,'students UI module missing');
 const syntax=spawnSync(process.execPath,['--input-type=module','--check'],{input:studentsModule,encoding:'utf8'});
 assert.equal(syntax.status,0,syntax.stderr);
 assert.ok(!studentsPage.includes('Анна Смирнова')&&!studentsPage.includes('alexandra@example.com'),'demo data must not ship');
-for(const action of ['students_list','students_create','students_disable','students_restore']){
+for(const action of ['students_list','students_create','students_update','students_disable','students_restore','students_invite','students_invite_id','students_revoke_invite','student_connections','student_invite_preview','student_invite_accept']){
   assert.ok(endpoint.includes(action)&&client.includes(action),'students action missing: '+action);
 }
 console.log('STUDENTS_UI_CHECKS_OK');
@@ -64,3 +64,5 @@ assert.ok(!calendarPage.includes('Анна Смирнова')&&!calendarPage.inc
 for(const action of ['calendar_list','calendar_create'])assert.ok(endpoint.includes(action)&&client.includes(action)&&calendarModule.includes(action));
 assert.ok(calendarModule.includes('client.students()')&&calendarModule.includes('textContent'));
 console.log('CALENDAR_UI_CHECKS_OK');
+
+import "./check-student-qr.mjs";
