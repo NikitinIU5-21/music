@@ -22,6 +22,21 @@ refuses(fn()=>validateInstalledApplyConfig($base+['liveRegistrationUi'=>'yes']),
 refuses(fn()=>validateInstalledApplyConfig(['applicationId'=>'myvocaldiary','registrationEnabled'=>'yes','legalDocumentsPublished'=>true]),'Invalid required feature flag types');
 refuses(fn()=>validateInstalledApplyConfig(['applicationId'=>'other','registrationEnabled'=>true,'legalDocumentsPublished'=>true]),'Invalid application config');
 
+$old=[['id'=>'mvd/003_teacher_lessons','path'=>'database/mysql/003_teacher_lessons.sql','sha256'=>str_repeat('a',64)]];
+$entry=['id'=>STUDENT_MIGRATION_ID,'path'=>STUDENT_MIGRATION_PATH,'sha256'=>str_repeat('b',64)];
+$new=[...$old,$entry];
+ensure(installedMigrationDelta($old,$old,[],false)===[]);
+ensure(installedMigrationDelta($old,$new,[STUDENT_MIGRATION_ID],true)===[$entry]);
+refuses(fn()=>installedMigrationDelta($old,$new,[STUDENT_MIGRATION_ID],false),'Unexpected installed migration plan');
+refuses(fn()=>installedMigrationDelta($old,$new,[],true),'Unexpected installed migration plan');
+refuses(fn()=>installedMigrationDelta($old,[...$new,$entry],[STUDENT_MIGRATION_ID],true),'Unexpected installed migration plan');
+$changed=$new; $changed[0]['sha256']=str_repeat('c',64);
+refuses(fn()=>installedMigrationDelta($old,$changed,[STUDENT_MIGRATION_ID],true),'Unexpected installed migration plan');
+$changed=$new; $changed[1]['path']='database/mysql/other.sql';
+refuses(fn()=>installedMigrationDelta($old,$changed,[STUDENT_MIGRATION_ID],true),'Unexpected installed migration plan');
+refuses(fn()=>studentDumpOptions(['dsn'=>'mysql:dbname=other','user'=>'x','password'=>'y'],'myvocaldiary_test'),'Unexpected dump database');
+ensure(str_contains(studentDumpOptions(['dsn'=>'mysql:host=127.0.0.1;dbname=myvocaldiary_test','user'=>'x','password'=>'secret'],'myvocaldiary_test'),'host="127.0.0.1"'));
+
 $root=sys_get_temp_dir().'/mvd-installed-fixture-'.bin2hex(random_bytes(12));
 mkdir($root,0700);
 $baseline=str_repeat('a',40);

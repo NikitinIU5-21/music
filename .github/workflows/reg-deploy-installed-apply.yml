@@ -1,6 +1,11 @@
-name: REG.RU Deploy Apply (one click, code only)
+name: REG.RU Deploy Apply (installed)
 on:
   workflow_dispatch:
+    inputs:
+      apply_migration_004:
+        description: Apply reviewed student migration 004 with database backup
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -13,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      APPLY_MIGRATION_004: ${{ inputs.apply_migration_004 }}
       MVD_SSH_HOST: ${{ secrets.MVD_SSH_HOST }}
       MVD_SSH_PORT: ${{ secrets.MVD_SSH_PORT }}
       MVD_SSH_USER: ${{ secrets.MVD_SSH_USER }}
@@ -55,7 +61,7 @@ jobs:
           set -euo pipefail
           bash scripts/reg-preflight.sh preflight
           bash scripts/reg-preflight.sh installed-preview "$BASELINE" > "$RUNNER_TEMP/mvd-baseline.json"
-          php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if (($a["baseline"]??null)!==$argv[2] || ($a["table_count"]??null)!==29 || ($a["pending"]??null)!==[] || ($a["backup_required"]??null)!==true) exit(1); echo "Installed inventory verified",PHP_EOL;' "$RUNNER_TEMP/mvd-baseline.json" "$BASELINE"
+          php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if (($a["baseline"]??null)!==$argv[2] || ($a["table_count"]??null)!==29 || ($a["pending"]??null)!==($argv[3]==="true"?["mvd/004_student_connections"]:[]) || ($a["backup_required"]??null)!==true) exit(1); echo "Installed inventory verified",PHP_EOL;' "$RUNNER_TEMP/mvd-baseline.json" "$BASELINE" "$APPLY_MIGRATION_004"
       - name: Verify and package exact main revision
         if: steps.installed.outputs.changed == 'true'
         id: package
@@ -71,12 +77,12 @@ jobs:
           tar --null -T "$RUNNER_TEMP/mvd-files" -czf "$RUNNER_TEMP/mvd-release/bundle.tar.gz"
           (cd "$RUNNER_TEMP/mvd-release" && sha256sum release.json baseline.json bundle.tar.gz > SHA256SUMS)
           echo "digest=$(sha256sum "$RUNNER_TEMP/mvd-release/SHA256SUMS" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
-      - name: Publish verified code and keep rollback backup
+      - name: Publish verified release and keep rollback backup
         if: steps.installed.outputs.changed == 'true'
         env:
           BASELINE: ${{ steps.installed.outputs.baseline }}
           DIGEST: ${{ steps.package.outputs.digest }}
-        run: bash scripts/reg-installed-apply.sh "$RUNNER_TEMP/mvd-release" "$GITHUB_SHA" "$BASELINE" "$DIGEST"
+        run: bash scripts/reg-installed-apply.sh "$RUNNER_TEMP/mvd-release" "$GITHUB_SHA" "$BASELINE" "$DIGEST" "$APPLY_MIGRATION_004"
       - name: Verify installed version and inventory
         if: steps.installed.outputs.changed == 'true'
         run: |

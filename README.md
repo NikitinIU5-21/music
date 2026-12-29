@@ -67,5 +67,5 @@ GitHub Actions запускает `node scripts/check-virtual-piano.mjs` при 
 
 ### Блок «Ученики»: редактирование и приглашения
 Кандидат следующего вертикального релиза — [описание и приёмка](docs/teacher-students.md).
-Предусмотрена миграция `mvd/004_student_connections`, без изменения Shared Platform.
+Предусмотрена миграция `mvd/004_student_connections`, без изменения Shared Platform. Для её публикации используем явный флажок `apply_migration_004` существующего [Installed Apply](docs/reg-installed-apply.md), который требует проверенную резервную копию БД. Обычный кодовый режим остаётся по умолчанию.
 Production Apply выполняется только после отдельного согласования.
