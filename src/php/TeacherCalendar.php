@@ -166,4 +166,39 @@ final class TeacherCalendar
             return $week;
         });
     }
+
+    public static function validateExceptions(mixed $items):array
+    {
+        if(!is_array($items)||!array_is_list($items)||count($items)>100)throw new \InvalidArgumentException('Invalid exceptions');
+        $out=[];
+        foreach($items as $item){
+            if(!is_array($item))throw new \InvalidArgumentException('Invalid exception');
+            $date=self::date($item['date']??null)->format('Y-m-d');
+            $start=$item['start']??null;$end=$item['end']??null;
+            if($start!==null||$end!==null){
+                foreach([$start,$end] as $t)if(!is_string($t)||!preg_match('/\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z/D',$t))throw new \InvalidArgumentException('Invalid time');
+                if($start >= $end)throw new \InvalidArgumentException('Invalid interval');
+            }
+            $out[]=['date'=>$date,'start'=>$start,'end'=>$end];
+        }
+        usort($out,static fn($a,$b)=>[$a['date'],$a['start']??'00:00']<=>[$b['date'],$b['start']??'00:00']);
+        return $out;
+    }
+    public function exceptions():array
+    {
+        $q=$this->pdo->prepare("SELECT calendar_exceptions FROM mvd_registration_profiles WHERE application_id=? AND subject_id=? AND requested_role='teacher'");
+        $q->execute([$this->app,$this->teacher]);
+        $v=$q->fetchColumn();
+        if($v===false)throw new \DomainException('teacher_required');
+        return $v===null?[]:self::validateExceptions(json_decode($v,true,512,JSON_THROW_ON_ERROR));
+    }
+    public function saveExceptions(mixed $items):array
+    {
+        $items=self::validateExceptions($items);
+        return $this->mutate(function()use($items):array{
+            $q=$this->pdo->prepare("UPDATE mvd_registration_profiles SET calendar_exceptions=? WHERE application_id=? AND subject_id=? AND requested_role='teacher'");
+            $q->execute([json_encode($items,JSON_THROW_ON_ERROR),$this->app,$this->teacher]);
+            return $items;
+        });
+    }
 }
