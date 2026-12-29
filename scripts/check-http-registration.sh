@@ -43,6 +43,8 @@ post 401 '{"action":"consent_history"}'
 post 401 '{"action":"export_personal_data"}'
 post 401 '{"action":"request_account_deletion","confirmed":true}'
 post 401 '{"action":"students_list"}'
+post 401 '{"action":"student_connections"}'
+post 401 '{"action":"students_update"}'
 post 401 '{"action":"calendar_list","from":"2027-01-04"}'
 post 401 '{"action":"calendar_move","id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","date":"2030-01-07","time":"10:00","duration":60}'
 post 401 '{"action":"calendar_cancel","id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","confirmed":true}'
@@ -146,6 +148,9 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   get
   jq -e '.scope=="authenticated"' "$tmp/state" >/dev/null
   post 403 '{"action":"students_list"}'
+  post 403 '{"action":"students_update"}'
+  post 200 '{"action":"student_connections"}'
+  student_account_id=$(jq -er '.accountId' "$tmp/response")
   post 403 '{"action":"calendar_list","from":"2027-01-04"}'
   post 403 '{"action":"calendar_move","id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","date":"2030-01-07","time":"10:00","duration":60}'
   post 403 '{"action":"calendar_cancel","id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","confirmed":true}'
@@ -255,6 +260,25 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   jq -e '.lessons|length==3 and all(.status=="cancelled")' "$tmp/response" >/dev/null
   post 404 "$booking"
   echo 'HTTP teacher calendar lifecycle passed'
+  post 200 "$(jq -nc --arg id "$student_id" '{action:"students_restore",id:$id}')"
+  post 200 "$(jq -nc --arg id "$student_id" '{action:"students_update",id:$id,firstName:"Updated",lastName:"Fixture",phone:"+12025550123",email:"card@example.test",note:"Fixture note"}')"
+  jq -e --arg id "$student_id" '.students[0].id==$id and .students[0].firstName=="Updated" and .students[0].note=="Fixture note"' "$tmp/response" >/dev/null
+  post 200 "$(jq -nc --arg id "$student_id" '{action:"students_invite",id:$id}')"
+  old_code=$(jq -er '.invitation.code' "$tmp/response")
+  post 200 "$(jq -nc --arg id "$student_id" --arg account "$student_account_id" '{action:"students_invite_id",id:$id,accountId:$account}')"
+  jq -e '.students[0].invitationStatus=="targeted"' "$tmp/response" >/dev/null
+  post 200 '{"action":"logout"}'
+  get
+  post 200 "$(jq -c '.password="synthetic-new-pass-456"' <<<"$login")"
+  get
+  post 409 "$(jq -nc --arg code "$old_code" '{action:"student_invite_preview",code:$code}')"
+  post 200 '{"action":"student_connections"}'
+  jq -e --arg id "$student_id" '.connections|any(.id==$id and .status=="pending")' "$tmp/response" >/dev/null
+  post 400 "$(jq -nc --arg id "$student_id" '{action:"student_invite_accept",id:$id,confirmed:false}')"
+  post 200 "$(jq -nc --arg id "$student_id" '{action:"student_invite_accept",id:$id,confirmed:true}')"
+  jq -e --arg id "$student_id" '.connections|any(.id==$id and .status=="connected")' "$tmp/response" >/dev/null
+  post 409 "$(jq -nc --arg id "$student_id" '{action:"student_invite_accept",id:$id,confirmed:true}')"
+  echo 'HTTP student invitation confirmation passed'
 
   post 200 '{"action":"logout"}'
   rm "$MVD_TEST_DELIVERY_DIR/enable-email-link" "$MVD_TEST_DELIVERY_DIR/disable-delivery"

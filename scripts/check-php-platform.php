@@ -22,6 +22,7 @@ echo "PHP/MySQL platform smoke passed\n";
 $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/001_registration_profile.sql'));
 $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/002_teacher_students.sql'));
 $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/003_teacher_lessons.sql'));
+$pdo->exec(file_get_contents(__DIR__.'/../database/mysql/004_student_connections.sql'));
 $documents=['terms'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic terms')],
     'personal_data_consent'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic consent')]];
 $choices=['terms'=>['accepted'=>true,'version'=>'test-v1'],'personal_data_consent'=>['accepted'=>true,'version'=>'test-v1']];
@@ -42,12 +43,12 @@ $check=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE
 $check->execute(['myvocaldiary',$registered['subjectId']]);
 if($check->fetchColumn()!=='teacher')throw new RuntimeException('Role mismatch');
 // Student cards are application- and teacher-scoped. Synthetic IDs only.
-$students=new \MyVocalDiary\TeacherStudents($pdo,'myvocaldiary',$registered['subjectId']);
+$students=new \MyVocalDiary\TeacherStudents($pdo,'myvocaldiary',$registered['subjectId'],$testContactEncryptionKey);
 $other=new \MyVocalDiary\TeacherStudents($pdo,'myvocaldiary','unrelated-teacher');
 if(!$students->isTeacher()||$other->isTeacher()||$students->list()!==[])throw new RuntimeException('Teacher card scope mismatch');
 $studentId=$students->create('Анна','Иванова');
 $cards=$students->list();
-if(count($cards)!==1||$cards[0]!==['id'=>$studentId,'firstName'=>'Анна','lastName'=>'Иванова','active'=>true])throw new RuntimeException('Student card mismatch');
+if(count($cards)!==1||$cards[0]!==['id'=>$studentId,'firstName'=>'Анна','lastName'=>'Иванова','active'=>true,'phone'=>'','email'=>'','note'=>'','connected'=>false,'invitationExpiresAt'=>null,'invitationStatus'=>'none'])throw new RuntimeException('Student card mismatch');
 if($other->list()!==[]||$other->setActive($studentId,false))throw new RuntimeException('Cross-teacher access');
 $otherApp=new \MyVocalDiary\TeacherStudents($pdo,'outside-app',$registered['subjectId']);
 if($otherApp->list()!==[]||$otherApp->setActive($studentId,false))throw new RuntimeException('Cross-application access');
@@ -83,6 +84,46 @@ $students->setActive($studentId,true);
 $calendar->create($studentId,$day,'10:00',60);
 if(count($calendar->list($day)['lessons'])!==3)throw new RuntimeException('Cancelled lesson still blocks schedule');
 echo "TEACHER_CALENDAR_TEST_OK\n";
+
+// Invitations, update, reissue/revoke, expiry, ownership, no duplicate and ID confirmation.
+$recipient=$product->begin($newRegistrationInput(array_replace($input,['role'=>'student'])),'synthetic-source')['subjectId'];
+$recipient2=$product->begin($newRegistrationInput(array_replace($input,['role'=>'student'])),'synthetic-source')['subjectId'];
+$issuer=new \MyVocalDiary\StudentConnections($pdo,'myvocaldiary',$registered['subjectId']);
+$receiver=new \MyVocalDiary\StudentConnections($pdo,'myvocaldiary',$recipient);
+$receiver2=new \MyVocalDiary\StudentConnections($pdo,'myvocaldiary',$recipient2);
+$foreign=new \MyVocalDiary\StudentConnections($pdo,'myvocaldiary','unrelated-teacher');
+if(!$students->update($studentId,'Анна','Петрова','+7 123 456 78 90','fixture@example.test','Тест')||
+    $other->update($studentId,'Чужое','Имя','','','')||
+    $students->list()[0]['lastName']!=='Петрова'||
+    $calendar->list($day)['lessons'][0]['studentName']!=='Анна Петрова')throw new RuntimeException('Student update/scope mismatch');
+$raw=$pdo->query("SELECT phone,email,teacher_note FROM mvd_teacher_students WHERE student_id=".$pdo->quote($studentId))->fetch(\PDO::FETCH_ASSOC);
+if(str_contains($raw['email'],'fixture@example.test')||str_contains($raw['teacher_note'],'Тест')||$students->list()[0]['email']!=='fixture@example.test')throw new RuntimeException('Student contact encryption mismatch');
+$assertDomain(fn()=>$foreign->issue($studentId),'student_not_found');
+$first=$issuer->issue($studentId);
+if($first['expiresAt']<time()+604795||!preg_match('/^[a-f0-9]{24}$/D',$first['code']))throw new RuntimeException('Invalid invitation');
+$second=$issuer->issue($studentId);
+$assertDomain(fn()=>$receiver->preview($first['code']),'invitation_unavailable');
+$issuer->revoke($studentId);
+$assertDomain(fn()=>$receiver->preview($second['code']),'invitation_unavailable');
+$expired=$issuer->issue($studentId);
+$pdo->prepare('UPDATE mvd_teacher_students SET invitation_expires_at=? WHERE application_id=? AND student_id=?')->execute([time()-1,'myvocaldiary',$studentId]);
+$assertDomain(fn()=>$receiver->accept($expired['code'],null),'invitation_unavailable');
+$valid=$issuer->issue($studentId);
+if($receiver->preview($valid['code'])['id']!==$studentId)throw new RuntimeException('Wrong invitation card');
+$receiver->accept($valid['code'],null);
+$assertDomain(fn()=>$receiver2->accept($valid['code'],null),'invitation_unavailable');
+if(!$students->list()[0]['connected']||$receiver->connections()['connections'][0]['status']!=='connected')throw new RuntimeException('Connection missing');
+$secondCard=$students->create('Другой','Ученик');
+$assertDomain(fn()=>$issuer->issue($secondCard,$recipient),'account_already_connected');
+$issuer->issue($secondCard,$recipient2);
+$assertDomain(fn()=>$receiver->accept(null,$secondCard),'invitation_unavailable');
+if($receiver2->connections()['connections'][0]['status']!=='pending')throw new RuntimeException('Targeted invitation missing');
+$receiver2->accept(null,$secondCard);
+if($receiver2->connections()['connections'][0]['status']!=='connected')throw new RuntimeException('Targeted acceptance missing');
+$third=$students->create('Третий','Ученик');$disabled=$issuer->issue($third);
+$students->setActive($third,false);$students->setActive($third,true);
+$assertDomain(fn()=>$receiver->accept($disabled['code'],null),'invitation_unavailable');
+echo "STUDENT_CONNECTIONS_TEST_OK\n";
 
 
 $platformConsents=(new \SharedPlatform\Consent\ConsentService($pdo,'myvocaldiary'))->status($registered['subjectId']);
@@ -227,6 +268,11 @@ $subject=$phonePending['subjectId'];
 $secondTeacher=new \MyVocalDiary\TeacherStudents($pdo,'myvocaldiary',$subject);
 if(!$secondTeacher->isTeacher()||$secondTeacher->list()!==[]||$secondTeacher->setActive($studentId,false))throw new RuntimeException('Other teacher can access card');
 $secondTeacher->create('Мария','Иванова');
+// Link the account being erased to an independent teacher card as well.
+$issuer->issue($third,$subject);
+(new \MyVocalDiary\StudentConnections($pdo,'myvocaldiary',$subject))->accept(null,$third);
+$preservedIds=array_column($students->list(),'id');
+
 
 $scope=['applicationId'=>'myvocaldiary','subjectId'=>$subject,'requestId'=>bin2hex(random_bytes(32))];
 $export=\MyVocalDiary\PersonalExport::build($pdo,$config,$subject);
@@ -239,7 +285,12 @@ if($denied->run($subject,$scope['requestId']))throw new RuntimeException('Policy
 $worker=new \MyVocalDiary\AccountErasure($pdo,'myvocaldiary',static fn()=>true);
 if($worker->run($subject,str_repeat('0',64)))throw new RuntimeException('Wrong request accepted');
 if(!$worker->run($subject,$scope['requestId']))throw new RuntimeException('Erasure failed');
-if($secondTeacher->list()!==[]||count($students->list())!==1)throw new RuntimeException('Card erasure scoping failed');
+$afterErasure=$students->list();
+if($secondTeacher->list()!==[]||array_column($afterErasure,'id')!==$preservedIds)throw new RuntimeException('Card erasure scoping failed');
+foreach($afterErasure as $card){
+    if($card['id']===$third&&$card['connected'])throw new RuntimeException('Erased account remains linked');
+    if($card['id']!==$third&&!$card['connected'])throw new RuntimeException('Unrelated connection erased');
+}
 foreach(['shared_auth_accounts','shared_consent_events','mvd_registration_profiles','shared_auth_contacts','shared_auth_onboarding_sessions'] as $table){
     $q=$pdo->prepare("SELECT COUNT(*) FROM $table WHERE application_id=? AND subject_id=?");
     $q->execute(['myvocaldiary',$subject]);

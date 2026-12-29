@@ -25,6 +25,11 @@ final class AccountErasure
         $final=new \SharedPlatform\Auth\PdoAccountLifecycleStore($this->pdo,
             function(array $s,\PDO $pdo)use($guard):bool{
                 if(!$guard($s,$pdo))return false;
+                // Clear incoming references while preserving teachers' independent cards and lesson history.
+                $q=$pdo->prepare('UPDATE mvd_teacher_students SET linked_subject_id=NULL WHERE application_id=? AND linked_subject_id=?');
+                $q->execute([$s['applicationId'],$s['subjectId']]);
+                $q=$pdo->prepare('UPDATE mvd_teacher_students SET invited_subject_id=NULL,invitation_hash=NULL,invitation_expires_at=0 WHERE application_id=? AND invited_subject_id=?');
+                $q->execute([$s['applicationId'],$s['subjectId']]);
                 $q=$pdo->prepare('DELETE FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
                 $q->execute([$s['applicationId'],$s['subjectId']]);
                 $q=$pdo->prepare('DELETE FROM shared_auth_onboarding_sessions WHERE application_id=? AND subject_id=?');

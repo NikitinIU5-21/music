@@ -36,6 +36,6 @@ final class PersonalExport
             if($recipient===null)throw new \RuntimeException('Telegram binding unavailable');
             $telegram[]=['botId'=>(string)$binding['bot_id'],'chatId'=>$recipient,'linkedAt'=>(int)$binding['linked_at']];
         }
-        return ['telegramBindings'=>$telegram,'schemaVersion'=>2,'exportedAt'=>time(),'auth'=>$data,'role'=>$role,'consentHistory'=>$events];
+        return ['studentConnections'=>(new StudentConnections($pdo,$app,$subject))->connections(),'telegramBindings'=>$telegram,'schemaVersion'=>2,'exportedAt'=>time(),'auth'=>$data,'role'=>$role,'consentHistory'=>$events];
     }
 }

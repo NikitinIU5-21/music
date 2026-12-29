@@ -104,6 +104,7 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
 #disableConfirmModal{z-index:30}
 
 .nav button:disabled{opacity:.5;cursor:default}.student-row:focus-visible{outline:2px solid var(--purple)}
+[hidden]{display:none!important}.profile-section textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit;resize:vertical}.invite-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.invite-qr{display:block;max-width:100%;height:auto;margin:10px auto;image-rendering:pixelated}.invite-value{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit}.profile-section input{min-width:0}
 </style></head><body><div class="app"><aside class="sidebar">
  <div class="brand"><div class="logo">♫</div><span>MyVocalDiary</span></div>
  <div class="teacher"><div class="avatar" id="teacherAvatar"></div><div><b id="teacherName"></b><small>Преподаватель</small></div></div>
@@ -150,7 +151,20 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
  </div>
  <div class="profile-section"><b>Заметки преподавателя</b><p id="profileNote" class="profile-note">Пока нет заметок.</p></div>
  <div class="profile-section"><b>История и расписание</b><p class="profile-note">Занятия доступны в календаре. История по ученику появится в следующем релизе.</p></div>
- <div class="profile-actions"><button class="btn danger" id="disableStudent">Отключить ученика</button><button class="btn primary" id="restoreStudent" style="display:none">Возобновить сотрудничество</button></div>
+ <div class="profile-section" id="editPanel" hidden><b>Редактирование карточки</b>
+ <div class="formgrid"><div class="field"><label for="editFirst">Имя</label><input id="editFirst" maxlength="60"></div><div class="field"><label for="editLast">Фамилия</label><input id="editLast" maxlength="60"></div></div>
+ <div class="formgrid"><div class="field"><label for="editPhone">Телефон</label><input id="editPhone" type="tel" maxlength="32"></div><div class="field"><label for="editEmail">Почта</label><input id="editEmail" type="email" maxlength="254"></div></div>
+ <div class="field"><label for="editNote">Заметки преподавателя</label><textarea id="editNote" maxlength="2000" rows="3"></textarea></div>
+ <div class="profile-actions"><button class="btn" id="editCancel">Отмена</button><button class="btn primary" id="editSave">Сохранить</button></div></div>
+ <div class="profile-section" id="invitePanel"><b>Приглашение ученика</b><p id="inviteStatus" class="profile-note"></p>
+ <div id="inviteActions" class="invite-controls"><button class="btn primary" id="issueInvite">Создать приглашение</button><button class="btn" id="revokeInvite">Аннулировать</button></div>
+ <div id="inviteResult" hidden><div class="field"><label for="inviteLink">Ссылка приглашения</label><input class="invite-value" id="inviteLink" readonly></div>
+ <div class="field"><label for="inviteCode">Код приглашения</label><input class="invite-value" id="inviteCode" readonly></div>
+ <canvas id="inviteQr" class="invite-qr" role="img" aria-label="QR-код приглашения"></canvas>
+ <div class="invite-controls"><button class="btn" id="copyLink">Копировать ссылку</button><button class="btn" id="copyCode">Копировать код</button><button class="btn" id="shareInvite">Отправить</button></div></div>
+ <div id="targetInvite"><div class="field"><label for="targetAccount">ID существующего аккаунта</label><input id="targetAccount" maxlength="256" placeholder="ID из кабинета ученика"></div><div class="invite-controls"><button class="btn" id="inviteById">Отправить приглашение по ID</button></div></div>
+ <p id="profileMessage" role="status" aria-live="polite"></p></div>
+ <div class="profile-actions"><button class="btn" id="editStudent">Редактировать</button><button class="btn danger" id="disableStudent">Отключить ученика</button><button class="btn primary" id="restoreStudent" style="display:none">Возобновить сотрудничество</button></div>
 </div></div>
 
 <script type="module">
@@ -165,15 +179,15 @@ const status=value=>text('studentsStatus',value);
 const visible=(id,show)=>$(id).classList.toggle('show',show);
 const full=x=>x.firstName+' '+x.lastName;
 const initials=x=>Array.from(x.firstName)[0]+Array.from(x.lastName)[0];
-const label=x=>x.active?'Карточка без аккаунта':'Сотрудничество отключено';
+const label=x=>!x.active?'Сотрудничество отключено':x.connected?'Аккаунт подключён':'Карточка без аккаунта';
 const element=(tag,cls,value)=>{const e=document.createElement(tag);e.className=cls;e.textContent=value;return e;};
 function render(){
     const query=$('studentSearch').value.trim().toLocaleLowerCase('ru');
     if(!ready)return;
     const filter=$('studentStatusFilter').value;
     const active=students.filter(x=>x.active);
-    text('studentsTotal',students.length);text('studentsConnected',0);
-    text('studentsNoAccount',active.length);text('navStudentsCount',active.length||'');
+    text('studentsTotal',students.length);text('studentsConnected',students.filter(x=>x.connected).length);
+    text('studentsNoAccount',students.filter(x=>!x.connected).length);text('navStudentsCount',active.length||'');
     const root=$('studentList');root.replaceChildren();
     const filtered=students.filter(x=>full(x).toLocaleLowerCase('ru').includes(query)&&(filter==='all'||(filter==='active'?x.active:!x.active)));
     if(!filtered.length){root.append(element('div','panel student-empty',students.length?'По выбранному фильтру учеников нет.':'Пока учеников нет. Добавьте первую карточку.'));return;}
@@ -182,28 +196,46 @@ function render(){
         row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label',full(x));
         const main=element('div','student-row-main','');
         main.append(element('div','student-name',full(x)),element('div','student-sub',label(x)));
-        row.append(element('div','student-avatar',initials(x)),main,element('span','tag gray',x.active?'Без аккаунта':'Отключён'),element('span','muted','›'));
+        row.append(element('div','student-avatar',initials(x)),main,element('span','tag '+(x.active&&x.connected?'green':'gray'),!x.active?'Отключён':x.connected?'Подключён':'Без аккаунта'),element('span','muted','›'));
         row.onclick=()=>openProfile(x.id);
         row.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openProfile(x.id);}};
         root.append(row);
     }
 }
-function openProfile(id){
-    if(busy)return;
-    const x=students.find(s=>s.id===id);if(!x)return;
-    selected=id;
+function refreshProfile(){
+    const x=students.find(s=>s.id===selected);if(!x)return;
     text('profileAvatar',initials(x));text('profileName',full(x));text('profileStatus',label(x));
+    text('profilePhone',x.phone||'Не указан');text('profileEmail',x.email||'Не указана');text('profileNote',x.note||'Пока нет заметок.');
+    text('profileAccount',x.connected?'Подключён':'Без аккаунта');
     $('disableStudent').style.display=x.active?'inline-flex':'none';
     $('restoreStudent').style.display=x.active?'none':'inline-flex';
-    visible('studentProfileModal',true);
+    const current=(x.invitationStatus==='issued'||x.invitationStatus==='targeted')&&x.invitationExpiresAt*1000>Date.now();
+    const available=x.active&&!x.connected;
+    $('inviteActions').hidden=!available;$('targetInvite').hidden=!available;
+    $('issueInvite').textContent=current?'Выпустить заново':'Создать приглашение';
+    $('revokeInvite').hidden=!current;
+    text('inviteStatus',x.connected?'Аккаунт подключён.':!x.active?'Ученик отключён.':current?
+      (x.invitationStatus==='targeted'?'Ожидает подтверждения ученика. ':'Приглашение создано. ')+
+      'Действует до '+new Date(x.invitationExpiresAt*1000).toLocaleString('ru-RU'):
+      x.invitationStatus==='revoked'?'Приглашение аннулировано.':x.invitationExpiresAt?'Срок приглашения истёк.':'Приглашение не создано.');
+    if(!current||!available)clearInvite();
 }
-function closeProfile(){if(!busy){visible('studentProfileModal',false);selected=null;}}
+function clearInvite(){
+    $('inviteResult').hidden=true;$('inviteCode').value='';$('inviteLink').value='';$('inviteQr').width=0;
+}
+function openProfile(id){
+    if(busy)return;
+    if(!students.some(s=>s.id===id))return;
+    selected=id;clearInvite();$('editPanel').hidden=true;$('targetAccount').value='';text('profileMessage','');
+    refreshProfile();visible('studentProfileModal',true);
+}
+function closeProfile(){if(!busy){clearInvite();visible('studentProfileModal',false);selected=null;}}
 async function run(task){
     if(!ready||busy)return;
     busy=true;
-    const buttons=['addStudent','studentSave','disableConfirmApply','restoreStudent','disableStudent','profileClose','disableBack','studentModalClose'];
+    const buttons=['addStudent','studentSave','disableConfirmApply','restoreStudent','disableStudent','profileClose','disableBack','studentModalClose','editStudent','editSave','editCancel','issueInvite','revokeInvite','inviteById','copyLink','copyCode','shareInvite'];
     buttons.forEach(id=>$(id).disabled=true);
-    try{await task();}catch(e){const message=e.message||'Не удалось выполнить операцию.';status(message);if($('studentModal').classList.contains('show'))text('studentFormError',message);}
+    try{await task();}catch(e){const message=e.message||'Не удалось выполнить операцию.';status(message);if($('studentProfileModal').classList.contains('show'))text('profileMessage',message);if($('studentModal').classList.contains('show'))text('studentFormError',message);}
     finally{busy=false;buttons.forEach(id=>$(id).disabled=false);}
 }
 $('studentSearch').oninput=render;$('studentStatusFilter').onchange=render;
@@ -215,6 +247,88 @@ $('studentSave').onclick=()=>run(async()=>{
     students=await client.students('students_create',{firstName,lastName});
     visible('studentModal',false);render();status('Карточка ученика создана.');
 });
+// QR version 4-L, byte mode, mask 0. ASCII invitation URLs only (max 78 bytes).
+// Fixed version keeps this dependency-free and never sends invitation secrets to a third party.
+function invitationMatrix(value){
+    const bytes=Array.from(new TextEncoder().encode(value));
+    if(bytes.length>78)throw new Error('Ссылка слишком длинная для QR-кода.');
+    const bits=[];
+    const put=(n,k)=>{for(let i=k-1;i>=0;i--)bits.push((n>>>i)&1);};
+    put(4,4);put(bytes.length,8);for(const b of bytes)put(b,8);
+    put(0,Math.min(4,640-bits.length));while(bits.length%8)bits.push(0);
+    const data=[];for(let i=0;i<bits.length;i+=8)data.push(bits.slice(i,i+8).reduce((a,b)=>(a<<1)|b,0));
+    for(let i=0;data.length<80;i++)data.push(i%2?17:236);
+    const mul=(a,b)=>{let r=0;while(b){if(b&1)r^=a;b>>>=1;a<<=1;if(a&256)a^=285;}return r;};
+    let gen=[1],root=1;
+    for(let i=0;i<20;i++){const next=Array(gen.length+1).fill(0);gen.forEach((v,j)=>{next[j]^=v;next[j+1]^=mul(v,root);});gen=next;root=mul(root,2);}
+    const rem=[...data,...Array(20).fill(0)];
+    for(let i=0;i<80;i++){const x=rem[i];for(let j=0;j<gen.length;j++)rem[i+j]^=mul(gen[j],x);}
+    const payload=[...data,...rem.slice(80)].flatMap(b=>Array.from({length:8},(_,i)=>(b>>>(7-i))&1));
+    const n=33,m=Array.from({length:n},()=>Array(n).fill(null));
+    const set=(x,y,v)=>{if(x>=0&&y>=0&&x<n&&y<n)m[y][x]=Number(v);};
+    const finder=(cx,cy)=>{for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++){const d=Math.max(Math.abs(x),Math.abs(y));set(cx+x,cy+y,d!==2&&d!==4);}};
+    finder(3,3);finder(n-4,3);finder(3,n-4);
+    for(let i=8;i<n-8;i++){set(i,6,i%2===0);set(6,i,i%2===0);}
+    for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++)set(26+x,26+y,Math.max(Math.abs(x),Math.abs(y))!==1);
+    const fmt=0x77c4,bit=i=>(fmt>>>i)&1;
+    for(let i=0;i<=5;i++)set(8,i,bit(i));
+    set(8,7,bit(6));set(8,8,bit(7));set(7,8,bit(8));
+    for(let i=9;i<15;i++)set(14-i,8,bit(i));
+    for(let i=0;i<8;i++)set(n-1-i,8,bit(i));
+    for(let i=8;i<15;i++)set(8,n-15+i,bit(i));
+    set(8,n-8,1);
+    let pos=0,up=true;
+    for(let right=n-1;right>=1;right-=2){
+        if(right===6)right--;
+        for(let i=0;i<n;i++){const y=up?n-1-i:i;for(let j=0;j<2;j++){const x=right-j;if(m[y][x]===null)set(x,y,(payload[pos++]||0)^((x+y)%2===0?1:0));}}
+        up=!up;
+    }
+    return m;
+}
+function drawInvitationQr(canvas,value){
+    const m=invitationMatrix(value),scale=5,quiet=4;
+    canvas.width=canvas.height=(m.length+quiet*2)*scale;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#000';
+    m.forEach((row,y)=>row.forEach((v,x)=>{if(v)ctx.fillRect((x+quiet)*scale,(y+quiet)*scale,scale,scale);}));
+}
+
+$('editStudent').onclick=()=>{
+    const x=students.find(s=>s.id===selected);if(!x)return;
+    for(const [id,value] of [['editFirst',x.firstName],['editLast',x.lastName],['editPhone',x.phone],['editEmail',x.email],['editNote',x.note]])$(id).value=value||'';
+    $('editPanel').hidden=false;$('editFirst').focus();
+};
+$('editCancel').onclick=()=>{$('editPanel').hidden=true;};
+$('editSave').onclick=()=>run(async()=>{
+    students=await client.students('students_update',{id:selected,firstName:$('editFirst').value,lastName:$('editLast').value,phone:$('editPhone').value,email:$('editEmail').value,note:$('editNote').value});
+    $('editPanel').hidden=true;render();refreshProfile();text('profileMessage','Изменения сохранены.');
+});
+async function issue(target=null){
+    if(!$('revokeInvite').hidden&&!window.confirm('Аннулировать старое приглашение и выпустить новое?'))return;
+    const result=await client.studentConnection(target===null?'students_invite':'students_invite_id',{id:selected,accountId:target});
+    students=result.students;clearInvite();render();refreshProfile();
+    if(result.invitation.code){
+        const code=result.invitation.code,url=new URL('./',location.href);url.hash='invite='+code;
+        $('inviteLink').value=url.href;$('inviteCode').value=code;drawInvitationQr($('inviteQr'),url.href);$('inviteResult').hidden=false;
+        text('profileMessage','Скопируйте или отправьте приглашение. После закрытия карточки код не показывается — можно выпустить новый.');
+    }else{text('profileMessage','Приглашение отправлено в кабинет ученика.');$('targetAccount').value='';}
+}
+$('issueInvite').onclick=()=>run(()=>issue());
+$('inviteById').onclick=()=>run(async()=>{const id=$('targetAccount').value.trim();if(!id)throw new Error('Введите ID аккаунта.');await issue(id);});
+$('revokeInvite').onclick=()=>run(async()=>{
+    if(!window.confirm('Аннулировать приглашение?'))return;
+    const result=await client.studentConnection('students_revoke_invite',{id:selected});students=result.students;clearInvite();render();refreshProfile();text('profileMessage','Приглашение аннулировано.');
+});
+async function copyInvite(id){
+    const field=$(id);if(!field.value)return;
+    if(navigator.clipboard){await navigator.clipboard.writeText(field.value);text('profileMessage','Скопировано.');}
+    else{field.focus();field.select();text('profileMessage','Скопируйте выделенный текст.');}
+}
+$('copyLink').onclick=()=>run(()=>copyInvite('inviteLink'));
+$('copyCode').onclick=()=>run(()=>copyInvite('inviteCode'));
+$('shareInvite').onclick=()=>run(async()=>{
+    if(navigator.share){try{await navigator.share({title:'MyVocalDiary',url:$('inviteLink').value});}catch(e){if(e.name!=='AbortError')throw e;}}
+    else await copyInvite('inviteLink');
+});
 $('profileClose').onclick=closeProfile;
 $('disableStudent').onclick=()=>{
     const x=students.find(s=>s.id===selected);if(!x)return;
@@ -224,7 +338,7 @@ $('disableStudent').onclick=()=>{
 $('disableBack').onclick=()=>visible('disableConfirmModal',false);
 $('disableConfirmApply').onclick=()=>run(async()=>{
     students=await client.students('students_disable',{id:selected,confirmed:true});
-    visible('disableConfirmModal',false);visible('studentProfileModal',false);selected=null;
+    clearInvite();visible('disableConfirmModal',false);visible('studentProfileModal',false);selected=null;
     render();status('Ученик отключён.');
 });
 $('restoreStudent').onclick=()=>run(async()=>{
