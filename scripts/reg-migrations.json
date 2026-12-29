@@ -81,6 +81,10 @@
     {
       "id": "mvd/004_student_connections",
       "path": "database/mysql/004_student_connections.sql"
+    },
+    {
+      "id": "mvd/005_teacher_week",
+      "path": "database/mysql/005_teacher_week.sql"
     }
   ]
 }

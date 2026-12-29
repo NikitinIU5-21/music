@@ -120,4 +120,50 @@ final class TeacherCalendar
         $q=$this->pdo->prepare("UPDATE mvd_teacher_lessons SET status='cancelled' WHERE application_id=? AND teacher_subject_id=? AND student_id=? AND status='scheduled' AND starts_at>?");
         $q->execute([$this->app,$this->teacher,$student,self::now()->format('Y-m-d H:i:s')]);
     }
+
+    public static function validateWeek(mixed $week):array
+    {
+        if(!is_array($week)||!array_is_list($week)||count($week)!==7)throw new \InvalidArgumentException('Invalid week');
+        foreach($week as &$day){
+            if(!is_array($day)||!array_is_list($day)||count($day)>48)throw new \InvalidArgumentException('Invalid day');
+            foreach($day as $range){
+                if(!is_array($range)||!in_array($range['type']??null,['available','unavailable'],true))throw new \InvalidArgumentException('Invalid range');
+                foreach(['start','end'] as $key){
+                    if(!is_string($range[$key]??null)||!preg_match('/\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z/D',$range[$key]))throw new \InvalidArgumentException('Invalid time');
+                }
+                if($range['start'] >= $range['end'])throw new \InvalidArgumentException('Invalid interval');
+            }
+            usort($day,static fn($a,$b)=>strcmp($a['start'],$b['start']));
+            $end='00:00';
+            foreach($day as $range){
+                if($range['start']<$end)throw new \InvalidArgumentException('Overlapping intervals');
+                $end=$range['end'];
+            }
+            $day=array_map(static fn($r)=>['start'=>$r['start'],'end'=>$r['end'],'type'=>$r['type']],$day);
+        }
+        unset($day);
+        return $week;
+    }
+    public static function validateSchedule(mixed $value):array
+    {
+        if(!is_array($value)||!in_array($value['duration']??null,[45,60,90],true)||!in_array($value['horizon']??null,[7,14,30,60,90],true))throw new \InvalidArgumentException('Invalid schedule settings');
+        return ['days'=>self::validateWeek($value['days']??null),'duration'=>$value['duration'],'horizon'=>$value['horizon']];
+    }
+    public function typicalWeek():array
+    {
+        $q=$this->pdo->prepare("SELECT typical_week FROM mvd_registration_profiles WHERE application_id=? AND subject_id=? AND requested_role='teacher'");
+        $q->execute([$this->app,$this->teacher]);
+        $value=$q->fetchColumn();
+        if($value===false)throw new \DomainException('teacher_required');
+        return $value===null?['days'=>array_fill(0,7,[]),'duration'=>60,'horizon'=>30]:self::validateSchedule(json_decode($value,true,512,JSON_THROW_ON_ERROR));
+    }
+    public function saveTypicalWeek(mixed $week):array
+    {
+        $week=self::validateSchedule($week);
+        return $this->mutate(function()use($week):array{
+            $q=$this->pdo->prepare("UPDATE mvd_registration_profiles SET typical_week=? WHERE application_id=? AND subject_id=? AND requested_role='teacher'");
+            $q->execute([json_encode($week,JSON_THROW_ON_ERROR),$this->app,$this->teacher]);
+            return $week;
+        });
+    }
 }
