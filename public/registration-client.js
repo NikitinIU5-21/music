@@ -133,7 +133,7 @@ export class RegistrationClient {
     }
     async calendar(action='calendar_list',fields={}) {
         if (!this.#csrf) await this.initialize();
-        if (!['calendar_list','calendar_create','calendar_move','calendar_cancel','calendar_week_get','calendar_week_save'].includes(action)) throw new Error('Недопустимая операция');
+        if (!['calendar_list','calendar_create','calendar_move','calendar_cancel','calendar_week_get','calendar_week_save','calendar_exceptions_get','calendar_exceptions_save'].includes(action)) throw new Error('Недопустимая операция');
         return this.#send({...fields,action});
     }
     async students(action='students_list',fields={}) {

@@ -166,4 +166,55 @@ final class TeacherCalendar
             return $week;
         });
     }
+
+    public static function validateExceptions(mixed $items):array
+    {
+        if(!is_array($items)||!array_is_list($items)||count($items)>100)throw new \InvalidArgumentException('Invalid exceptions');
+        $out=[];$seen=[];
+        foreach($items as $item){
+            if(!is_array($item))throw new \InvalidArgumentException('Invalid exception');
+            $date=self::date($item['date']??null)->format('Y-m-d');
+            if(isset($seen[$date]))throw new \InvalidArgumentException('Duplicate date');
+            $seen[$date]=true;
+            $ranges=$item['ranges']??[];
+            $ranges=self::validateWeek([$ranges,[],[],[],[],[],[]])[0];
+            $out[]=['date'=>$date,'ranges'=>$ranges];
+        }
+        usort($out,static fn($a,$b)=>strcmp($a['date'],$b['date']));
+        return $out;
+    }
+    public static function effectiveRanges(array $schedule,array $items,string $date):array
+    {
+        $day=(int)self::date($date)->format('N')-1;
+        foreach($items as $item)if($item['date']===$date)return $item['ranges'];
+        return $schedule['days'][$day];
+    }
+    public static function isExcluded(array $items,string $date,string $start,string $end):bool
+    {
+        foreach($items as $item){
+            if($item['date']!==$date)continue;
+            foreach($item['ranges'] as $range){
+                if($range['type']==='available'&&$range['start']<=$start&&$range['end']>=$end)return false;
+            }
+            return true;
+        }
+        return false;
+    }
+    public function exceptions():array
+    {
+        $q=$this->pdo->prepare("SELECT calendar_exceptions FROM mvd_registration_profiles WHERE application_id=? AND subject_id=? AND requested_role='teacher'");
+        $q->execute([$this->app,$this->teacher]);
+        $v=$q->fetchColumn();
+        if($v===false)throw new \DomainException('teacher_required');
+        return $v===null?[]:self::validateExceptions(json_decode($v,true,512,JSON_THROW_ON_ERROR));
+    }
+    public function saveExceptions(mixed $items):array
+    {
+        $items=self::validateExceptions($items);
+        return $this->mutate(function()use($items):array{
+            $q=$this->pdo->prepare("UPDATE mvd_registration_profiles SET calendar_exceptions=? WHERE application_id=? AND subject_id=? AND requested_role='teacher'");
+            $q->execute([json_encode($items,JSON_THROW_ON_ERROR),$this->app,$this->teacher]);
+            return $items;
+        });
+    }
 }
