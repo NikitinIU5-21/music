@@ -17,6 +17,12 @@ final class TeacherCalendar
         if(!$d||$d->format('Y-m-d')!==$value)throw new \InvalidArgumentException('Invalid lesson date');
         return $d;
     }
+    public function pendingRequests():array
+    {
+        $q=$this->pdo->prepare("SELECT l.lesson_id,l.student_id,l.starts_at,l.ends_at,s.first_name,s.last_name FROM mvd_teacher_lessons l JOIN mvd_teacher_students s ON s.application_id=l.application_id AND s.teacher_subject_id=l.teacher_subject_id AND s.student_id=l.student_id WHERE l.application_id=? AND l.teacher_subject_id=? AND l.status='pending' ORDER BY l.starts_at,l.lesson_id");
+        $q->execute([$this->app,$this->teacher]);
+        return array_map(static fn($r)=>['id'=>$r['lesson_id'],'studentId'=>$r['student_id'],'studentName'=>$r['first_name'].' '.$r['last_name'],'date'=>substr($r['starts_at'],0,10),'time'=>substr($r['starts_at'],11,5),'duration'=>(int)((strtotime($r['ends_at'].' UTC')-strtotime($r['starts_at'].' UTC'))/60),'status'=>'pending'],$q->fetchAll(\PDO::FETCH_ASSOC));
+    }
     public function lockTeacher():bool
     {
         if(!$this->pdo->inTransaction())throw new \LogicException('Calendar lock requires transaction');
@@ -39,7 +45,7 @@ final class TeacherCalendar
         $count=function(\DateTimeImmutable $a,\DateTimeImmutable $b)use($q):int{
             $q->execute([$this->app,$this->teacher,$a->format('Y-m-d H:i:s'),$b->format('Y-m-d H:i:s')]);return (int)$q->fetchColumn();
         };
-        return ['lessons'=>$lessons,'today'=>$today->format('Y-m-d'),'todayCount'=>$count($today,$today->modify('+1 day')),'weekCount'=>$count($week,$week->modify('+7 days'))];
+        return ['requests'=>$this->pendingRequests(),'lessons'=>$lessons,'today'=>$today->format('Y-m-d'),'todayCount'=>$count($today,$today->modify('+1 day')),'weekCount'=>$count($week,$week->modify('+7 days'))];
     }
     // The teacher row serializes all schedule mutations and disabling a student.
     private static function interval(mixed $date,mixed $time,mixed $duration):array
