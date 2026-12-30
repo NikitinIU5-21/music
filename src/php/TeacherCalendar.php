@@ -208,6 +208,34 @@ final class TeacherCalendar
         if($v===false)throw new \DomainException('teacher_required');
         return $v===null?[]:self::validateExceptions(json_decode($v,true,512,JSON_THROW_ON_ERROR));
     }
+    /** Generate only future slots wholly inside the effective availability window. */
+    public function availableSlots(mixed $from):array
+    {
+        $day=self::date($from);$now=self::now();$schedule=$this->typicalWeek();$exceptions=$this->exceptions();
+        $limit=$now->setTime(0,0)->modify('+'.$schedule['horizon'].' days');
+        $q=$this->pdo->prepare("SELECT starts_at,ends_at FROM mvd_teacher_lessons WHERE application_id=? AND teacher_subject_id=? AND status='scheduled' AND starts_at<? AND ends_at>?");
+        $q->execute([$this->app,$this->teacher,$day->modify('+7 days')->format('Y-m-d H:i:s'),$day->format('Y-m-d H:i:s')]);
+        $busy=$q->fetchAll(\PDO::FETCH_ASSOC);$slots=[];
+        for($i=0;$i<7;$i++){
+            $date=$day->modify('+'.$i.' days');
+            if($date>=$limit)break;
+            foreach(self::effectiveRanges($schedule,$exceptions,$date->format('Y-m-d')) as $range){
+                if($range['type']!=='available')continue;
+                $a=new \DateTimeImmutable($date->format('Y-m-d').' '.$range['start'],new \DateTimeZone('Europe/Moscow'));
+                $end=new \DateTimeImmutable($date->format('Y-m-d').' '.$range['end'],new \DateTimeZone('Europe/Moscow'));
+                for(;$a<$end;$a=$b){
+                    $b=$a->modify('+'.$schedule['duration'].' minutes');
+                    if($b>$end)break;
+                    if($a<=$now)continue;
+                    $start=$a->format('Y-m-d H:i:s');$finish=$b->format('Y-m-d H:i:s');
+                    foreach($busy as $lesson)if($lesson['starts_at']<$finish&&$lesson['ends_at']>$start)continue 2;
+                    $slots[]=['date'=>$a->format('Y-m-d'),'time'=>$a->format('H:i'),'duration'=>$schedule['duration']];
+                }
+            }
+        }
+        return $slots;
+    }
+
     public function saveExceptions(mixed $items):array
     {
         $items=self::validateExceptions($items);
