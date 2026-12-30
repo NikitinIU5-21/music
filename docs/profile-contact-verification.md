@@ -9,3 +9,7 @@ Phone: Shared Platform cbf254d0232960f71533705101f512db32114c6b (PR #173, seven 
 Contact replacement: current ProfileContactChange is a preliminary adapter, not an atomic transaction. Do not expose it through HTTP until concurrency, primary-contact handling, reset-token invalidation and rollback behavior have been verified. Existing contact must remain usable until the replacement succeeds.
 
 Release gates: authenticated API, delivery and replay tests, cross-account isolation, rate limits, atomic replacement, profile UI and manual acceptance. No production Apply.
+
+## Existing student contacts
+
+The student cabinet can now verify the existing primary email or phone (or first stored contact when there is no primary). Issuance requires password reauthentication for the same account and durable source/subject limits. Email proofs are single-use, session-bound, expire after 10 minutes and are delivered through existing SMTP; the email fragment is removed before POST. Telegram uses the dedicated `profile_change` proof and consumes it in the same transaction that verifies the exact existing contact ID and digest. No contact rows, primary flags, passwords or account roles are replaced. Opening an email link in a different browser/session requires reissuing. Contact replacement remains disabled pending atomic replacement implementation. MySQL regression tests run in PHP smoke CI.

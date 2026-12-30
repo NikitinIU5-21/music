@@ -49,7 +49,7 @@ final class RegistrationEmailDelivery
             $this->command($socket,'MAIL FROM:<'.self::SENDER.'>',[250]);
             $this->command($socket,'RCPT TO:<'.$to.'>',[250,251]);
             $this->command($socket,'DATA',[354]);
-            $body=$profile ? "Подтвердите новый адрес MyVocalDiary:\r\n".$url."\r\nСсылка действует 10 минут. Если вы не запрашивали изменение, проигнорируйте письмо.\r\n" : "Здравствуйте!\r\n\r\nПодтвердите аккаунт MyVocalDiary по ссылке:\r\n".$url.
+            $body=$profile ? "Подтвердите адрес почты MyVocalDiary:\r\n".$url."\r\nСсылка действует 10 минут. Если вы не запрашивали подтверждение, проигнорируйте письмо.\r\n" : "Здравствуйте!\r\n\r\nПодтвердите аккаунт MyVocalDiary по ссылке:\r\n".$url.
                 "\r\n\r\nСсылка действует 24 часа. Если вы не регистрировались, проигнорируйте письмо.\r\n";
             $headers=['From: MyVocalDiary <'.self::SENDER.'>','To: <'.$to.'>',
                 'Subject: =?UTF-8?B?'.base64_encode($profile?'Подтвердите адрес MyVocalDiary':'Подтвердите аккаунт MyVocalDiary').'?=',

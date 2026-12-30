@@ -337,6 +337,8 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     logout.removeAttribute('data-view');
     logout.onclick=()=>run(async()=>{await client.logout();clearIncoming();connectionPanel.hidden=true;histories.forEach(clear=>clear());pendingContact='';show('home');await refreshRegistration();});
     const url=new URL(location.href);
+    const profileProof=url.hash.match(/^#verify-profile-email=([a-f0-9]{64})$/)?.[1]||null;
+    if(profileProof){url.hash='';history.replaceState(null,'',url.pathname+url.search);}
     const linkMatch=url.hash.match(/^#verify-email=([a-f0-9-]{36})\.([a-f0-9]{64})\.([a-f0-9]{64})$/);
     if(linkMatch){
         emailProof={claimId:linkMatch[1],credential:linkMatch[2],proof:linkMatch[3]};
@@ -395,6 +397,13 @@ if(document.documentElement.dataset.liveRegistration==='true'){
     });
     run(async()=>{
         await refreshRegistration();
+        if(profileProof){
+            if(client.scope!=='authenticated'){show('home');status('Откройте ссылку в браузере, в котором запросили подтверждение.');return;}
+            try{
+                await client.confirmProfileContact('email',profileProof);
+                location.replace('./?view=student#profile-confirmed');return;
+            }catch(e){await profile();status(e.message);return;}
+        }
         if(client.scope==='authenticated')await profile();
         else if(emailProof&&client.scope==='onboarding')await verifyEmailLink();
         else if(emailProof){show('login');status('Войдите в предварительный аккаунт, чтобы подтвердить почту.');}

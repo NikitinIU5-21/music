@@ -15,13 +15,16 @@ const status=r=>({scheduled:'Подтверждено',pending:'Ожидает �
 function go(id){for(const key of Object.keys(names)){$(key).classList.toggle('active',key===id);$('nav-'+key).classList.toggle('active',key===id);}}
 for(const [id,name] of Object.entries(names)){$('nav').append(btn(name,()=>go(id),'nav'));$('nav').lastElementChild.id='nav-'+id;}
 function profile(p){$('sidebarName').textContent=p.displayName||'Ученик';$('fullName').value=p.displayName||'';document.querySelector('.avatar').textContent=(p.displayName||'♪').split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();}
+let profileContacts=[],verificationChannel='';
 function contactRows(contacts){
+    profileContacts=contacts;
     for(const [kind,channel] of [['Email','email'],['Phone','phone']]){
         const list=contacts.filter(c=>c.channel===channel);const c=list.find(c=>c.primary)||list[0];
         $('profile'+kind).value=c?.value||'';
         $('status'+kind).textContent=!c?'Не указан':c.verified?'Подтверждён':'Не подтверждён';
         $('status'+kind).className='tag '+(c?.verified?'green':'amber');
         $('verify'+kind).hidden=!c||c.verified;
+        $('verify'+kind).disabled=channel==='email'?!client.emailLinkEnabled:!client.telegramEnabled;
     }
 }
 function detail(r){$('detailInfo').textContent=r.teacherName+' · '+fmt(r.date)+' · '+r.time+' · '+r.duration+' мин · '+status(r);$('details').showModal();}
@@ -77,6 +80,44 @@ function invitationCode(value){
     if(url.origin!==location.origin||!match)throw new Error('Неверная ссылка приглашения');
     return match[1];
 }
+function openVerification(channel){
+    verificationChannel=channel;
+    $('verificationTitle').textContent=channel==='email'?'Подтвердить почту':'Подтвердить телефон';
+    $('verificationLogin').value=profileContacts.find(c=>c.verified&&c.primary)?.value||profileContacts.find(c=>c.verified)?.value||'';
+    $('verificationPassword').value='';
+    $('verificationForm').hidden=false;
+    $('verificationMessage').textContent='';
+    $('verificationTelegram').hidden=true;$('verificationTelegram').removeAttribute('href');
+    $('verificationConfirm').hidden=channel!=='phone';
+    $('contactVerification').showModal();
+}
+$('verifyEmail').onclick=()=>openVerification('email');
+$('verifyPhone').onclick=()=>openVerification('phone');
+$('verificationClose').onclick=()=>{$('verificationPassword').value='';$('contactVerification').close();};
+$('contactVerification').addEventListener('close',()=>{$('verificationPassword').value='';});
+$('verificationForm').onsubmit=async e=>{
+    e.preventDefault();if(busy)return;busy=true;
+    $('verificationMessage').textContent='';
+    try{
+        const result=await client.issueProfileContact(verificationChannel,$('verificationLogin').value,$('verificationPassword').value);
+        $('verificationForm').hidden=true;
+        if(verificationChannel==='email'){
+            $('verificationMessage').textContent='Письмо отправлено. Откройте ссылку в этом же браузере в течение 10 минут.';
+        }else{
+            const link=new URL(result.url);if(link.origin!=='https://t.me')throw new Error('Некорректная ссылка Telegram');
+            $('verificationTelegram').href=link.href;$('verificationTelegram').hidden=false;
+            $('verificationConfirm').hidden=false;
+            $('verificationMessage').textContent='Откройте Telegram, нажмите Start, отправьте свой контакт и вернитесь сюда.';
+        }
+    }catch(e){$('verificationMessage').textContent=e.message;}finally{$('verificationPassword').value='';busy=false;}
+};
+$('verificationConfirm').onclick=async()=>{
+    if(busy)return;busy=true;
+    try{
+        await client.confirmProfileContact('phone');
+        contactRows(await client.studentProfileContacts());$('contactVerification').close();toast('Телефон подтверждён');
+    }catch(e){$('verificationMessage').textContent=e.message;}finally{busy=false;}
+};
 $('profileForm').onsubmit=e=>{e.preventDefault();run(async()=>{profile(await client.updateProfile($('fullName').value));toast('Профиль сохранён');});};
 $('inviteOpen').onclick=()=>$('invite').showModal();$('inviteClose').onclick=()=>$('invite').close();$('detailsClose').onclick=()=>$('details').close();
 $('inviteForm').onsubmit=e=>{e.preventDefault();run(async()=>{const code=invitationCode($('inviteCode').value);const {invitation}=await client.studentConnection('student_invite_preview',{code});if(!confirm('Подключить педагога '+invitation.teacherName+'?'))return;await client.studentConnection('student_invite_accept',{code,confirmed:true});$('invite').close();$('inviteCode').value='';sessionStorage.removeItem('mvd-invite');await refresh();toast('Подключение подтверждено');});};
@@ -90,5 +131,6 @@ run(async()=>{
     const p=await client.getProfile();if(p.role!=='student'){location.replace('./');return;}
     profile(p);monday=weekStart(currentMoscow());await refresh();go('home');$('main').hidden=false;
     try{contactRows(await client.studentProfileContacts());}catch(e){$('contactHelp').textContent='Не удалось загрузить контактные данные';toast(e.message);}
+    if(location.hash==='#profile-confirmed'){history.replaceState(null,'',location.pathname+location.search);go('profile');toast('Почта подтверждена');}
     const incoming=sessionStorage.getItem('mvd-invite');if(incoming&&/^[a-f0-9]{24}$/i.test(incoming)){$('inviteCode').value=incoming;go('teachers');$('invite').showModal();}
 });

@@ -36,6 +36,12 @@ jobs:
           TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=myvocaldiary_test;charset=utf8mb4
           TEST_MYSQL_USER: ci_user
           TEST_MYSQL_PASSWORD: ci_only_password
+      - name: Existing profile contact verification regressions
+        run: php tests/profile-contact-verification-mysql.php
+        env:
+          TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=myvocaldiary_test;charset=utf8mb4
+          TEST_MYSQL_USER: ci_user
+          TEST_MYSQL_PASSWORD: ci_only_password
       - name: HTTPS registration lifecycle
         env:
           TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=myvocaldiary_test;charset=utf8mb4
