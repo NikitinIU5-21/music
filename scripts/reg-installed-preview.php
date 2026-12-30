@@ -15,7 +15,8 @@ function installedFiles(string $home, string $expected): array {
     $names = ['index.php','legal.php','register.php','registration-client.js','registration-ui.js','registration.html','telegram-webhook.php'];
     $files = $data['public_files'];
     ksort($files);
-    if (array_keys($files)!==$names || array_values(array_diff(scandir($public),['.','..']))!==$names) throw new RuntimeException('Unexpected inventory');
+    $expanded=array_merge($names,['students.html','calendar.html','student.html','student-ui.js']); sort($expanded);
+    if (!in_array(array_keys($files),[$names,$expanded],true) || array_values(array_diff(scandir($public),['.','..']))!==array_keys($files)) throw new RuntimeException('Unexpected inventory');
     foreach ($files as $name=>$hash) {
         $path = $public.'/'.$name;
         $source = $release.'/public/'.$name;
