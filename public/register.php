@@ -138,13 +138,16 @@ try{
                 try{$verifiedSubject=$sessions->subject($temporary);}
                 finally{$sessions->revoke($temporary);}
                 if($verifiedSubject!==$subject)respond(401,['error'=>'invalid_credentials']);
-                respond(200,$verification->issue($_SESSION,$subject,$binding,$channel,$request['source']));
+                $newContact=$input['newContact']??null;
+                if($newContact!==null&&(!is_string($newContact)||strlen($newContact)>254))respond(400,['error'=>'invalid_contact']);
+                respond(200,$verification->issue($_SESSION,$subject,$binding,$channel,$request['source'],$newContact));
             }
             $proof=$input['proof']??'';
             if(!is_string($proof)||strlen($proof)>64)respond(400,['error'=>'invalid_confirmation']);
             if(!$verification->finish($_SESSION,$subject,$binding,$channel,$proof,$request['source']))respond(400,['error'=>'contact_not_confirmed']);
             respond(200,['verified'=>true]);
-        }catch(DomainException $e){
+        }catch(InvalidArgumentException){respond(400,['error'=>'invalid_contact']);}
+        catch(DomainException $e){
             $code=$e->getMessage();
             if($code==='contact_rate_limited')respond(429,['error'=>$code]);
             if($code==='delivery_unavailable')respond(503,['error'=>$code]);

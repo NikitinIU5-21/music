@@ -15,7 +15,7 @@ const status=r=>({scheduled:'Подтверждено',pending:'Ожидает �
 function go(id){for(const key of Object.keys(names)){$(key).classList.toggle('active',key===id);$('nav-'+key).classList.toggle('active',key===id);}}
 for(const [id,name] of Object.entries(names)){$('nav').append(btn(name,()=>go(id),'nav'));$('nav').lastElementChild.id='nav-'+id;}
 function profile(p){$('sidebarName').textContent=p.displayName||'Ученик';$('fullName').value=p.displayName||'';document.querySelector('.avatar').textContent=(p.displayName||'♪').split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();}
-let profileContacts=[],verificationChannel='';
+let profileContacts=[],verificationChannel='',verificationChanging=false;
 function contactRows(contacts){
     profileContacts=contacts;
     for(const [kind,channel] of [['Email','email'],['Phone','phone']]){
@@ -25,6 +25,8 @@ function contactRows(contacts){
         $('status'+kind).className='tag '+(c?.verified?'green':'amber');
         $('verify'+kind).hidden=!c||c.verified;
         $('verify'+kind).disabled=channel==='email'?!client.emailLinkEnabled:!client.telegramEnabled;
+        $('change'+kind).disabled=$('verify'+kind).disabled;
+        $('change'+kind).textContent=c?'Изменить':'Добавить';
     }
 }
 function detail(r){$('detailInfo').textContent=r.teacherName+' · '+fmt(r.date)+' · '+r.time+' · '+r.duration+' мин · '+status(r);$('details').showModal();}
@@ -80,26 +82,33 @@ function invitationCode(value){
     if(url.origin!==location.origin||!match)throw new Error('Неверная ссылка приглашения');
     return match[1];
 }
-function openVerification(channel){
-    verificationChannel=channel;
-    $('verificationTitle').textContent=channel==='email'?'Подтвердить почту':'Подтвердить телефон';
+function openVerification(channel,changing=false){
+    verificationChannel=channel;verificationChanging=changing;
+    const label=channel==='email'?'почту':'телефон';
+    $('verificationTitle').textContent=changing?(profileContacts.some(c=>c.channel===channel)?'Изменить ':'Добавить ')+label:'Подтвердить '+label;
+    $('verificationNewLabel').hidden=!changing;
+    $('verificationNewContact').required=changing;
+    $('verificationNewContact').type=channel==='email'?'email':'tel';
+    $('verificationNewContact').value='';
     $('verificationLogin').value=profileContacts.find(c=>c.verified&&c.primary)?.value||profileContacts.find(c=>c.verified)?.value||'';
     $('verificationPassword').value='';
     $('verificationForm').hidden=false;
-    $('verificationMessage').textContent='';
+    $('verificationMessage').textContent=changing?'Старый контакт останется действующим до подтверждения нового.':'';
     $('verificationTelegram').hidden=true;$('verificationTelegram').removeAttribute('href');
     $('verificationConfirm').hidden=channel!=='phone';
     $('contactVerification').showModal();
 }
 $('verifyEmail').onclick=()=>openVerification('email');
 $('verifyPhone').onclick=()=>openVerification('phone');
+$('changeEmail').onclick=()=>openVerification('email',true);
+$('changePhone').onclick=()=>openVerification('phone',true);
 $('verificationClose').onclick=()=>{$('verificationPassword').value='';$('contactVerification').close();};
 $('contactVerification').addEventListener('close',()=>{$('verificationPassword').value='';});
 $('verificationForm').onsubmit=async e=>{
     e.preventDefault();if(busy)return;busy=true;
     $('verificationMessage').textContent='';
     try{
-        const result=await client.issueProfileContact(verificationChannel,$('verificationLogin').value,$('verificationPassword').value);
+        const result=await client.issueProfileContact(verificationChannel,$('verificationLogin').value,$('verificationPassword').value,verificationChanging?$('verificationNewContact').value:null);
         $('verificationForm').hidden=true;
         if(verificationChannel==='email'){
             $('verificationMessage').textContent='Письмо отправлено. Откройте ссылку в этом же браузере в течение 10 минут.';

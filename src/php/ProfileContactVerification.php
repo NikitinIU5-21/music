@@ -5,13 +5,13 @@ namespace MyVocalDiary;
 use SharedPlatform\Auth\{PdoAccountStore,ProfileService,PdoTelegramPhoneProofStore,TelegramProofIssuer,TelegramProofRateGuard};
 use SharedPlatform\Security\{RateLimiter,PdoRateLimitStore};
 
-/** Verify an existing contact, never add, replace or promote a contact. */
+/** Authenticated ownership proof for existing contacts and verified contact changes. */
 final class ProfileContactVerification
 {
     public function __construct(private \PDO $pdo,private string $app,private ProfileService $profiles,
         private RateLimiter $limiter,private string $lookupKey,private ?\Closure $deliver=null,
         private ?PdoTelegramPhoneProofStore $telegram=null,private ?TelegramProofIssuer $issuer=null,
-        private ?TelegramProofRateGuard $telegramGuard=null){}
+        private ?TelegramProofRateGuard $telegramGuard=null,private ?ProfileContactChange $changes=null){}
 
     public static function fromConfig(\PDO $pdo,array $config,string $channel):self
     {
@@ -40,31 +40,64 @@ final class ProfileContactVerification
             $guard=new TelegramProofRateGuard($limiter);
             $issuer=new TelegramProofIssuer($store,$guard,$config['telegramBotUsername']);
         }else throw new \InvalidArgumentException('Invalid channel');
-        return new self($pdo,$app,$profiles,$limiter,$keys['contactLookupKey'],$deliver,$store,$issuer,$guard);
+        return new self($pdo,$app,$profiles,$limiter,$keys['contactLookupKey'],$deliver,$store,$issuer,$guard,new ProfileContactChange($pdo,$app,$id,$keys['contactEncryptionKey'],$keys['contactLookupKey']));
     }
 
     /** Caller must authenticate and reauthenticate the session before issuance. */
-    public function issue(array &$session,string $subject,string $sessionBinding,string $channel,string $source):array
+    public function issue(array &$session,string $subject,string $sessionBinding,string $channel,string $source,?string $newContact=null):array
     {
         if(!in_array($channel,['email','phone'],true))throw new \InvalidArgumentException('Invalid channel');
         $selected=null;
-        foreach($this->profiles->listContacts($subject) as $row){
+        $rows=$this->profiles->listContacts($subject);
+        foreach($rows as $row){
             if($row['channel']!==$channel)continue;
             if($selected===null||$row['isPrimary'])$selected=$row;
             if($row['isPrimary'])break;
         }
-        if($selected===null||$selected['verifiedAt']!==null)throw new \DomainException('contact_unavailable');
+        $changing=$newContact!==null;
+        $snapshot=[];
+        if($changing){
+            if($this->changes===null)throw new \DomainException('contact_unavailable');
+            $newContact=trim($newContact);
+            if($channel==='phone'){
+                $newContact=preg_replace('/[ ()-]/','',$newContact);
+                if(!preg_match('/\A\+[1-9][0-9]{7,14}\z/D',$newContact))throw new \InvalidArgumentException('Invalid contact');
+            }else{
+                $newContact=strtolower($newContact);
+                if(strlen($newContact)>254||!filter_var($newContact,FILTER_VALIDATE_EMAIL))throw new \InvalidArgumentException('Invalid contact');
+            }
+            if($selected!==null&&$selected['value']===$newContact)throw new \DomainException('contact_unavailable');
+            $snapshot=$this->changes->snapshot($subject,$channel);
+            $channelRows=array_values(array_filter($rows,fn($r)=>$r['channel']===$channel));
+            if(count($channelRows)!==count($snapshot))throw new \DomainException('contact_unavailable');
+            foreach($channelRows as $r){
+                $matching=array_values(array_filter($snapshot,fn($s)=>$s['contact_id']===$r['contactId']&&
+                    $s['lookup_digest']===$this->changes->digest($channel,$r['value'])&&
+                    (bool)$s['is_primary']===(bool)$r['isPrimary']&&(string)$s['verified_at']===(string)$r['verifiedAt']));
+                if(count($matching)!==1)throw new \DomainException('contact_unavailable');
+            }
+            if($selected===null&&$snapshot!==[])throw new \DomainException('contact_unavailable');
+            if($selected!==null){
+                $match=array_values(array_filter($snapshot,fn($r)=>$r['contact_id']===$selected['contactId']&&
+                    $r['lookup_digest']===$this->changes->digest($channel,$selected['value'])));
+                if(count($match)!==1)throw new \DomainException('contact_unavailable');
+            }
+        }elseif($selected===null||$selected['verifiedAt']!==null)throw new \DomainException('contact_unavailable');
         if(!$this->limiter->consume('profile.verify.issue.subject',$subject,5,600)['allowed']||
            !$this->limiter->consume('profile.verify.issue.source',$source,10,600)['allowed'])throw new \DomainException('contact_rate_limited');
-        $challenge=ProfileContactChallenge::issue($session,$subject,$channel,$selected['value']);
-        $session['profileContactChallenge']['contactId']=$selected['contactId'];
+        $destination=$changing?$newContact:$selected['value'];
+        if(!$this->limiter->consume('profile.verify.issue.destination',$channel.':'.$destination,3,600)['allowed'])throw new \DomainException('contact_rate_limited');
+        $challenge=ProfileContactChallenge::issue($session,$subject,$channel,$destination);
+        $session['profileContactChallenge']['contactId']=$selected['contactId']??null;
+        $session['profileContactChallenge']['changing']=$changing;
+        $session['profileContactChallenge']['snapshot']=$snapshot;
         $session['profileContactChallenge']['sessionBinding']=$sessionBinding;
         $result=['issued'=>true,'ttlSeconds'=>600];
         try{
             if($channel==='email'){
                 if($this->deliver===null||!($this->deliver)($challenge['contact'],$challenge['proof']))throw new \DomainException('delivery_unavailable');
             }else{
-                $binding=hash('sha256',implode("\0",[$sessionBinding,$subject,$selected['contactId'],bin2hex(random_bytes(32))]));
+                $binding=hash('sha256',implode("\0",[$sessionBinding,$subject,($selected['contactId']??'new'),bin2hex(random_bytes(32))]));
                 $issued=$this->issuer?->issue($source,$binding,$challenge['contact'],'profile_change');
                 if($issued===null)throw new \DomainException('contact_rate_limited');
                 $session['profileContactChallenge']['telegramBinding']=$binding;
@@ -91,6 +124,15 @@ final class ProfileContactVerification
         }else return false;
         $this->pdo->beginTransaction();
         try{
+            if(($state['changing']??false)===true){
+                if($this->changes===null||($channel==='phone'&&$this->telegram->consume($state['telegramChallenge'],$state['telegramBinding'],$state['contact'],'profile_change')===null)||
+                   !$this->changes->apply($subject,$channel,$state['contact'],$state['contactId'],$state['snapshot'])){
+                    $this->pdo->rollBack();return false;
+                }
+                $this->pdo->commit();
+                unset($session['profileContactChallenge']);
+                return true;
+            }
             $q=$this->pdo->prepare('SELECT status FROM shared_auth_accounts WHERE application_id=? AND subject_id=? FOR UPDATE');
             $q->execute([$this->app,$subject]);
             if($q->fetchColumn()!=='active'){$this->pdo->rollBack();return false;}

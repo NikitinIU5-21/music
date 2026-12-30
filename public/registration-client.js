@@ -53,7 +53,7 @@ export class RegistrationClient {
                 invalid_contact:'Введите корректный email или телефон в международном формате.',
                 contact_rate_limited:'Повторная отправка пока недоступна. Подождите минуту или попробуйте позже.',
                 contact_unavailable:'Контакт уже подтверждён или недоступен. Обновите профиль.',
-                contact_not_confirmed:'Подтверждение не получено или срок действия истёк.',
+                contact_not_confirmed:'Не удалось подтвердить контакт. Проверьте подтверждение, срок действия или доступность контакта.',
                 password_mismatch:'Пароли не совпадают.',
                 invalid_password:'Пароль должен содержать не менее 8 символов.',
                 invalid_name:'Укажите корректное имя.',
@@ -159,9 +159,9 @@ export class RegistrationClient {
         if (!this.#csrf) await this.initialize();
         return this.#send({action:'student_lessons',from});
     }
-    async issueProfileContact(channel,contact,password) {
+    async issueProfileContact(channel,contact,password,newContact=null) {
         if (!this.#csrf) await this.initialize();
-        return this.#send({action:'issue_profile_contact',channel,contact,password});
+        return this.#send({action:'issue_profile_contact',channel,contact,password,newContact});
     }
     async confirmProfileContact(channel,proof='') {
         if (!this.#csrf) await this.initialize();

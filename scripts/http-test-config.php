@@ -10,7 +10,7 @@ return array_merge($keys,[
 'applicationId'=>'myvocaldiary','registrationEnabled'=>true,'legalDocumentsPublished'=>true,
 'emailLinkEnabled'=>is_file($dir.'/enable-email-link'),
 'deliverProfileEmail'=>static function(string $to,string $proof)use($dir):bool{
-    if($to!=='profile-change@example.test')return false;
+    if(!in_array($to,['profile-change@example.test','profile-replaced@example.test'],true))return false;
     return file_put_contents($dir.'/profile-email.json',json_encode(['proof'=>$proof],JSON_THROW_ON_ERROR),LOCK_EX)!==false;
 },
 'deliverRegistrationEmail'=>static function(array $message)use($dir,$origin):bool{
