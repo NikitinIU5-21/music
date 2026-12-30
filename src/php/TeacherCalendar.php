@@ -63,7 +63,7 @@ final class TeacherCalendar
     }
     private function requireFree(string $a,string $b,?string $exclude=null):void
     {
-        $sql="SELECT 1 FROM mvd_teacher_lessons WHERE application_id=? AND teacher_subject_id=? AND status='scheduled' AND starts_at<? AND ends_at>?";
+        $sql="SELECT 1 FROM mvd_teacher_lessons WHERE application_id=? AND teacher_subject_id=? AND status IN ('scheduled','pending') AND starts_at<? AND ends_at>?";
         $params=[$this->app,$this->teacher,$b,$a];
         if($exclude!==null){$sql.=' AND lesson_id<>?';$params[]=$exclude;}
         $q=$this->pdo->prepare($sql.' LIMIT 1 FOR UPDATE');$q->execute($params);
@@ -117,7 +117,7 @@ final class TeacherCalendar
     public function cancelFutureForStudent(string $student):void
     {
         if(!$this->pdo->inTransaction())throw new \LogicException('Calendar lock requires transaction');
-        $q=$this->pdo->prepare("UPDATE mvd_teacher_lessons SET status='cancelled' WHERE application_id=? AND teacher_subject_id=? AND student_id=? AND status='scheduled' AND starts_at>?");
+        $q=$this->pdo->prepare("UPDATE mvd_teacher_lessons SET status='cancelled' WHERE application_id=? AND teacher_subject_id=? AND student_id=? AND status IN ('scheduled','pending') AND starts_at>?");
         $q->execute([$this->app,$this->teacher,$student,self::now()->format('Y-m-d H:i:s')]);
     }
 
@@ -248,6 +248,37 @@ final class TeacherCalendar
             }
         }
         throw new \DomainException('slot_unavailable');
+    }
+
+    public function requestSlot(string $actor,mixed $student,mixed $date,mixed $time,mixed $duration):string
+    {
+        self::validateId($student);[$a,$b]=self::interval($date,$time,$duration);
+        return $this->mutate(function()use($actor,$student,$date,$time,$duration,$a,$b):string{
+            $q=$this->pdo->prepare('SELECT linked_subject_id FROM mvd_teacher_students WHERE application_id=? AND teacher_subject_id=? AND student_id=? AND active=1 FOR UPDATE');
+            $q->execute([$this->app,$this->teacher,$student]);
+            if($q->fetchColumn()!==$actor)throw new \DomainException('student_not_found');
+            $this->requireAvailableSlot($date,$time,$duration);
+            $id=bin2hex(random_bytes(16));
+            $q=$this->pdo->prepare("INSERT INTO mvd_teacher_lessons (application_id,teacher_subject_id,lesson_id,student_id,starts_at,ends_at,created_at,status) VALUES (?,?,?,?,?,?,?,'pending')");
+            $q->execute([$this->app,$this->teacher,$id,$student,$a,$b,time()]);
+            return $id;
+        });
+    }
+    public function decideRequest(mixed $id,bool $accept):void
+    {
+        self::validateId($id);
+        $this->mutate(function()use($id,$accept):void{
+            $q=$this->pdo->prepare("SELECT student_id,starts_at,ends_at FROM mvd_teacher_lessons WHERE application_id=? AND teacher_subject_id=? AND lesson_id=? AND status='pending' FOR UPDATE");
+            $q->execute([$this->app,$this->teacher,$id]);$row=$q->fetch(\PDO::FETCH_ASSOC);
+            if(!$row)throw new \DomainException('lesson_not_found');
+            if($accept){
+                $this->requireStudent($row['student_id']);
+                if($row['starts_at']<=self::now()->format('Y-m-d H:i:s'))throw new \DomainException('slot_unavailable');
+                $this->requireFree($row['starts_at'],$row['ends_at'],$id);
+            }
+            $q=$this->pdo->prepare("UPDATE mvd_teacher_lessons SET status=? WHERE application_id=? AND teacher_subject_id=? AND lesson_id=?");
+            $q->execute([$accept?'scheduled':'cancelled',$this->app,$this->teacher,$id]);
+        });
     }
 
     public function saveExceptions(mixed $items):array
