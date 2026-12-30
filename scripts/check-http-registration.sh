@@ -293,6 +293,72 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   post 200 '{"action":"student_profile_contacts"}'
   jq -e --arg contact "$MVD_TEST_CONTACT" '.contacts|any(.channel=="email" and .value==$contact and .verified==true)' "$tmp/response" >/dev/null
   echo 'HTTP student cabinet lifecycle passed'
+  # Existing contact verification: real HTTP boundary with synthetic delivery only.
+  rm "$MVD_TEST_DELIVERY_DIR/disable-delivery"
+  php "$(dirname "$0")/profile-http-fixture.php" seed "$MVD_TEST_CONTACT"
+  post 200 '{"action":"student_profile_contacts"}'
+  jq -e '.contacts|any(.channel=="email" and .value=="profile-change@example.test" and .verified==false)' "$tmp/response" >/dev/null
+  reauth=$(jq -nc --arg contact "$MVD_TEST_CONTACT" '{action:"issue_profile_contact",channel:"email",contact:$contact,password:"synthetic-new-pass-456"}')
+  post 400 "$reauth" invalid
+  post 401 "$(jq -c '.password="wrong-password"' <<<"$reauth")"
+  post 200 "$reauth"
+  jq -e '.issued==true and (has("proof")|not)' "$tmp/response" >/dev/null
+  profile_proof=$(jq -er '.proof|select(test("^[a-f0-9]{64}$"))' "$MVD_TEST_DELIVERY_DIR/profile-email.json")
+  profile_confirm=$(jq -nc --arg proof "$profile_proof" '{action:"confirm_profile_contact",channel:"email",proof:$proof}')
+  post 400 "$(jq -c '.proof="incorrect"' <<<"$profile_confirm")"
+  post 200 "$profile_confirm"
+  post 400 "$profile_confirm"
+  post 200 '{"action":"student_profile_contacts"}'
+  jq -e '.contacts|any(.value=="profile-change@example.test" and .verified==true)' "$tmp/response" >/dev/null
+  post 200 '{"action":"logout"}'
+  get
+  post 401 "$profile_confirm"
+  post 200 "$(jq -c '.password="synthetic-new-pass-456"' <<<"$login")"
+  get
+  post 200 "$(jq -c '.channel="phone"' <<<"$reauth")"
+  profile_link=$(jq -er '.url' "$tmp/response")
+  post 400 '{"action":"confirm_profile_contact","channel":"phone"}'
+  php "$(dirname "$0")/profile-http-fixture.php" prove "$profile_link"
+  post 200 '{"action":"confirm_profile_contact","channel":"phone"}'
+  post 400 '{"action":"confirm_profile_contact","channel":"phone"}'
+  post 200 '{"action":"student_profile_contacts"}'
+  jq -e '.contacts|any(.value=="+12025550123" and .verified==true)' "$tmp/response" >/dev/null
+  echo 'HTTP existing profile email and phone verification passed'
+  # Independent synthetic scenario; reset only the disposable application's throttle buckets.
+  php -r 'if(getenv("CI")!=="true"||getenv("MVD_SYNTHETIC_TEST_ONLY")!=="yes"||!str_contains(getenv("TEST_MYSQL_DSN"),"dbname=myvocaldiary_test;"))exit(1);$pdo=new PDO(getenv("TEST_MYSQL_DSN"),getenv("TEST_MYSQL_USER"),getenv("TEST_MYSQL_PASSWORD"),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$pdo->prepare("DELETE FROM shared_rate_limit_buckets WHERE application_id=?")->execute(["myvocaldiary"]);'
+  post 200 '{"action":"logout"}'
+  get
+  post 200 "$(jq -c '.password="synthetic-new-pass-456"' <<<"$login")"
+  get
+  post 200 "$(jq -c '.newContact="profile-replaced@example.test"' <<<"$reauth")"
+  profile_proof=$(jq -er '.proof|select(test("^[a-f0-9]{64}$"))' "$MVD_TEST_DELIVERY_DIR/profile-email.json")
+  post 200 '{"action":"student_profile_contacts"}'
+  jq -e '(.contacts|any(.value=="profile-change@example.test" and .verified==true and .primary==true)) and (.contacts|all(.value!="profile-replaced@example.test"))' "$tmp/response" >/dev/null
+  post 200 "$(jq -nc --arg proof "$profile_proof" '{action:"confirm_profile_contact",channel:"email",proof:$proof}')"
+  post 200 '{"action":"student_profile_contacts"}'
+  jq -e '(.contacts|any(.value=="profile-replaced@example.test" and .verified==true and .primary==true)) and (.contacts|all(.value!="profile-change@example.test"))' "$tmp/response" >/dev/null
+  post 200 '{"action":"logout"}'
+  get
+  post 401 '{"action":"login","contact":"profile-change@example.test","password":"synthetic-new-pass-456"}'
+  post 200 '{"action":"login","contact":"profile-replaced@example.test","password":"synthetic-new-pass-456"}'
+  get
+  post 200 '{"action":"issue_profile_contact","channel":"phone","newContact":"+12025550129","contact":"profile-replaced@example.test","password":"synthetic-new-pass-456"}'
+  replacement_link=$(jq -er '.url' "$tmp/response")
+  post 400 '{"action":"confirm_profile_contact","channel":"phone"}'
+  post 200 '{"action":"student_profile_contacts"}'
+  jq -e '(.contacts|any(.value=="+12025550123" and .verified==true)) and (.contacts|all(.value!="+12025550129"))' "$tmp/response" >/dev/null
+  php "$(dirname "$0")/profile-http-fixture.php" prove-replacement "$replacement_link"
+  post 200 '{"action":"confirm_profile_contact","channel":"phone"}'
+  post 200 '{"action":"student_profile_contacts"}'
+  jq -e '(.contacts|any(.value=="+12025550129" and .verified==true and .primary==true)) and (.contacts|all(.value!="+12025550123"))' "$tmp/response" >/dev/null
+  post 200 '{"action":"logout"}'
+  get
+  post 401 '{"action":"login","contact":"+12025550123","password":"synthetic-new-pass-456"}'
+  post 200 '{"action":"login","contact":"+12025550129","password":"synthetic-new-pass-456"}'
+  get
+  echo 'HTTP profile email and phone replacement passed'
+  touch "$MVD_TEST_DELIVERY_DIR/disable-delivery"
+
 
   post 200 '{"action":"logout"}'
   rm "$MVD_TEST_DELIVERY_DIR/enable-email-link" "$MVD_TEST_DELIVERY_DIR/disable-delivery"

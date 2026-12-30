@@ -114,6 +114,47 @@ try{
             throw $e;
         }
     }
+    if(in_array($action,['issue_profile_contact','confirm_profile_contact'],true)){
+        $subject=$sessions->subject($_SESSION);
+        if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
+        $role=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
+        $role->execute([$config['applicationId'],$subject]);
+        if($role->fetchColumn()!=='student')respond(403,['error'=>'student_required']);
+        $channel=$input['channel']??null;
+        if(!in_array($channel,['email','phone'],true))respond(400,['error'=>'invalid_contact']);
+        if(($channel==='email'&&($config['emailLinkEnabled']??false)!==true)||
+           ($channel==='phone'&&($config['telegramEnabled']??false)!==true))respond(503,['error'=>'delivery_unavailable']);
+        $binding=hash('sha256',$_SESSION['authToken']);
+        $verification=\MyVocalDiary\ProfileContactVerification::fromConfig($pdo,$config,$channel);
+        try{
+            if($action==='issue_profile_contact'){
+                $login=\MyVocalDiary\RegistrationBootstrap::login($config)->login($input,$request['source']);
+                if(!($login['authenticated']??false)){
+                    if(($login['onboarding']??false)&&is_string($login['token']??null))
+                        (new \SharedPlatform\Auth\PdoOnboardingSessionStore($pdo))->revoke($config['applicationId'],$login['token']);
+                    respond(401,['error'=>'invalid_credentials']);
+                }
+                $temporary=['authToken'=>$login['token']];
+                try{$verifiedSubject=$sessions->subject($temporary);}
+                finally{$sessions->revoke($temporary);}
+                if($verifiedSubject!==$subject)respond(401,['error'=>'invalid_credentials']);
+                $newContact=$input['newContact']??null;
+                if($newContact!==null&&(!is_string($newContact)||strlen($newContact)>254))respond(400,['error'=>'invalid_contact']);
+                respond(200,$verification->issue($_SESSION,$subject,$binding,$channel,$request['source'],$newContact));
+            }
+            $proof=$input['proof']??'';
+            if(!is_string($proof)||strlen($proof)>64)respond(400,['error'=>'invalid_confirmation']);
+            if(!$verification->finish($_SESSION,$subject,$binding,$channel,$proof,$request['source']))respond(400,['error'=>'contact_not_confirmed']);
+            respond(200,['verified'=>true]);
+        }catch(InvalidArgumentException){respond(400,['error'=>'invalid_contact']);}
+        catch(DomainException $e){
+            $code=$e->getMessage();
+            if($code==='contact_rate_limited')respond(429,['error'=>$code]);
+            if($code==='delivery_unavailable')respond(503,['error'=>$code]);
+            if($code==='contact_unavailable')respond(409,['error'=>$code]);
+            throw $e;
+        }
+    }
     if(in_array($action,['student_lessons','student_profile_contacts'],true)){
         $subject=$sessions->subject($_SESSION);
         if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);

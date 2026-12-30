@@ -6,7 +6,7 @@ $dir=getenv('MVD_TEST_DELIVERY_DIR');
 if(!$dir||!is_dir($dir))throw new RuntimeException('Missing private test directory');
 umask(0077);
 $keys=[];
-foreach(['rateLimitKey','contactCodeKey','contactLookupKey','contactEncryptionKey','telegramNotificationCodeKey','telegramNotificationLookupKey','telegramNotificationEncryptionKey','telegramWebhookSecret'] as $key)$keys[$key]=bin2hex(random_bytes(32));
+foreach(['rateLimitKey','contactCodeKey','contactLookupKey','contactEncryptionKey','telegramProofKey','telegramNotificationCodeKey','telegramNotificationLookupKey','telegramNotificationEncryptionKey','telegramWebhookSecret'] as $key)$keys[$key]=bin2hex(random_bytes(32));
 $keys['telegramBotId']='123456';
 $keys['telegramBotUsername']='SyntheticTestBot';
 $keys['telegramNotificationKeyId']='http-test-notification';

@@ -9,6 +9,10 @@ $keys=json_decode(file_get_contents($dir.'/keys.json'),true,512,JSON_THROW_ON_ER
 return array_merge($keys,[
 'applicationId'=>'myvocaldiary','registrationEnabled'=>true,'legalDocumentsPublished'=>true,
 'emailLinkEnabled'=>is_file($dir.'/enable-email-link'),
+'deliverProfileEmail'=>static function(string $to,string $proof)use($dir):bool{
+    if(!in_array($to,['profile-change@example.test','profile-replaced@example.test'],true))return false;
+    return file_put_contents($dir.'/profile-email.json',json_encode(['proof'=>$proof],JSON_THROW_ON_ERROR),LOCK_EX)!==false;
+},
 'deliverRegistrationEmail'=>static function(array $message)use($dir,$origin):bool{
     if(!str_ends_with($message['destination'],'@example.test'))return false;
     $link=\MyVocalDiary\RegistrationEmailDelivery::link($origin,$message);
