@@ -4,6 +4,7 @@ require_once __DIR__.'/reg-migration-journal.php';
 
 const STUDENT_MIGRATION_ID = 'mvd/004_student_connections';
 const STUDENT_MIGRATION_PATH = 'database/mysql/004_student_connections.sql';
+const BOOKING_MIGRATIONS = ['mvd/005_teacher_week','mvd/006_teacher_exceptions','mvd/007_booking_status'];
 
 /** Only the reviewed, additive student migration may extend the installed plan. */
 function installedMigrationDelta(array $old, array $new, array $pending, bool $allow): array {
@@ -12,6 +13,10 @@ function installedMigrationDelta(array $old, array $new, array $pending, bool $a
         $entry = $new[count($old)];
         if (($entry['id']??null) === STUDENT_MIGRATION_ID && ($entry['path']??null) === STUDENT_MIGRATION_PATH
             && $pending === [STUDENT_MIGRATION_ID]) return [$entry];
+    }
+    if ($allow && array_slice($new,0,count($old)) === $old && $pending === BOOKING_MIGRATIONS) {
+        $delta=array_slice($new,count($old));
+        if (array_column($delta,'id')===BOOKING_MIGRATIONS && array_column($delta,'path')===array_map(static fn($id)=>'database/mysql/'.substr($id,4).'.sql',BOOKING_MIGRATIONS)) return $delta;
     }
     throw new RuntimeException('Unexpected installed migration plan');
 }
@@ -118,7 +123,7 @@ function backupStudentMigration(PDO $pdo,array $db,string $parent,string $target
 function applyStudentMigration(PDO $pdo,string $stage,array $plan,array $entry,string $backup,string $target): void {
     requireStudentMigrationLock($pdo);
     if ($pdo->inTransaction()) throw new RuntimeException('Migration requires no active transaction');
-    if (($entry['id']??null)!==STUDENT_MIGRATION_ID || ($entry['path']??null)!==STUDENT_MIGRATION_PATH ||
+    if (!in_array($entry['id']??null,array_merge([STUDENT_MIGRATION_ID],BOOKING_MIGRATIONS),true) || ($entry['path']??null)!=='database/mysql/'.substr($entry['id'],4).'.sql' ||
         inspectMigrationJournal($pdo,$plan)!==['bootstrap'=>false,'pending'=>[$entry]]) throw new RuntimeException('Unexpected pending migration');
     if (realpath($backup)!==$backup || is_link($backup) || (fileperms($backup)&0777)!==0700 ||
         !preg_match('/^[a-f0-9]{40}$/D',$target) || !str_starts_with(basename($backup),'database-'.$target.'-')) throw new RuntimeException('Verified database backup required');
