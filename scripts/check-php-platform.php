@@ -24,6 +24,8 @@ $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/002_teacher_students.sq
 $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/003_teacher_lessons.sql'));
 $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/004_student_connections.sql'));
 $pdo->exec(file_get_contents(__DIR__.'/../database/mysql/005_teacher_week.sql'));
+$pdo->exec(file_get_contents(__DIR__.'/../database/mysql/006_teacher_exceptions.sql'));
+$pdo->exec(file_get_contents(__DIR__.'/../database/mysql/007_booking_status.sql'));
 $documents=['terms'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic terms')],
     'personal_data_consent'=>['version'=>'test-v1','digest'=>hash('sha256','synthetic consent')]];
 $choices=['terms'=>['accepted'=>true,'version'=>'test-v1'],'personal_data_consent'=>['accepted'=>true,'version'=>'test-v1']];
@@ -144,6 +146,28 @@ if($receiver->lessons($day)['lessons']!==[]||$receiver->lessons($day)['upcoming'
 $students->setActive($studentId,true);
 try{$receiver->lessons('2027-02-30');throw new RuntimeException('Invalid student date accepted');}
 catch(\InvalidArgumentException $expected){}
+
+$bookingDay=\MyVocalDiary\TeacherCalendar::now()->modify('+2 days')->format('Y-m-d');
+$calendar->saveExceptions([['date'=>$bookingDay,'ranges'=>[['start'=>'10:00','end'=>'12:00','type'=>'available']]]]);
+$slots=$calendar->availableSlots($bookingDay);
+if(!in_array(['date'=>$bookingDay,'time'=>'10:00','duration'=>45],$slots,true))throw new RuntimeException('Expected free slot missing');
+$assertDomain(fn()=>$calendar->requestSlot($recipient2,$studentId,$bookingDay,'10:00',45),'student_not_found');
+$request=$calendar->requestSlot($recipient,$studentId,$bookingDay,'10:00',45);
+if(in_array(['date'=>$bookingDay,'time'=>'10:00','duration'=>45],$calendar->availableSlots($bookingDay),true))throw new RuntimeException('Reserved slot still available');
+$assertDomain(fn()=>$calendar->requestSlot($recipient2,$secondCard,$bookingDay,'10:00',45),'slot_unavailable');
+if(array_column($receiver->lessons($day)['requests'],'id')!==[$request]||$receiver2->lessons($day)['requests']!==[])throw new RuntimeException('Request scope mismatch');
+$calendar->decideRequest($request,false);
+if(!in_array(['date'=>$bookingDay,'time'=>'10:00','duration'=>45],$calendar->availableSlots($bookingDay),true))throw new RuntimeException('Declined slot not released');
+$request=$calendar->requestSlot($recipient,$studentId,$bookingDay,'10:00',45);
+$calendar->saveExceptions([['date'=>$bookingDay,'ranges'=>[]]]);
+$assertDomain(fn()=>$calendar->decideRequest($request,true),'slot_unavailable');
+$calendar->saveExceptions([['date'=>$bookingDay,'ranges'=>[['start'=>'10:00','end'=>'12:00','type'=>'available']]]]);
+$calendar->decideRequest($request,true);
+if($calendar->pendingRequests()!==[]||!in_array($request,array_column($receiver->lessons($bookingDay)['upcoming'],'id'),true))throw new RuntimeException('Confirmation failed');
+$calendar->cancel($request);
+$calendar->saveExceptions([]);
+echo "STUDENT_BOOKING_TEST_OK\n";
+
 echo "STUDENT_CABINET_TEST_OK\n";
 echo "STUDENT_CONNECTIONS_TEST_OK\n";
 
