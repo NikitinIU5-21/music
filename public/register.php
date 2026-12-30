@@ -56,6 +56,34 @@ try{
     $input=$request['input'];
     $action=$input['action']??'register';
     $stage='action';
+    if(in_array($action,['booking_slots','booking_request','booking_decide'],true)){
+        $subject=$sessions->subject($_SESSION);
+        if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
+        $app=$config['applicationId'];
+        try{
+            if($action==='booking_decide'){
+                if(!(new \MyVocalDiary\TeacherStudents($pdo,$app,$subject))->isTeacher())respond(403,['error'=>'teacher_required']);
+                if(!is_bool($input['accept']??null))respond(400,['error'=>'invalid_lesson']);
+                (new \MyVocalDiary\TeacherCalendar($pdo,$app,$subject))->decideRequest($input['id']??null,$input['accept']);
+                respond(200,['ok'=>true]);
+            }
+            $card=$input['studentId']??null;
+            if(!is_string($card)||!preg_match('/\A[a-f0-9]{32}\z/D',$card))respond(400,['error'=>'invalid_student_data']);
+            $q=$pdo->prepare('SELECT teacher_subject_id FROM mvd_teacher_students WHERE application_id=? AND student_id=? AND linked_subject_id=? AND active=1');
+            $q->execute([$app,$card,$subject]);$teachers=$q->fetchAll(\PDO::FETCH_COLUMN);
+            if(count($teachers)!==1)respond(404,['error'=>'student_not_found']);
+            $calendar=new \MyVocalDiary\TeacherCalendar($pdo,$app,$teachers[0]);
+            if($action==='booking_slots')respond(200,['slots'=>$calendar->availableSlots($input['from']??null)]);
+            $id=$calendar->requestSlot($subject,$card,$input['date']??null,$input['time']??null,$input['duration']??null);
+            respond(201,['id'=>$id]);
+        }catch(InvalidArgumentException){respond(400,['error'=>'invalid_lesson']);}
+        catch(DomainException $e){
+            if(in_array($e->getMessage(),['slot_unavailable','lesson_overlap'],true))respond(409,['error'=>$e->getMessage()]);
+            if(in_array($e->getMessage(),['student_not_found','lesson_not_found'],true))respond(404,['error'=>$e->getMessage()]);
+            if($e->getMessage()==='teacher_required')respond(403,['error'=>'teacher_required']);
+            throw $e;
+        }
+    }
     if(in_array($action,['calendar_list','calendar_create','calendar_move','calendar_cancel','calendar_week_get','calendar_week_save','calendar_exceptions_get','calendar_exceptions_save'],true)){
         $subject=$sessions->subject($_SESSION);
         if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);

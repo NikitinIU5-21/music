@@ -5,13 +5,13 @@ const names={home:'⌂ Главная',calendar:'◷ Календарь',teacher
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const btn=(text,fn,cls)=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
 const toast=text=>{$('message').textContent=text;$('message').hidden=!text;};
-let busy=false, connections=[], lessons=[], upcoming=[], monday='', today='', selectedTeacher='';
+let busy=false, connections=[], lessons=[], requests=[], upcoming=[], monday='', today='', selectedTeacher='';
 const run=async fn=>{if(busy)return;busy=true;try{toast('');await fn();}catch(e){toast(e.message||'Не удалось выполнить запрос');}finally{busy=false;}};
 const addDays=(date,n)=>{const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
 const weekStart=date=>addDays(date,-((new Date(date+'T12:00:00Z').getUTCDay()+6)%7));
 const fmt=(date,opts={day:'numeric',month:'long'})=>new Date(date+'T12:00:00Z').toLocaleDateString('ru-RU',{...opts,timeZone:'UTC'});
 const currentMoscow=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const status=r=>r.status==='scheduled'?'Подтверждено':'Отменено';
+const status=r=>({scheduled:'Подтверждено',pending:'Ожидает подтверждения',cancelled:'Отменено'})[r.status]||r.status;
 function go(id){for(const key of Object.keys(names)){$(key).classList.toggle('active',key===id);$('nav-'+key).classList.toggle('active',key===id);}}
 for(const [id,name] of Object.entries(names)){$('nav').append(btn(name,()=>go(id),'nav'));$('nav').lastElementChild.id='nav-'+id;}
 function profile(p){$('sidebarName').textContent=p.displayName||'Ученик';$('fullName').value=p.displayName||'';document.querySelector('.avatar').textContent=(p.displayName||'♪').split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();}
@@ -25,8 +25,9 @@ function contactRows(contacts){
     }
 }
 function detail(r){$('detailInfo').textContent=r.teacherName+' · '+fmt(r.date)+' · '+r.time+' · '+r.duration+' мин · '+status(r);$('details').showModal();}
-function line(r){const row=el('div',undefined,'row');const left=el('div');left.append(el('b',fmt(r.date)+' · '+r.time),el('br'),el('small',r.teacherName+' · '+r.duration+' мин'));row.append(left,el('span',status(r),'tag '+(r.status==='cancelled'?'amber':'green')),btn('Подробнее',()=>detail(r)));return row;}
+function line(r){const row=el('div',undefined,'row');const left=el('div');left.append(el('b',fmt(r.date)+' · '+r.time),el('br'),el('small',r.teacherName+' · '+r.duration+' мин'));row.append(left,el('span',status(r),'tag '+(r.status==='scheduled'?'green':'amber')),btn('Подробнее',()=>detail(r)));return row;}
 function renderSchedule(){
+    $('requestList').replaceChildren(...(requests.map(line)));if(!$('requestList').children.length)$('requestList').append(el('div','Нет ожидающих заявок','empty'));
     const next=upcoming[0];$('nearest').textContent=next?fmt(next.date):'—';$('nearestInfo').textContent=next?next.time+' · '+next.teacherName:'Нет занятий';
     $('upcoming').replaceChildren(...(upcoming.length?upcoming.map(line):[el('div','Нет предстоящих занятий','empty')]));
     $('period').textContent=fmt(monday)+' – '+fmt(addDays(monday,6));
@@ -37,7 +38,21 @@ function renderSchedule(){
         }$('week').append(cell);
     }
 }
-async function loadWeek(date){const result=await client.studentLessons(date);monday=date;today=result.today;lessons=result.lessons;upcoming=result.upcoming;renderSchedule();}
+async function renderSlots(){
+    const card=connections.find(c=>c.id===selectedTeacher&&c.status==='connected');
+    if(!card)return;
+    const {slots}=await client.booking('booking_slots',{studentId:card.id,from:monday});
+    for(const slot of slots){
+        const index=Array.from($('week').children).findIndex((_,i)=>addDays(monday,i)===slot.date);
+        if(index<0)continue;
+        $('week').children[index].append(btn(slot.time+' · Свободно',()=>run(async()=>{
+            if(!confirm('Записаться на '+fmt(slot.date)+' в '+slot.time+'?'))return;
+            await client.booking('booking_request',{studentId:card.id,...slot});
+            await loadWeek(monday);toast('Заявка отправлена педагогу');
+        }),'lesson'));
+    }
+}
+async function loadWeek(date){const result=await client.studentLessons(date);monday=date;today=result.today;lessons=result.lessons;requests=result.requests;upcoming=result.upcoming;renderSchedule();await renderSlots();}
 function connectionRows(){
     $('teacherCount').textContent=String(connections.filter(c=>c.status==='connected').length);
     const filter=$('teacherFilter');filter.replaceChildren(new Option('Все педагоги',''));
@@ -47,7 +62,7 @@ function connectionRows(){
         const avatar=el('div',c.teacherName.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase(),'avatar');
         const info=el('div');info.append(el('b',c.teacherName),el('br'),el('small',({connected:'Подключён',pending:'Приглашение',disabled:'Отключён'})[c.status]));
         left.append(avatar,info);row.append(left);
-        if(c.status==='connected'){filter.append(new Option(c.teacherName,c.id));row.append(btn('Расписание',()=>{selectedTeacher=c.id;filter.value=c.id;renderSchedule();go('calendar');},'primary'));}
+        if(c.status==='connected'){filter.append(new Option(c.teacherName,c.id));row.append(btn('Расписание',()=>{selectedTeacher=c.id;filter.value=c.id;go('calendar');run(()=>loadWeek(monday));},'primary'));}
         if(c.status==='pending'){row.append(btn('Подтвердить',()=>run(async()=>{if(!confirm('Подключить педагога '+c.teacherName+'?'))return;await client.studentConnection('student_invite_accept',{id:c.id,confirmed:true});await refresh();toast('Подключение подтверждено');}),'primary'));}
         list.append(row);
     }
@@ -67,9 +82,9 @@ $('inviteOpen').onclick=()=>$('invite').showModal();$('inviteClose').onclick=()=
 $('inviteForm').onsubmit=e=>{e.preventDefault();run(async()=>{const code=invitationCode($('inviteCode').value);const {invitation}=await client.studentConnection('student_invite_preview',{code});if(!confirm('Подключить педагога '+invitation.teacherName+'?'))return;await client.studentConnection('student_invite_accept',{code,confirmed:true});$('invite').close();$('inviteCode').value='';sessionStorage.removeItem('mvd-invite');await refresh();toast('Подключение подтверждено');});};
 $('copyAccountId').onclick=()=>run(async()=>{await navigator.clipboard.writeText($('accountId').value);toast('ID скопирован');});
 $('prevWeek').onclick=()=>run(()=>loadWeek(addDays(monday,-7)));$('nextWeek').onclick=()=>run(()=>loadWeek(addDays(monday,7)));$('todayWeek').onclick=()=>run(()=>loadWeek(weekStart(today)));
-$('teacherFilter').onchange=()=>{selectedTeacher=$('teacherFilter').value;renderSchedule();};
+$('teacherFilter').onchange=()=>{selectedTeacher=$('teacherFilter').value;run(()=>loadWeek(monday));};
 $('requestsOpen').onclick=()=>go('requests');$('teachersOpen').onclick=()=>go('teachers');
-$('requestList').append(el('div','Самостоятельная запись и заявки пока недоступны.','empty'));
+
 run(async()=>{
     await client.initialize();if(client.scope!=='authenticated'){location.replace('./');return;}
     const p=await client.getProfile();if(p.role!=='student'){location.replace('./');return;}

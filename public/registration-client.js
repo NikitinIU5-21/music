@@ -38,6 +38,7 @@ export class RegistrationClient {
             const messages = {
                 lesson_not_found:'Занятие не найдено.',
                 lesson_not_scheduled:'Занятие уже отменено.',
+                slot_unavailable:'Это время больше недоступно. Обновите расписание.',
                 lesson_overlap:'В выбранное время уже есть занятие.',
                 invalid_lesson:'Проверьте ученика, дату, время и продолжительность.',
                 invalid_student_data:'Проверьте данные ученика или код приглашения.',
@@ -129,6 +130,11 @@ export class RegistrationClient {
     async notificationLink(action,fields={}) {
         if (!this.#csrf) await this.initialize();
         if (!['notification_link_status','begin_notification_link','confirm_notification_link','unlink_notification'].includes(action)) throw new Error('Недопустимая операция');
+        return this.#send({...fields,action});
+    }
+    async booking(action,fields={}) {
+        if (!this.#csrf) await this.initialize();
+        if (!['booking_slots','booking_request','booking_decide'].includes(action)) throw new Error('Недопустимая операция');
         return this.#send({...fields,action});
     }
     async calendar(action='calendar_list',fields={}) {
