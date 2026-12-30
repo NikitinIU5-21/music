@@ -99,6 +99,31 @@ final class StudentConnections
         return ['accountId'=>$this->actor,'connections'=>array_map(fn($r)=>$this->presentation($r)+[
             'status'=>$r['linked_subject_id']===null?'pending':($r['active']?'connected':'disabled')],$rows)];
     }
+    /** Read only lessons of active cards linked to this subject, never a teacher's full calendar. */
+    public function lessons(mixed $from):array
+    {
+        if(!is_string($from)||!preg_match('/\A20[0-9]{2}-[0-9]{2}-[0-9]{2}\z/D',$from))
+            throw new \InvalidArgumentException('Invalid lesson date');
+        $start=\DateTimeImmutable::createFromFormat('!Y-m-d',$from,new \DateTimeZone('Europe/Moscow'));
+        if(!$start||$start->format('Y-m-d')!==$from)throw new \InvalidArgumentException('Invalid lesson date');
+        $sql='SELECT l.lesson_id,l.student_id,l.teacher_subject_id,l.starts_at,l.ends_at,l.status FROM mvd_teacher_lessons l
+            JOIN mvd_teacher_students s ON s.application_id=l.application_id AND s.teacher_subject_id=l.teacher_subject_id AND s.student_id=l.student_id
+            WHERE l.application_id=? AND s.linked_subject_id=? AND s.active=1';
+        $names=new \SharedPlatform\Auth\DisplayNameService($this->pdo,$this->app);
+        $cache=[];
+        $present=function(array $r)use($names,&$cache):array{
+            $teacher=$r['teacher_subject_id'];
+            $cache[$teacher]??=$names->get($teacher)['displayName']??'Педагог';
+            return ['id'=>$r['lesson_id'],'connectionId'=>$r['student_id'],'teacherName'=>$cache[$teacher],
+                'date'=>substr($r['starts_at'],0,10),'time'=>substr($r['starts_at'],11,5),'endTime'=>substr($r['ends_at'],11,5),
+                'duration'=>(int)((strtotime($r['ends_at'].' UTC')-strtotime($r['starts_at'].' UTC'))/60),'status'=>$r['status']];
+        };
+        $week=$this->query($sql.' AND l.starts_at>=? AND l.starts_at<? ORDER BY l.starts_at,l.lesson_id',
+            [$this->app,$this->actor,$start->format('Y-m-d H:i:s'),$start->modify('+7 days')->format('Y-m-d H:i:s')])->fetchAll(\PDO::FETCH_ASSOC);
+        $upcoming=$this->query($sql." AND l.status='scheduled' AND l.starts_at>=? ORDER BY l.starts_at,l.lesson_id LIMIT 10",
+            [$this->app,$this->actor,TeacherCalendar::now()->format('Y-m-d H:i:s')])->fetchAll(\PDO::FETCH_ASSOC);
+        return ['lessons'=>array_map($present,$week),'upcoming'=>array_map($present,$upcoming),'today'=>TeacherCalendar::now()->format('Y-m-d')];
+    }
     public function accept(mixed $code,mixed $id):void
     {
         $this->transaction(function()use($code,$id){
