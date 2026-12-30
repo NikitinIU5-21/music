@@ -236,6 +236,20 @@ final class TeacherCalendar
         return $slots;
     }
 
+    /** Validate a requested slot against the current schedule under the teacher lock. */
+    public function requireAvailableSlot(mixed $date,mixed $time,mixed $duration):void
+    {
+        if(!$this->pdo->inTransaction())throw new \LogicException('Calendar lock requires transaction');
+        [$a,$b]=self::interval($date,$time,$duration);
+        foreach($this->availableSlots($date) as $slot){
+            if($slot['date']===$date&&$slot['time']===$time&&$slot['duration']===$duration){
+                $this->requireFree($a,$b);
+                return;
+            }
+        }
+        throw new \DomainException('slot_unavailable');
+    }
+
     public function saveExceptions(mixed $items):array
     {
         $items=self::validateExceptions($items);
