@@ -50,9 +50,9 @@ function fixture(string $home,string $old,string $new): array {
     foreach ([$old,$new] as $sha) {
         mkdir($release.$sha.'/public',0700,true);
         foreach (array_keys(publicEntrypoints($sha)) as $name) file_put_contents($release.$sha.'/public/'.$name,'fixture');
-        foreach (['registration-client.js','registration-ui.js','registration.html'] as $name) file_put_contents($release.$sha.'/public/'.$name,$sha);
+        foreach (['registration-client.js','registration-ui.js','registration.html',...($sha===$new ? ['students.html','calendar.html','student.html','student-ui.js'] : [])] as $name) file_put_contents($release.$sha.'/public/'.$name,$sha);
     }
-    $bytes=bootstrapPublicFiles($release.$old,$old);
+    $bytes=bootstrapPublicFiles($release.$old,$old,['index.php','legal.php','register.php','registration-client.js','registration-ui.js','registration.html','telegram-webhook.php']);
     foreach ($bytes as $name=>$raw) file_put_contents($web.'/'.$name,$raw);
     $hashes=array_map(static fn($v)=>hash('sha256',$v),$bytes);
     ksort($hashes);
@@ -65,10 +65,12 @@ try {
     publishInstalled($root.'/success',$stage,$target,$baseline,$hashes,$noop,$noop);
     $new=installedFiles($root.'/success',$target);
     ensure($new!==$hashes && is_dir($private.'/releases/'.$baseline));
+    ensure(isset($new['student.html'],$new['student-ui.js'],$new['calendar.html'],$new['students.html']));
     [$stage,$hashes,$web,$private]=fixture($root.'/rollback',$baseline,$target);
     $marker=file_get_contents($private.'/installed-release.json');
     refuses(fn()=>publishInstalled($root.'/rollback',$stage,$target,$baseline,$hashes,static function(){ throw new RuntimeException('HTTPS fixture failure'); },$noop),'PUBLICATION_ROLLED_BACK');
     ensure(installedFiles($root.'/rollback',$baseline)===$hashes && file_get_contents($private.'/installed-release.json')===$marker);
+    ensure(!file_exists($web.'/student.html') && !file_exists($web.'/students.html') && !file_exists($web.'/student-ui.js') && !file_exists($web.'/calendar.html'));
     [$stage,$hashes,$web,$private]=fixture($root.'/drift',$baseline,$target);
     file_put_contents($web.'/index.php','drift');
     refuses(fn()=>publishInstalled($root.'/drift',$stage,$target,$baseline,$hashes,$noop,$noop),'File drift');
