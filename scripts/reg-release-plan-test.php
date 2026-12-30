@@ -27,7 +27,7 @@ try {
     }
     if (releasePlan($tmp,'BOOTSTRAP',$target)!==$a) throw new RuntimeException('Packaged release not reproducible');
     $public=bootstrapPublicFiles($tmp,$target);
-    if (array_keys($public)!==['index.php','register.php','legal.php','telegram-webhook.php','registration-client.js','registration-ui.js','registration.html']
+    if (array_keys($public)!==['index.php','register.php','legal.php','telegram-webhook.php','registration-client.js','registration-ui.js','registration.html','students.html','calendar.html','student.html','student-ui.js']
         || !str_contains($public['index.php'],$target.'/public/index.php')) throw new RuntimeException('Public allowlist mismatch');
     $home=realpath($tmp).'/fixture';
     $private=$home.'/myvocaldiary-private';
