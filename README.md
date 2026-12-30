@@ -80,3 +80,7 @@ Production Apply выполняется только после отдельно
 
 ### Самостоятельная запись и заявки (Issue #46)
 Кандидат в ветке `feature/student-booking-integrated`: API `booking_slots`, `booking_request`, `booking_decide`, статус `pending` (миграция 007), списки заявок в кабинетах ученика и педагога. При подтверждении актуальное расписание проверяется повторно. [Описание, ограничения и ручная приёмка](docs/student-booking.md). CI PHP MySQL smoke включает `STUDENT_BOOKING_TEST_OK`; ручная проверка не заменяется автоматической. Production Apply и миграция 007 только после отдельного согласования.
+
+### Deployment migration inventory
+
+The release manifest includes application migrations 005 (typical week), 006 (exceptions), and 007 (booking status). The installed Apply workflow must explicitly support this reviewed migration sequence before production publication; a successful Preview alone does not authorize Apply.
