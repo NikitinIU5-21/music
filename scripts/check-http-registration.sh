@@ -44,6 +44,9 @@ post 401 '{"action":"export_personal_data"}'
 post 401 '{"action":"request_account_deletion","confirmed":true}'
 post 401 '{"action":"students_list"}'
 post 401 '{"action":"student_connections"}'
+post 401 '{"action":"student_lessons","from":"2030-01-07"}'
+post 401 '{"action":"student_profile_contacts"}'
+[[ $(curl --silent --show-error -o /dev/null -w '%{http_code}' "${MVD_TEST_ORIGIN%/}/?view=student") == 302 ]]
 post 401 '{"action":"students_update"}'
 post 401 '{"action":"calendar_list","from":"2027-01-04"}'
 post 401 '{"action":"calendar_move","id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","date":"2030-01-07","time":"10:00","duration":60}'
@@ -223,6 +226,9 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   post 401 "$proof"
   post 200 '{"action":"get_profile"}'
   jq -e '.profile.role=="teacher"' "$tmp/response" >/dev/null
+  post 403 '{"action":"student_lessons","from":"2030-01-07"}'
+  post 403 '{"action":"student_profile_contacts"}'
+  [[ $(curl --silent --show-error --cookie "$tmp/cookies" -o /dev/null -w '%{http_code}' "${MVD_TEST_ORIGIN%/}/?view=student") == 302 ]]
 
   post 200 '{"action":"calendar_list","from":"2030-01-07"}'
   jq -e '.lessons==[]' "$tmp/response" >/dev/null
@@ -279,6 +285,14 @@ if [[ -n "${MVD_TEST_DELIVERY_DIR:-}" ]]; then
   jq -e --arg id "$student_id" '.connections|any(.id==$id and .status=="connected")' "$tmp/response" >/dev/null
   post 409 "$(jq -nc --arg id "$student_id" '{action:"student_invite_accept",id:$id,confirmed:true}')"
   echo 'HTTP student invitation confirmation passed'
+  page=$(curl --silent --show-error --fail --cookie "$tmp/cookies" "${MVD_TEST_ORIGIN%/}/?view=student")
+  [[ "$page" == *"Мой вокальный дневник"* && "$page" == *"import {RegistrationClient}"* && "$page" != *'src="./student-ui.js"'* ]]
+  post 200 '{"action":"student_lessons","from":"2030-01-07"}'
+  jq -e --arg id "$student_id" '.lessons|length==3 and all(.connectionId==$id and .status=="cancelled")' "$tmp/response" >/dev/null
+  post 400 '{"action":"student_lessons","from":"2030-02-30"}'
+  post 200 '{"action":"student_profile_contacts"}'
+  jq -e --arg contact "$MVD_TEST_CONTACT" '.contacts|any(.channel=="email" and .value==$contact and .verified==true)' "$tmp/response" >/dev/null
+  echo 'HTTP student cabinet lifecycle passed'
 
   post 200 '{"action":"logout"}'
   rm "$MVD_TEST_DELIVERY_DIR/enable-email-link" "$MVD_TEST_DELIVERY_DIR/disable-delivery"
