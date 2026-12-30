@@ -107,7 +107,7 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
  <div class="teacher"><div class="avatar" id="teacherAvatar"></div><div><b id="teacherName"></b><small>Преподаватель</small></div></div>
  <div><div class="navlabel">Рабочее пространство</div><nav class="nav">
   <button id="openCalendar" class="active" aria-current="page"><span class="ico">◷</span><span class="txt">Календарь</span></button>
-  <button disabled title="Будет доступно в следующем обновлении"><span class="ico">♬</span><span class="txt">Заявки</span></button>
+  <button id="openRequests"><span class="ico">♬</span><span class="txt">Заявки</span></button>
   <button id="openStudents"><span class="ico">♙</span><span class="txt">Ученики</span><span class="nav-count" id="navStudentsCount"></span></button>
   <button id="openWeek"><span class="ico">▦</span><span class="txt">Типовая неделя</span></button>
   <button id="openExceptions"><span class="ico">▦</span><span class="txt">Исключения</span></button>
@@ -118,7 +118,7 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
  <div class="music-dashboard">
   <button class="music-card" id="dashToday" type="button"><div class="cardtop"><span class="cardlabel">ЗАНЯТИЯ СЕГОДНЯ</span><span class="musicicon">♫</span></div><div class="cardvalue" id="dashTodayCount">0</div><div class="cardhint" id="dashTodayHint">Все записи на сегодня</div><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
   <button class="music-card" id="dashWeek" type="button"><div class="cardtop"><span class="cardlabel">ЗАНЯТИЯ НА ЭТОЙ НЕДЕЛЕ</span><span class="musicicon">♪</span></div><div class="cardvalue" id="dashWeekCount">0</div><div class="cardhint" id="dashWeekHint">Все запланированные занятия</div><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
-  <button class="music-card" id="dashPending" type="button" disabled><div class="cardtop"><span class="cardlabel">ОЖИДАЮТ ПОДТВЕРЖДЕНИЯ</span><span class="musicicon">♬</span></div><div class="cardvalue" id="dashPendingCount">—</div><div class="cardhint">Заявки — в следующем релизе</div><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
+  <button class="music-card" id="dashPending" type="button"><div class="cardtop"><span class="cardlabel">ОЖИДАЮТ ПОДТВЕРЖДЕНИЯ</span><span class="musicicon">♬</span></div><div class="cardvalue" id="dashPendingCount">—</div><div class="cardhint">Заявки на выбранной неделе</div><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
  </div>
  <div class="info">Нажмите на свободное время в календаре, чтобы записать туда ученика.</div>
  <p id="calendarStatus" role="status" aria-live="polite"></p><div class="panel calendarbox"><div class="calcontrols"><div class="calendar-period"><button class="calendar-arrow" id="prevWeek" type="button" aria-label="Предыдущий период">‹</button><b id="weekLabel"></b><button class="calendar-arrow" id="nextWeek" type="button" aria-label="Следующий период">›</button></div><div class="calendar-view-toggle"><button id="weekViewBtn" class="active" type="button">Неделя</button><button id="dayViewBtn" type="button">День</button></div></div><div style="overflow:auto"><div class="weekgrid" id="weekGrid"></div></div><div class="legend"><span><i style="background:#8568ee"></i>Занятие</span><span><i style="background:#5a82c9"></i>Запись преподавателем</span></div></div>
@@ -204,7 +204,16 @@ const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStar
 let selected=null,today=null,view='week',lessons=[],students=[],ready=false,busy=false,loadId=0,activeLesson=null,dragState=null;
 const status=s=>{$('calendarStatus').textContent=s;};
 $('openStudents').onclick=()=>location.assign('./?view=students');
+$('openRequests').onclick=$('dashPending').onclick=()=>{$('weekBookings').scrollIntoView({behavior:'smooth'});};
+async function decide(e,accept){
+    if(busy||!ready||!confirm(accept?'Подтвердить заявку?':'Отклонить заявку?'))return;
+    busy=true;
+    try{await client.booking('booking_decide',{id:e.id,accept});await load();status(accept?'Заявка подтверждена.':'Заявка отклонена.');}
+    catch(err){status(err.message);}
+    finally{busy=false;$('manualBooking').disabled=!ready;}
+}
 function render(){
+    $('dashPendingCount').textContent=lessons.filter(e=>e.status==='pending').length;
     const base=view==='week'?monday(selected):selected, count=view==='week'?7:1;
     const week=monday(selected),grid=$('weekGrid');
     $('weekLabel').textContent=view==='day'?fmt(base,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):fmt(base,{day:'numeric',month:'short'})+' — '+fmt(add(base,6),{day:'numeric',month:'long',year:'numeric'});
@@ -239,7 +248,12 @@ function render(){
     for(let i=0;i<7;i++){
         const d=add(week,i),items=lessons.filter(e=>e.date===iso(d));if(!items.length)continue;
         const panel=elem('div','panel');panel.style.marginBottom='9px';const heading=elem('div','listrow',fmt(d,{weekday:'long',day:'numeric',month:'long'}));panel.append(heading);
-        for(const e of items){const row=elem('div','listrow');row.append(elem('b','',e.time),elem('span','',e.studentName),elem('span','tag '+(e.status==='cancelled'?'gray':'purple'),e.status==='cancelled'?'Отменено':'Записан преподавателем'));row.tabIndex=0;row.setAttribute('role','button');row.style.cursor='pointer';row.onclick=()=>openLesson(e);row.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openLesson(e);}};panel.append(row);}
+        for(const e of items){const row=elem('div','listrow');row.append(elem('b','',e.time),elem('span','',e.studentName),elem('span','tag '+(e.status==='cancelled'?'gray':'purple'),e.status==='cancelled'?'Отменено':'Записан преподавателем'));if(e.status==='pending'){
+            row.lastElementChild.textContent='Ожидает подтверждения';
+            for(const [label,accept] of [['Подтвердить',true],['Отклонить',false]]){const b=elem('button','btn',label);b.type='button';b.onclick=()=>decide(e,accept);row.append(b);}
+            panel.append(row);continue;
+        }
+        row.tabIndex=0;row.setAttribute('role','button');row.style.cursor='pointer';row.onclick=()=>openLesson(e);row.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openLesson(e);}};panel.append(row);}
         list.append(panel);
     }
     if(!list.children.length)list.append(elem('div','panel calendar-empty','На этой неделе занятий нет.'));
