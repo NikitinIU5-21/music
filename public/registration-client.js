@@ -146,6 +146,14 @@ export class RegistrationClient {
         if (!['students_invite','students_invite_id','students_revoke_invite','student_connections','student_invite_preview','student_invite_accept'].includes(action)) throw new Error('Недопустимая операция');
         return this.#send({...fields,action});
     }
+    async studentLessons(from) {
+        if (!this.#csrf) await this.initialize();
+        return this.#send({action:'student_lessons',from});
+    }
+    async studentProfileContacts() {
+        if (!this.#csrf) await this.initialize();
+        return (await this.#send({action:'student_profile_contacts'})).contacts;
+    }
     async getProfile() {
         if (!this.#csrf) await this.initialize();
         return (await this.#send({action:'get_profile'})).profile;
