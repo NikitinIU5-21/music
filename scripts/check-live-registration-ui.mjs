@@ -66,3 +66,18 @@ assert.ok(calendarModule.includes('client.students()')&&calendarModule.includes(
 console.log('CALENDAR_UI_CHECKS_OK');
 
 import "./check-student-qr.mjs";
+
+
+const studentPage=read('../public/student.html');
+const studentModule=read('../public/student-ui.js');
+const studentSyntax=spawnSync(process.execPath,['--input-type=module','--check'],{input:studentModule,encoding:'utf8'});
+assert.equal(studentSyntax.status,0,studentSyntax.stderr);
+assert.ok(renderer.includes("file_get_contents(__DIR__.'/student-ui.js')"),'student module must be inlined by authenticated renderer');
+for(const id of ['home','calendar','teachers','requests','profile'])assert.ok(studentPage.includes('id="'+id+'"'));
+const studentIds=[...studentPage.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+assert.equal(new Set(studentIds).size,studentIds.length);
+for(const [,id] of studentModule.matchAll(/\$\('([^']+)'\)/g))assert.ok(studentIds.includes(id),'missing DOM target '+id);
+assert.ok(!/Александра Петрова|student@example\.com|Имитировать подтверждение/.test(studentPage));
+assert.ok(!/\bon(?:click|submit|input|change)=/.test(studentPage),'prototype handlers must be removed');
+for(const action of ['student_lessons','student_profile_contacts'])assert.ok(endpoint.includes(action)&&client.includes(action));
+console.log('STUDENT_CABINET_UI_CHECKS_OK');
