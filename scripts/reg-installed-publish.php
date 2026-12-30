@@ -24,7 +24,7 @@ function publishInstalled(string $home,string $stage,string $target,string $base
     $marker=$private.'/installed-release.json';
     if ($stage!==$private.'/releases/'.$target || realpath($stage)!==$stage || $target===$baseline) throw new RuntimeException('Invalid staged update');
     if (installedFiles($home,$baseline)!==$expected || (fileperms($marker)&0777)!==0600) throw new RuntimeException('Installed baseline changed');
-    $oldBytes=bootstrapPublicFiles($old,$baseline);
+    $oldBytes=bootstrapPublicFiles($old,$baseline,array_keys($expected));
     $oldHashes=array_map(static fn($v)=>hash('sha256',$v),$oldBytes);
     ksort($oldHashes);
     if ($oldHashes!==$expected) throw new RuntimeException('Installed files do not match previous release');
@@ -46,7 +46,7 @@ function publishInstalled(string $home,string $stage,string $target,string $base
     if (!mkdir($rollback.'/next',0700) || !mkdir($rollback.'/restore',0700)) throw new RuntimeException('Cannot stage publication');
     foreach ($files as $name=>$raw) {
         installedWrite($rollback.'/next/'.$name,$raw,0644);
-        installedWrite($rollback.'/restore/'.$name,$oldBytes[$name],0644);
+        if (isset($oldBytes[$name])) installedWrite($rollback.'/restore/'.$name,$oldBytes[$name],0644);
     }
     $newMarker=json_encode(['version'=>1,'target'=>$target,'backup'=>basename($rollback),'public_files'=>$hashes],JSON_THROW_ON_ERROR);
     installedWrite($rollback.'/next-marker.json',$newMarker,0600);
@@ -56,7 +56,11 @@ function publishInstalled(string $home,string $stage,string $target,string $base
     try {
         foreach ($files as $name=>$raw) {
             $dest=$public.'/'.$name;
-            if (!installedHash($dest,$expected[$name]) || !rename($rollback.'/next/'.$name,$dest)) throw new RuntimeException('Public switch failed');
+            if (isset($expected[$name])) {
+                if (!installedHash($dest,$expected[$name]) || !rename($rollback.'/next/'.$name,$dest)) throw new RuntimeException('Public switch failed');
+            } else {
+                if (file_exists($dest) || is_link($dest) || !link($rollback.'/next/'.$name,$dest)) throw new RuntimeException('Public addition failed');
+            }
             $switched[]=$name;
         }
         foreach ($hashes as $name=>$hash) if (!installedHash($public.'/'.$name,$hash)) throw new RuntimeException('Published file mismatch');
@@ -70,7 +74,7 @@ function publishInstalled(string $home,string $stage,string $target,string $base
         $ok=true;
         foreach (array_reverse($switched) as $name) {
             $dest=$public.'/'.$name;
-            if (!installedHash($dest,$hashes[$name]) || !rename($rollback.'/restore/'.$name,$dest)) $ok=false;
+            if (!installedHash($dest,$hashes[$name]) || !(isset($expected[$name]) ? rename($rollback.'/restore/'.$name,$dest) : unlink($dest))) $ok=false;
         }
         try { $ok=$ok && installedFiles($home,$baseline)===$expected && installedHash($marker,$markerHash); }
         catch (Throwable) { $ok=false; }

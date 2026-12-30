@@ -89,6 +89,10 @@
     {
       "id": "mvd/006_teacher_exceptions",
       "path": "database/mysql/006_teacher_exceptions.sql"
+    },
+    {
+      "id": "mvd/007_booking_status",
+      "path": "database/mysql/007_booking_status.sql"
     }
   ]
 }

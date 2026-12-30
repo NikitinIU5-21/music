@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       apply_migration_004:
-        description: Apply reviewed student migration 004 with database backup
+        description: Apply reviewed migration sequence (004 or 005–007) with database backup
         type: boolean
         default: false
 permissions:
@@ -61,7 +61,7 @@ jobs:
           set -euo pipefail
           bash scripts/reg-preflight.sh preflight
           bash scripts/reg-preflight.sh installed-preview "$BASELINE" > "$RUNNER_TEMP/mvd-baseline.json"
-          php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if (($a["baseline"]??null)!==$argv[2] || ($a["table_count"]??null)!==29 || ($a["pending"]??null)!==($argv[3]==="true"?["mvd/004_student_connections"]:[]) || ($a["backup_required"]??null)!==true) exit(1); echo "Installed inventory verified",PHP_EOL;' "$RUNNER_TEMP/mvd-baseline.json" "$BASELINE" "$APPLY_MIGRATION_004"
+          php -r '$a=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if (($a["baseline"]??null)!==$argv[2] || ($a["table_count"]??null)!==29 || !in_array($a["pending"]??null,$argv[3]==="true"?[["mvd/004_student_connections"],["mvd/005_teacher_week","mvd/006_teacher_exceptions","mvd/007_booking_status"]]:[[]],true) || ($a["backup_required"]??null)!==true) exit(1); echo "Installed inventory verified",PHP_EOL;' "$RUNNER_TEMP/mvd-baseline.json" "$BASELINE" "$APPLY_MIGRATION_004"
       - name: Verify and package exact main revision
         if: steps.installed.outputs.changed == 'true'
         id: package

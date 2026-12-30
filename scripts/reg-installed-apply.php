@@ -18,7 +18,7 @@ function approvedInstalledPackage(string $report,string $source,string $target,s
     $release=json_decode(file_get_contents($report.'/release.json'),true,512,JSON_THROW_ON_ERROR);
     $inventory=json_decode(file_get_contents($report.'/baseline.json'),true,512,JSON_THROW_ON_ERROR);
     if ($release!==releasePlan($source,$baseline,$target)) throw new RuntimeException('Release mismatch');
-    if (($inventory['baseline']??null)!==$baseline || ($inventory['table_count']??null)!==29 || ($inventory['pending']??null)!==($allowMigration?[STUDENT_MIGRATION_ID]:[]) || ($inventory['backup_required']??null)!==true) throw new RuntimeException('Unexpected pending migration in Preview');
+    if (($inventory['baseline']??null)!==$baseline || ($inventory['table_count']??null)!==29 || !in_array($inventory['pending']??null,$allowMigration?[[STUDENT_MIGRATION_ID],BOOKING_MIGRATIONS]:[[]],true) || ($inventory['backup_required']??null)!==true) throw new RuntimeException('Unexpected pending migration in Preview');
     return [$release,$inventory];
 }
 
@@ -88,8 +88,11 @@ if (realpath($_SERVER['SCRIPT_FILENAME']??'')===__FILE__) {
                 $stage=stageVerifiedRelease($source,$home,$approved,$baseline);
                 requireInstalledInventory($pdo,$home,$baseline,$approved['migrations'],$inventory);
                 if ($delta!==[]) {
-                    $phase='MIGRATION_004';
-                    applyStudentMigration($pdo,$stage,$approved['migrations'],$delta[0],$databaseBackup,$target);
+                    $phase='MIGRATIONS';
+                    foreach ($delta as $entry) {
+                        $index=array_search($entry['id'],array_column($approved['migrations'],'id'),true);
+                        applyStudentMigration($pdo,$stage,array_slice($approved['migrations'],0,$index+1),$entry,$databaseBackup,$target);
+                    }
                     $inventory['pending']=[];
                     requireInstalledInventory($pdo,$home,$baseline,$approved['migrations'],$inventory);
                     $pdo->exec('START TRANSACTION READ ONLY');
@@ -104,7 +107,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME']??'')===__FILE__) {
                 if (installedFiles($home,$target)!==$expectedHashes) throw new RuntimeException('Committed inventory mismatch');
             } finally { if ($pdo->inTransaction()) $pdo->exec('ROLLBACK'); }
         });
-        echo ($allowMigration?"INSTALLED_MIGRATION_004_APPLIED ":"INSTALLED_CODE_APPLIED ").$target.PHP_EOL;
+        echo ($allowMigration?"INSTALLED_MIGRATIONS_APPLIED ":"INSTALLED_CODE_APPLIED ").$target.PHP_EOL;
     } catch (Throwable $e) {
         $message=$e->getMessage();
         $detail=in_array($message,['PUBLICATION_ROLLED_BACK','PUBLICATION_RECOVERY_REQUIRED'],true)?' '.$message:'';

@@ -50,7 +50,7 @@ try{
     $db->objects=1;bootstrapReject(fn()=>bootstrapPreview($db,$home),'Unexpected database objects');$db->objects=0;
 
     $stage=$home.'/stage';mkdir($stage.'/public',0700,true);
-    foreach(['registration-client.js','registration-ui.js','registration.html'] as $name)file_put_contents($stage.'/public/'.$name,'asset-'.$name);
+    foreach(['registration-client.js','registration-ui.js','registration.html','students.html','calendar.html','student.html','student-ui.js'] as $name)file_put_contents($stage.'/public/'.$name,'asset-'.$name);
     $files=bootstrapPublicFiles($stage,str_repeat('a',40));
     bootstrapEnsure(isset($files['registration.html'],$files['registration-client.js'],$files['registration-ui.js']));
     bootstrapEnsure(!isset($files['index.html'])&&str_contains($files['index.php'],'app-config-runtime.php')&&!str_contains($files['index.php'],"/app-config.php'"));
