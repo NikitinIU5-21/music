@@ -42,6 +42,11 @@ try{
         session_write_close();
         $html=file_get_contents(__DIR__.'/'.($view==='student'?'student.html':($view==='calendar'?'calendar.html':'students.html')));
         if(!is_string($html)||$html==='')throw new RuntimeException('Cabinet page unavailable');
+        if($view==='student'){
+            $script=file_get_contents(__DIR__.'/student-ui.js');
+            if(!is_string($script)||$script==='')throw new RuntimeException('Student script unavailable');
+            $html=str_replace('<script type="module" src="./student-ui.js"></script>','<script type="module">'.$script.'</script>',$html);
+        }
         if($method==='GET')echo $html;
         exit;
     }
