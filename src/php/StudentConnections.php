@@ -122,7 +122,8 @@ final class StudentConnections
             [$this->app,$this->actor,$start->format('Y-m-d H:i:s'),$start->modify('+7 days')->format('Y-m-d H:i:s')])->fetchAll(\PDO::FETCH_ASSOC);
         $upcoming=$this->query($sql." AND l.status='scheduled' AND l.starts_at>=? ORDER BY l.starts_at,l.lesson_id LIMIT 10",
             [$this->app,$this->actor,TeacherCalendar::now()->format('Y-m-d H:i:s')])->fetchAll(\PDO::FETCH_ASSOC);
-        return ['lessons'=>array_map($present,$week),'upcoming'=>array_map($present,$upcoming),'today'=>TeacherCalendar::now()->format('Y-m-d')];
+        $pending=$this->query($sql." AND l.status='pending' ORDER BY l.starts_at,l.lesson_id",[$this->app,$this->actor])->fetchAll(\PDO::FETCH_ASSOC);
+        return ['requests'=>array_map($present,$pending),'lessons'=>array_map($present,$week),'upcoming'=>array_map($present,$upcoming),'today'=>TeacherCalendar::now()->format('Y-m-d')];
     }
     public function accept(mixed $code,mixed $id):void
     {
