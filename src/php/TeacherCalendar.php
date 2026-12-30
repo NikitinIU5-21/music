@@ -209,11 +209,11 @@ final class TeacherCalendar
         return $v===null?[]:self::validateExceptions(json_decode($v,true,512,JSON_THROW_ON_ERROR));
     }
     /** Generate only future slots wholly inside the effective availability window. */
-    public function availableSlots(mixed $from):array
+    public function availableSlots(mixed $from,?string $exclude=null):array
     {
         $day=self::date($from);$now=self::now();$schedule=$this->typicalWeek();$exceptions=$this->exceptions();
         $limit=$now->setTime(0,0)->modify('+'.$schedule['horizon'].' days');
-        $q=$this->pdo->prepare("SELECT starts_at,ends_at FROM mvd_teacher_lessons WHERE application_id=? AND teacher_subject_id=? AND status='scheduled' AND starts_at<? AND ends_at>?");
+        $q=$this->pdo->prepare("SELECT lesson_id,starts_at,ends_at FROM mvd_teacher_lessons WHERE application_id=? AND teacher_subject_id=? AND status IN ('scheduled','pending') AND starts_at<? AND ends_at>?");
         $q->execute([$this->app,$this->teacher,$day->modify('+7 days')->format('Y-m-d H:i:s'),$day->format('Y-m-d H:i:s')]);
         $busy=$q->fetchAll(\PDO::FETCH_ASSOC);$slots=[];
         for($i=0;$i<7;$i++){
@@ -228,7 +228,7 @@ final class TeacherCalendar
                     if($b>$end)break;
                     if($a<=$now)continue;
                     $start=$a->format('Y-m-d H:i:s');$finish=$b->format('Y-m-d H:i:s');
-                    foreach($busy as $lesson)if($lesson['starts_at']<$finish&&$lesson['ends_at']>$start)continue 2;
+                    foreach($busy as $lesson)if($lesson['lesson_id']!==$exclude&&$lesson['starts_at']<$finish&&$lesson['ends_at']>$start)continue 2;
                     $slots[]=['date'=>$a->format('Y-m-d'),'time'=>$a->format('H:i'),'duration'=>$schedule['duration']];
                 }
             }
@@ -237,13 +237,13 @@ final class TeacherCalendar
     }
 
     /** Validate a requested slot against the current schedule under the teacher lock. */
-    public function requireAvailableSlot(mixed $date,mixed $time,mixed $duration):void
+    public function requireAvailableSlot(mixed $date,mixed $time,mixed $duration,?string $exclude=null):void
     {
         if(!$this->pdo->inTransaction())throw new \LogicException('Calendar lock requires transaction');
         [$a,$b]=self::interval($date,$time,$duration);
-        foreach($this->availableSlots($date) as $slot){
+        foreach($this->availableSlots($date,$exclude) as $slot){
             if($slot['date']===$date&&$slot['time']===$time&&$slot['duration']===$duration){
-                $this->requireFree($a,$b);
+                $this->requireFree($a,$b,$exclude);
                 return;
             }
         }
@@ -274,7 +274,8 @@ final class TeacherCalendar
             if($accept){
                 $this->requireStudent($row['student_id']);
                 if($row['starts_at']<=self::now()->format('Y-m-d H:i:s'))throw new \DomainException('slot_unavailable');
-                $this->requireFree($row['starts_at'],$row['ends_at'],$id);
+                $duration=(int)((strtotime($row['ends_at'].' UTC')-strtotime($row['starts_at'].' UTC'))/60);
+                $this->requireAvailableSlot(substr($row['starts_at'],0,10),substr($row['starts_at'],11,5),$duration,$id);
             }
             $q=$this->pdo->prepare("UPDATE mvd_teacher_lessons SET status=? WHERE application_id=? AND teacher_subject_id=? AND lesson_id=?");
             $q->execute([$accept?'scheduled':'cancelled',$this->app,$this->teacher,$id]);
