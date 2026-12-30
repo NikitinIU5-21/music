@@ -22,7 +22,7 @@ try{
         &&($config['legalDocumentsPublished']??false)===true;
     if(!$live)throw new RuntimeException('Registration gates are closed');
     $view=$_GET['view']??null;
-    if(in_array($view,['students','calendar'],true)){
+    if(in_array($view,['students','calendar','student'],true)){
         require __DIR__.'/../vendor/autoload.php';
         ini_set('session.use_strict_mode','1');
         ini_set('session.use_only_cookies','1');
@@ -32,14 +32,21 @@ try{
         $pdo=\MyVocalDiary\Database::connect($config['database']);
         $sessions=new \MyVocalDiary\AccountSession($pdo,$config['applicationId']);
         $subject=$sessions->subject($_SESSION);
-        if($sessions->scope($_SESSION)!=='authenticated'||$subject===null||
-            !(new \MyVocalDiary\TeacherStudents($pdo,$config['applicationId'],$subject))->isTeacher()){
+        if($sessions->scope($_SESSION)!=='authenticated'||$subject===null){
             header('Location: ./',true,302);
             exit;
         }
+        $role=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
+        $role->execute([$config['applicationId'],$subject]);
+        if($view==='student'?$role->fetchColumn()!=='student':!(new \MyVocalDiary\TeacherStudents($pdo,$config['applicationId'],$subject))->isTeacher()){header('Location: ./',true,302);exit;}
         session_write_close();
-        $html=file_get_contents(__DIR__.'/'.($view==='calendar'?'calendar.html':'students.html'));
-        if(!is_string($html)||$html==='')throw new RuntimeException('Teacher page unavailable');
+        $html=file_get_contents(__DIR__.'/'.($view==='student'?'student.html':($view==='calendar'?'calendar.html':'students.html')));
+        if(!is_string($html)||$html==='')throw new RuntimeException('Cabinet page unavailable');
+        if($view==='student'){
+            $script=file_get_contents(__DIR__.'/student-ui.js');
+            if(!is_string($script)||$script==='')throw new RuntimeException('Student script unavailable');
+            $html=str_replace('<script type="module" src="./student-ui.js"></script>','<script type="module">'.$script.'</script>',$html);
+        }
         if($method==='GET')echo $html;
         exit;
     }

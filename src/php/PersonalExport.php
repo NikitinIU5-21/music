@@ -4,7 +4,7 @@ namespace MyVocalDiary;
 
 final class PersonalExport
 {
-    public static function build(\PDO $pdo,array $config,string $subject):array
+    public static function auth(\PDO $pdo,array $config,string $subject):array
     {
         $app=$config['applicationId'];
         $keyResolver=static function(string $id)use($config):?string{
@@ -16,6 +16,12 @@ final class PersonalExport
             static fn(array $scope):bool=>$scope['applicationId']===$app&&$scope['subjectId']===$subject&&$scope['action']==='export_personal_data');
         $data=$export->exportAuth($subject,null);
         if($data===null)throw new \RuntimeException('Account unavailable');
+        return $data;
+    }
+    public static function build(\PDO $pdo,array $config,string $subject):array
+    {
+        $app=$config['applicationId'];
+        $data=self::auth($pdo,$config,$subject);
         $q=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
         $q->execute([$app,$subject]);
         $role=$q->fetchColumn();

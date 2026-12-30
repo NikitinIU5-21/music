@@ -86,6 +86,24 @@ try{
             throw $e;
         }
     }
+    if(in_array($action,['student_lessons','student_profile_contacts'],true)){
+        $subject=$sessions->subject($_SESSION);
+        if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);
+        $role=$pdo->prepare('SELECT requested_role FROM mvd_registration_profiles WHERE application_id=? AND subject_id=?');
+        $role->execute([$config['applicationId'],$subject]);
+        if($role->fetchColumn()!=='student')respond(403,['error'=>'student_required']);
+        if($action==='student_lessons'){
+            try{respond(200,(new \MyVocalDiary\StudentConnections($pdo,$config['applicationId'],$subject))->lessons($input['from']??null));}
+            catch(InvalidArgumentException){respond(400,['error'=>'invalid_student_data']);}
+        }
+        $auth=\MyVocalDiary\PersonalExport::auth($pdo,$config,$subject);
+        $contacts=[];
+        foreach($auth['contacts'] as $c){
+            if(in_array($c['channel'],['email','phone'],true))$contacts[]=[
+                'channel'=>$c['channel'],'value'=>$c['value'],'verified'=>$c['verifiedAt']!==null&&(int)$c['verifiedAt']>0,'primary'=>(bool)$c['isPrimary']];
+        }
+        respond(200,['contacts'=>$contacts]);
+    }
     if(in_array($action,['students_list','students_create','students_update','students_disable','students_restore','students_invite','students_invite_id','students_revoke_invite','student_connections','student_invite_preview','student_invite_accept'],true)){
         $subject=$sessions->subject($_SESSION);
         if($scope!=='authenticated'||$subject===null)respond(401,['error'=>'session_required']);

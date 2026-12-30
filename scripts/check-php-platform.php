@@ -129,6 +129,22 @@ if($receiver2->connections()['connections'][0]['status']!=='connected')throw new
 $third=$students->create('Третий','Ученик');$disabled=$issuer->issue($third);
 $students->setActive($third,false);$students->setActive($third,true);
 $assertDomain(fn()=>$receiver->accept($disabled['code'],null),'invitation_unavailable');
+// The student sees only lessons on their own active linked card (including cancellations).
+$own=$receiver->lessons($day);
+if(count($own['lessons'])!==3||count($own['upcoming'])!==1||$own['lessons'][0]['connectionId']!==$studentId)
+    throw new RuntimeException('Student calendar ownership or status mismatch');
+if($receiver2->lessons($day)['lessons']!==[]||$foreign->lessons($day)['upcoming']!==[])
+    throw new RuntimeException('Foreign student calendar exposed');
+$calendar->create($secondCard,$day,'12:00',45);
+if(count($receiver->lessons($day)['lessons'])!==3||count($receiver2->lessons($day)['lessons'])!==1)
+    throw new RuntimeException('Cross-card lesson exposure');
+$students->setActive($studentId,false);
+if($receiver->lessons($day)['lessons']!==[]||$receiver->lessons($day)['upcoming']!==[])
+    throw new RuntimeException('Disabled connection still exposes lessons');
+$students->setActive($studentId,true);
+try{$receiver->lessons('2027-02-30');throw new RuntimeException('Invalid student date accepted');}
+catch(\InvalidArgumentException $expected){}
+echo "STUDENT_CABINET_TEST_OK\n";
 echo "STUDENT_CONNECTIONS_TEST_OK\n";
 
 
