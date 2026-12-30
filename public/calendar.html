@@ -118,13 +118,14 @@ main{width:100%;max-width:1580px;margin:auto;padding:27px clamp(15px,3vw,40px)}.
  <div class="music-dashboard">
   <button class="music-card" id="dashToday" type="button"><div class="cardtop"><span class="cardlabel">ЗАНЯТИЯ СЕГОДНЯ</span><span class="musicicon">♫</span></div><div class="cardvalue" id="dashTodayCount">0</div><div class="cardhint" id="dashTodayHint">Все записи на сегодня</div><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
   <button class="music-card" id="dashWeek" type="button"><div class="cardtop"><span class="cardlabel">ЗАНЯТИЯ НА ЭТОЙ НЕДЕЛЕ</span><span class="musicicon">♪</span></div><div class="cardvalue" id="dashWeekCount">0</div><div class="cardhint" id="dashWeekHint">Все запланированные занятия</div><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
-  <button class="music-card" id="dashPending" type="button"><div class="cardtop"><span class="cardlabel">ОЖИДАЮТ ПОДТВЕРЖДЕНИЯ</span><span class="musicicon">♬</span></div><div class="cardvalue" id="dashPendingCount">—</div><div class="cardhint">Заявки на выбранной неделе</div><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
+  <button class="music-card" id="dashPending" type="button"><div class="cardtop"><span class="cardlabel">ОЖИДАЮТ ПОДТВЕРЖДЕНИЯ</span><span class="musicicon">♬</span></div><div class="cardvalue" id="dashPendingCount">—</div><div class="cardhint">Заявки учеников</div><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
  </div>
  <div class="info">Нажмите на свободное время в календаре, чтобы записать туда ученика.</div>
  <p id="calendarStatus" role="status" aria-live="polite"></p><div class="panel calendarbox"><div class="calcontrols"><div class="calendar-period"><button class="calendar-arrow" id="prevWeek" type="button" aria-label="Предыдущий период">‹</button><b id="weekLabel"></b><button class="calendar-arrow" id="nextWeek" type="button" aria-label="Следующий период">›</button></div><div class="calendar-view-toggle"><button id="weekViewBtn" class="active" type="button">Неделя</button><button id="dayViewBtn" type="button">День</button></div></div><div style="overflow:auto"><div class="weekgrid" id="weekGrid"></div></div><div class="legend"><span><i style="background:#8568ee"></i>Занятие</span><span><i style="background:#5a82c9"></i>Запись преподавателем</span></div></div>
  <div class="sectionhead" style="display:flex;justify-content:space-between;align-items:end;margin:18px 0 10px"><div><b>Записи учеников на этой неделе</b><div class="muted">Показываются только дни, в которых есть занятия.</div></div></div>
  <div id="weekBookings"></div>
 </section>
+<section class="page" id="requests"><div class="top"><div><div class="crumb">Расписание / Заявки</div><h1 class="h1">Заявки</h1><div class="sub">Ожидают подтверждения</div></div></div><div id="requestStatus" role="status"></div><div id="teacherRequests"></div></section>
 <section class="page" id="typicalWeek">
 <div class="top"><div><div class="crumb">Расписание / Типовая неделя</div><h1 class="h1">Моё расписание</h1><div class="sub">Настройте обычную неделю — она будет повторяться автоматически</div></div><button class="btn primary" id="addWeekRange" disabled>＋ Добавить интервал</button></div>
 <div class="info">В каждом дне можно задать несколько доступных и недоступных промежутков.</div>
@@ -162,7 +163,7 @@ const elem=(tag,cls,value)=>{const e=document.createElement(tag);e.className=cls
 const dayNames=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
 let schedule=null,weekBusy=false,editing=null;
 dayNames.forEach((name,i)=>{const o=elem('option','',name);o.value=i;$('rangeDay').append(o);});
-function showPage(week){$('exceptions').classList.remove('active');$('openExceptions').classList.remove('active');$('openExceptions').setAttribute('aria-current','false');for(const [id,on] of [['calendar',!week],['typicalWeek',week],['openCalendar',!week],['openWeek',week]])$(id).classList.toggle('active',on);$('openCalendar').setAttribute('aria-current',week?'false':'page');$('openWeek').setAttribute('aria-current',week?'page':'false');}
+function showPage(week){$('requests').classList.remove('active');$('openRequests').classList.remove('active');$('exceptions').classList.remove('active');$('openExceptions').classList.remove('active');$('openExceptions').setAttribute('aria-current','false');for(const [id,on] of [['calendar',!week],['typicalWeek',week],['openCalendar',!week],['openWeek',week]])$(id).classList.toggle('active',on);$('openCalendar').setAttribute('aria-current',week?'false':'page');$('openWeek').setAttribute('aria-current',week?'page':'false');}
 function renderWeek(){const root=$('weekDays');root.replaceChildren();$('weekDuration').value=schedule.duration;$('weekHorizon').value=schedule.horizon;
 schedule.days.forEach((ranges,d)=>{const card=elem('div','daycard'+(ranges.length?'':' off'));card.append(elem('div','dayname',dayNames[d]));
 ranges.forEach((r,i)=>{const row=elem('div','range '+r.type),edit=elem('button','',r.start+'–'+r.end),del=elem('button','','×');edit.type=del.type='button';edit.onclick=()=>openRange(d,i);del.setAttribute('aria-label','Удалить интервал');del.onclick=()=>{const next=structuredClone(schedule);next.days[d].splice(i,1);saveWeek(next);};row.append(edit,del);card.append(row);});const add=elem('button','btn dayadd','＋ Добавить');add.onclick=()=>openRange(d);card.append(add);root.append(card);});}
@@ -201,19 +202,32 @@ const monday=d=>add(d,-((d.getUTCDay()+6)%7));
 const fmt=(d,options)=>d.toLocaleDateString('ru-RU',{...options,timeZone:'UTC'});
 const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
 const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-let selected=null,today=null,view='week',lessons=[],students=[],ready=false,busy=false,loadId=0,activeLesson=null,dragState=null;
+let selected=null,today=null,view='week',lessons=[],requests=[],students=[],ready=false,busy=false,loadId=0,activeLesson=null,dragState=null;
 const status=s=>{$('calendarStatus').textContent=s;};
 $('openStudents').onclick=()=>location.assign('./?view=students');
-$('openRequests').onclick=$('dashPending').onclick=()=>{$('weekBookings').scrollIntoView({behavior:'smooth'});};
+$('openRequests').onclick=$('dashPending').onclick=()=>{
+    for(const id of ['calendar','typicalWeek','exceptions','openCalendar','openWeek','openExceptions'])$(id).classList.remove('active');
+    $('requests').classList.add('active');$('openRequests').classList.add('active');renderRequests();
+};
+function renderRequests(){
+    const list=$('teacherRequests');list.replaceChildren();
+    $('dashPendingCount').textContent=requests.length;
+    for(const e of requests){
+        const row=elem('div','panel listrow');row.append(elem('b','',e.studentName),elem('span','',e.date+' · '+e.time+' · '+e.duration+' мин'));
+        for(const [label,accept] of [['Подтвердить',true],['Отклонить',false]]){const b=elem('button','btn',label);b.type='button';b.onclick=()=>decide(e,accept);row.append(b);}
+        list.append(row);
+    }
+    if(!requests.length)list.append(elem('div','panel calendar-empty','Нет ожидающих заявок.'));
+}
 async function decide(e,accept){
     if(busy||!ready||!confirm(accept?'Подтвердить заявку?':'Отклонить заявку?'))return;
     busy=true;
     try{await client.booking('booking_decide',{id:e.id,accept});await load();status(accept?'Заявка подтверждена.':'Заявка отклонена.');}
-    catch(err){status(err.message);}
+    catch(err){status(err.message);$('requestStatus').textContent=err.message;}
     finally{busy=false;$('manualBooking').disabled=!ready;}
 }
 function render(){
-    $('dashPendingCount').textContent=lessons.filter(e=>e.status==='pending').length;
+    renderRequests();
     const base=view==='week'?monday(selected):selected, count=view==='week'?7:1;
     const week=monday(selected),grid=$('weekGrid');
     $('weekLabel').textContent=view==='day'?fmt(base,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):fmt(base,{day:'numeric',month:'short'})+' — '+fmt(add(base,6),{day:'numeric',month:'long',year:'numeric'});
@@ -303,7 +317,7 @@ async function load(){
     const ticket=++loadId;ready=false;$('manualBooking').disabled=true;status('Загрузка…');
     try{
         const data=await client.calendar('calendar_list',{from:iso(monday(selected))});if(ticket!==loadId)return;
-        lessons=data.lessons;today=data.today;$('dashTodayCount').textContent=data.todayCount;$('dashWeekCount').textContent=data.weekCount;
+        lessons=data.lessons;requests=data.requests;today=data.today;$('dashTodayCount').textContent=data.todayCount;$('dashWeekCount').textContent=data.weekCount;
         ready=true;$('manualBooking').disabled=busy;status('');render();
     }catch(e){if(ticket!==loadId)return;lessons=[];$('weekGrid').replaceChildren();$('weekBookings').replaceChildren();status(e.message||'Не удалось загрузить календарь.');}
 }
