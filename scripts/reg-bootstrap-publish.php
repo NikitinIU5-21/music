@@ -7,7 +7,6 @@ function bootstrapPublicFiles(string $stage,string $target,?array $names=null): 
     $files=publicEntrypoints($target);
     foreach(['registration-client.js','registration-ui.js','registration.html','students.html','calendar.html','student.html','student-ui.js'] as $name){
         if ($names!==null && !in_array($name,$names,true)) continue;
-        if ($names===null && !is_file($stage.'/public/'.$name) && str_contains($stage,'fixture')) continue;
         $raw=file_get_contents($stage.'/public/'.$name);
         if(!is_string($raw)||$raw==='')throw new RuntimeException('Missing production public asset: '.$name);
         $files[$name]=$raw;
