@@ -3,9 +3,10 @@ declare(strict_types=1);
 require_once __DIR__.'/reg-public-entrypoints.php';
 require_once __DIR__.'/reg-bootstrap-legal.php';
 
-function bootstrapPublicFiles(string $stage,string $target): array {
+function bootstrapPublicFiles(string $stage,string $target,?array $names=null): array {
     $files=publicEntrypoints($target);
-    foreach(['registration-client.js','registration-ui.js','registration.html'] as $name){
+    foreach(['registration-client.js','registration-ui.js','registration.html','students.html','calendar.html','student.html','student-ui.js'] as $name){
+        if ($names!==null && !in_array($name,$names,true)) continue;
         $raw=file_get_contents($stage.'/public/'.$name);
         if(!is_string($raw)||$raw==='')throw new RuntimeException('Missing production public asset: '.$name);
         $files[$name]=$raw;
@@ -30,7 +31,7 @@ function bootstrapHttpCheck(array $files): void {
             ||str_contains($body,'Продолжить регистрацию')
             ||!str_contains($body,'registration-ui.js'))throw new RuntimeException('Live homepage verification failed');
     }
-    foreach(['registration-client.js','registration-ui.js','registration.html'] as $name){
+    foreach(array_filter(array_keys($files),static fn($name)=>!str_ends_with($name,'.php')) as $name){
         [$status,$body]=$get($base.$name.'?bootstrap_check='.bin2hex(random_bytes(8)));
         if(!preg_match('~^HTTP/\\S+ 200(?: |$)~',$status)||$body!==$files[$name])throw new RuntimeException('Public asset verification failed: '.$name);
     }
