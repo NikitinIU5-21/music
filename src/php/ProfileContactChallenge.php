@@ -6,6 +6,7 @@ namespace MyVocalDiary;
 final class ProfileContactChallenge
 {
     private const TTL=600;
+    private const COOLDOWN=60;
     public static function issue(array &$session,string $subject,string $channel,string $contact):array
     {
         if($subject===''||!in_array($channel,['email','phone'],true))throw new \InvalidArgumentException('Invalid contact');
@@ -15,9 +16,12 @@ final class ProfileContactChallenge
             if(strlen($contact)>254||!filter_var($contact,FILTER_VALIDATE_EMAIL))throw new \InvalidArgumentException('Invalid contact');
         }elseif(!preg_match('/\A\+[1-9][0-9]{6,14}\z/D',$contact))throw new \InvalidArgumentException('Invalid contact');
         $previous=$session['profileContactChallenge']??null;
-        if(is_array($previous)&&($previous['issuedAt']??0)>time()-60)throw new \DomainException('contact_rate_limited');
+        $lastIssued=max((int)($session['profileContactLastIssuedAt']??0),(int)($previous['issuedAt']??0));
+        if($lastIssued>time()-self::COOLDOWN)throw new \DomainException('contact_rate_limited');
         $proof=bin2hex(random_bytes(32));
-        $session['profileContactChallenge']=['subject'=>$subject,'channel'=>$channel,'contact'=>$contact,'digest'=>hash('sha256',$proof),'issuedAt'=>time(),'expiresAt'=>time()+self::TTL];
+        $now=time();
+        $session['profileContactLastIssuedAt']=$now;
+        $session['profileContactChallenge']=['subject'=>$subject,'channel'=>$channel,'contact'=>$contact,'digest'=>hash('sha256',$proof),'issuedAt'=>$now,'expiresAt'=>$now+self::TTL];
         return ['proof'=>$proof,'contact'=>$contact,'expiresAt'=>$session['profileContactChallenge']['expiresAt']];
     }
     public static function consume(array &$session,string $subject,string $channel,string $proof):?string
